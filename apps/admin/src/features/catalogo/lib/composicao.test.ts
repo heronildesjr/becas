@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Kit } from '@becas/shared'
-import { descreverKit } from './composicao'
+import { descreverKit, resumoFalado } from './composicao'
 
 const ID = '0197a3a0-0000-7000-8000-000000000001'
 
@@ -35,5 +35,32 @@ describe('descreverKit', () => {
       'Condição mínima: Usada (padrão do tipo)',
     )
     expect(composicao.obrigatorios[1]?.detalhes).toContain('Condição mínima: Seminova')
+  })
+})
+
+describe('resumoFalado', () => {
+  const base = { obrigatorios: [], opcionais: [], totalPecasObrigatorias: 0 }
+  const linha = { titulo: 'x', detalhes: [] }
+
+  it('kit vazio', () => {
+    expect(resumoFalado(base, false, [])).toBe('Nenhum item no kit.')
+  })
+
+  it('conta itens, obrigatórios e peças', () => {
+    const composicao = {
+      obrigatorios: [linha, linha],
+      opcionais: [linha],
+      totalPecasObrigatorias: 3,
+    }
+    expect(resumoFalado(composicao, false, [])).toBe(
+      '3 itens, 2 obrigatórios, 3 peças por beca completa.',
+    )
+  })
+
+  it('singular e avisos', () => {
+    const composicao = { obrigatorios: [], opcionais: [linha], totalPecasObrigatorias: 0 }
+    expect(resumoFalado(composicao, true, ['Capelo'])).toBe(
+      '1 item, 0 obrigatórios, 0 peças por beca completa. Aviso: nenhum item obrigatório. Aviso: inativos: Capelo.',
+    )
   })
 })
