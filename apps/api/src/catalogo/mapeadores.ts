@@ -85,7 +85,24 @@ export async function contarVariantesPorTipo(
   return total
 }
 
-export function tipoParaApi(linha: LinhaTipo, variantes: Map<string, number>): TipoPeca {
+/** Tipos que já têm algum movimento em alguma variante (o ledger não se apaga). */
+export async function tiposComMovimento(db: Db, tipoIds: string[]): Promise<Set<string>> {
+  if (tipoIds.length === 0) return new Set()
+  const achados = await db.tipoPeca.findMany({
+    where: {
+      id: { in: tipoIds },
+      modelos: { some: { variantes: { some: { movimentos: { some: {} } } } } },
+    },
+    select: { id: true },
+  })
+  return new Set(achados.map((t) => t.id))
+}
+
+export function tipoParaApi(
+  linha: LinhaTipo,
+  variantes: Map<string, number>,
+  comMovimento: ReadonlySet<string>,
+): TipoPeca {
   return {
     id: linha.id,
     nome: linha.nome,
@@ -99,6 +116,7 @@ export function tipoParaApi(linha: LinhaTipo, variantes: Map<string, number>): T
     ativo: linha.ativo,
     totalModelos: linha._count.modelos,
     totalVariantes: variantes.get(linha.id) ?? 0,
+    temEstoque: comMovimento.has(linha.id),
     criadoEm: linha.criadoEm.toISOString(),
   }
 }

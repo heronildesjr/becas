@@ -95,6 +95,8 @@ export const tipoPecaSchema = z.object({
   ativo: z.boolean(),
   totalModelos: z.number().int(),
   totalVariantes: z.number().int(),
+  /** Algum movimento já existe para as variantes do tipo: o rastreio não muda mais. */
+  temEstoque: z.boolean(),
   criadoEm: z.iso.datetime(),
 })
 export type TipoPeca = z.infer<typeof tipoPecaSchema>

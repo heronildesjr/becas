@@ -18,6 +18,7 @@ import {
   SELECAO_TIPO,
   contarVariantesPorTipo,
   tipoParaApi,
+  tiposComMovimento,
   type Db,
   type LinhaTipo,
 } from './mapeadores'
@@ -28,11 +29,10 @@ const nomeRepetido = () =>
   ])
 
 async function montar(db: Db, linhas: LinhaTipo[]): Promise<TipoPeca[]> {
-  const variantes = await contarVariantesPorTipo(
-    db,
-    linhas.map((l) => l.id),
-  )
-  return linhas.map((linha) => tipoParaApi(linha, variantes))
+  const ids = linhas.map((l) => l.id)
+  const variantes = await contarVariantesPorTipo(db, ids)
+  const comMovimento = await tiposComMovimento(db, ids)
+  return linhas.map((linha) => tipoParaApi(linha, variantes, comMovimento))
 }
 
 /** A grade existe e está ativa? Senão, 400 no campo `gradeId`. */
@@ -102,58 +102,71 @@ export class TiposService {
 
   async atualizar(id: string, entrada: AtualizarTipoPecaInput): Promise<TipoPeca> {
     try {
-      return await transacionarSerializavel(this.prisma, async (tx) => {
-        const atual = await tx.tipoPeca.findUnique({ where: { id }, select: SELECAO_TIPO })
-        if (!atual) throw naoEncontrado('Tipo de peça não encontrado')
+      return await transacionarSerializavel(
+        this.prisma,
+        async (tx) => {
+          const atual = await tx.tipoPeca.findUnique({ where: { id }, select: SELECAO_TIPO })
+          if (!atual) throw naoEncontrado('Tipo de peça não encontrado')
 
-        // regras entre campos valem para o estado resultante, não só para o patch
-        const problemas = regrasTipoPeca({
-          rastreio: entrada.rastreio ?? atual.rastreio,
-          limiaresReavaliacao: entrada.limiaresReavaliacao ?? atual.limiaresReavaliacao,
-        })
-        if (problemas.length > 0) throw validacao('Dados inválidos', problemas)
-
-        if (entrada.nome !== undefined) {
-          const outro = await tx.tipoPeca.findFirst({
-            where: { nomeChave: chaveTexto(entrada.nome), id: { not: id } },
-            select: { id: true },
+          // regras entre campos valem para o estado resultante, não só para o patch
+          const problemas = regrasTipoPeca({
+            rastreio: entrada.rastreio ?? atual.rastreio,
+            limiaresReavaliacao: entrada.limiaresReavaliacao ?? atual.limiaresReavaliacao,
           })
-          if (outro) throw nomeRepetido()
-        }
+          if (problemas.length > 0) throw validacao('Dados inválidos', problemas)
 
-        if (entrada.gradeId !== undefined && entrada.gradeId !== atual.gradeId) {
-          await exigirGradeAtiva(tx, entrada.gradeId)
-          const totalVariantes = await tx.variante.count({ where: { modelo: { tipoPecaId: id } } })
-          if (totalVariantes > 0) {
-            const mensagem = 'Não é possível trocar a grade: já existem variantes deste tipo'
-            throw conflito(mensagem, [{ path: 'gradeId', message: mensagem }])
+          if (entrada.nome !== undefined) {
+            const outro = await tx.tipoPeca.findFirst({
+              where: { nomeChave: chaveTexto(entrada.nome), id: { not: id } },
+              select: { id: true },
+            })
+            if (outro) throw nomeRepetido()
           }
-        }
 
-        if (entrada.ativo === false && atual.ativo) {
-          const kits = await tx.kit.findMany({
-            where: { ativo: true, itens: { some: { tipoPecaId: id } } },
-            select: { nome: true },
-            orderBy: { nomeChave: 'asc' },
+          if (entrada.rastreio !== undefined && entrada.rastreio !== atual.rastreio) {
+            if ((await tiposComMovimento(tx, [id])).has(id)) {
+              const mensagem = 'Já existe estoque deste tipo. O rastreio não pode mais mudar.'
+              throw conflito(mensagem, [{ path: 'rastreio', message: mensagem }])
+            }
+          }
+
+          if (entrada.gradeId !== undefined && entrada.gradeId !== atual.gradeId) {
+            await exigirGradeAtiva(tx, entrada.gradeId)
+            const totalVariantes = await tx.variante.count({
+              where: { modelo: { tipoPecaId: id } },
+            })
+            if (totalVariantes > 0) {
+              const mensagem = 'Não é possível trocar a grade: já existem variantes deste tipo'
+              throw conflito(mensagem, [{ path: 'gradeId', message: mensagem }])
+            }
+          }
+
+          if (entrada.ativo === false && atual.ativo) {
+            const kits = await tx.kit.findMany({
+              where: { ativo: true, itens: { some: { tipoPecaId: id } } },
+              select: { nome: true },
+              orderBy: { nomeChave: 'asc' },
+            })
+            if (kits.length > 0) {
+              const mensagem = `Em uso nos kits ativos: ${kits.map((k) => k.nome).join(', ')}. Desative ou altere os kits antes.`
+              throw conflito(mensagem, [{ path: 'ativo', message: mensagem }])
+            }
+          }
+
+          const gravado = await tx.tipoPeca.update({
+            where: { id },
+            data: {
+              ...entrada,
+              ...(entrada.nome === undefined ? {} : { nomeChave: chaveTexto(entrada.nome) }),
+            },
+            select: SELECAO_TIPO,
           })
-          if (kits.length > 0) {
-            const mensagem = `Em uso nos kits ativos: ${kits.map((k) => k.nome).join(', ')}. Desative ou altere os kits antes.`
-            throw conflito(mensagem, [{ path: 'ativo', message: mensagem }])
-          }
-        }
-
-        const gravado = await tx.tipoPeca.update({
-          where: { id },
-          data: {
-            ...entrada,
-            ...(entrada.nome === undefined ? {} : { nomeChave: chaveTexto(entrada.nome) }),
-          },
-          select: SELECAO_TIPO,
-        })
-        const [tipo] = await montar(tx, [gravado])
-        if (!tipo) throw naoEncontrado('Tipo de peça não encontrado')
-        return tipo
-      })
+          const [tipo] = await montar(tx, [gravado])
+          if (!tipo) throw naoEncontrado('Tipo de peça não encontrado')
+          return tipo
+        },
+        { tentativas: 4 },
+      )
     } catch (erro) {
       if (ehUnicidade(erro)) throw nomeRepetido()
       throw erro
