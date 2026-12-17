@@ -168,36 +168,29 @@ function Formulario({
         control={control}
         name="tamanhoIds"
         render={({ field }) => (
-          <fieldset className="flex flex-col gap-2" aria-describedby="tamanhos-ajuda">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <legend className="text-sm leading-none font-medium">
-                Tamanhos
-                <span aria-hidden="true" className="text-destructive">
-                  {' '}
-                  *
-                </span>
-              </legend>
-              {grade && grade.tamanhos.length > 1 && (
-                <div className="flex gap-1">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => field.onChange(grade.tamanhos.map((t) => t.id))}
-                  >
-                    Marcar todos
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => field.onChange([])}
-                  >
-                    Limpar
-                  </Button>
-                </div>
-              )}
-            </div>
+          <fieldset className="relative flex flex-col gap-2" aria-describedby="tamanhos-ajuda">
+            <legend className="mb-2 p-0 text-sm leading-none font-medium">
+              Tamanhos
+              <span aria-hidden="true" className="text-destructive">
+                {' '}
+                *
+              </span>
+            </legend>
+            {grade && grade.tamanhos.length > 1 && (
+              <div className="absolute -top-1.5 right-0 flex gap-1">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => field.onChange(grade.tamanhos.map((t) => t.id))}
+                >
+                  Marcar todos
+                </Button>
+                <Button type="button" variant="ghost" size="sm" onClick={() => field.onChange([])}>
+                  Limpar
+                </Button>
+              </div>
+            )}
             {grade ? (
               <ul className="grid grid-cols-3 gap-x-3 gap-y-2 rounded-md border p-3 sm:grid-cols-5">
                 {grade.tamanhos.map((t) => {
@@ -246,6 +239,7 @@ function Formulario({
         name="cores"
         render={({ field, fieldState }) => (
           <CoresInput
+            ref={field.ref}
             id="cores"
             value={field.value}
             onChange={field.onChange}

@@ -1,5 +1,5 @@
 import { X } from 'lucide-react'
-import { useId, useState } from 'react'
+import { useId, useRef, useState, type Ref } from 'react'
 import { chaveTexto, normalizarEspacos } from '@becas/shared'
 import { Badge, Input, Label, useDebouncedValue } from '@becas/ui'
 import { useCores } from '../api/consultas.api'
@@ -9,6 +9,7 @@ const MAXIMO_CARACTERES = 40
 
 interface Props {
   id: string
+  ref?: Ref<HTMLInputElement>
   value: readonly string[]
   onChange: (cores: string[]) => void
   label?: string
@@ -21,12 +22,13 @@ interface Props {
  * campo adiciona; cada cor vira um chip com botão de remover. A repetição é pela chave
  * ("Azul royal" e "azul  ROYAL" são a mesma cor).
  */
-export function CoresInput({ id, value, onChange, label = 'Cores', error, disabled }: Props) {
+export function CoresInput({ id, ref, value, onChange, label = 'Cores', error, disabled }: Props) {
   const listaId = useId()
   const ajudaId = useId()
   const erroId = useId()
   const [texto, setTexto] = useState('')
   const [aviso, setAviso] = useState<string | null>(null)
+  const chips = useRef<HTMLUListElement>(null)
   const termo = useDebouncedValue(texto.trim(), 250)
   const { data: sugestoes = [] } = useCores(termo)
 
@@ -55,6 +57,17 @@ export function CoresInput({ id, value, onChange, label = 'Cores', error, disabl
     }
     onChange(atuais)
     setAviso(avisos.length > 0 ? avisos.join(' ') : null)
+  }
+
+  function remover(indice: number) {
+    onChange(value.filter((_, i) => i !== indice))
+    // O botão removido leva o foco junto: vai para o chip que ocupou o lugar, o anterior ou o campo.
+    requestAnimationFrame(() => {
+      const botoes = chips.current?.querySelectorAll<HTMLButtonElement>('button') ?? []
+      const alvo = botoes[Math.min(indice, botoes.length - 1)]
+      if (alvo) alvo.focus()
+      else document.getElementById(id)?.focus()
+    })
   }
 
   function aoDigitar(novo: string) {
@@ -87,6 +100,7 @@ export function CoresInput({ id, value, onChange, label = 'Cores', error, disabl
       </Label>
       <Input
         id={id}
+        ref={ref}
         value={texto}
         list={listaId}
         placeholder="Azul royal"
@@ -113,17 +127,17 @@ export function CoresInput({ id, value, onChange, label = 'Cores', error, disabl
         Digite a cor e tecle Enter ou vírgula. Aparecem sugestões das cores já cadastradas.
       </p>
       {value.length > 0 && (
-        <ul className="flex flex-wrap gap-1.5" aria-label="Cores escolhidas">
-          {value.map((cor) => (
+        <ul ref={chips} className="flex flex-wrap gap-1.5" aria-label="Cores escolhidas">
+          {value.map((cor, indice) => (
             <li key={chaveTexto(cor)}>
-              <Badge variant="secondary" className="h-6 gap-1 pr-1">
+              <Badge variant="secondary" className="h-6 gap-1 pr-1 pointer-coarse:h-8">
                 {cor}
                 <button
                   type="button"
                   aria-label={`Remover ${cor}`}
                   disabled={disabled}
-                  onClick={() => onChange(value.filter((c) => c !== cor))}
-                  className="inline-flex size-4 items-center justify-center rounded-sm outline-none hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring/50"
+                  onClick={() => remover(indice)}
+                  className="inline-flex size-6 items-center justify-center rounded-sm pointer-coarse:size-8 outline-none hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring/50"
                 >
                   <X className="size-3" aria-hidden />
                 </button>
@@ -138,7 +152,7 @@ export function CoresInput({ id, value, onChange, label = 'Cores', error, disabl
         </p>
       )}
       {error && (
-        <p id={erroId} className="text-sm text-destructive">
+        <p id={erroId} role="alert" className="text-sm text-destructive">
           {error}
         </p>
       )}

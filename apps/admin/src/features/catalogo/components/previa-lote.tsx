@@ -17,7 +17,7 @@ interface Props {
 }
 
 /** Prévia do lote: frase de resumo e tabela tamanho x cor com "nova" ou "já existe" em texto. */
-export function PreviaLote({
+function ConteudoPrevia({
   tamanhos,
   cores,
   previa,
@@ -50,7 +50,7 @@ export function PreviaLote({
   }
   if (!previa) {
     return (
-      <p role="status" className="text-sm text-muted-foreground">
+      <p className="text-sm text-muted-foreground">
         {carregando ? (
           <span className="inline-flex items-center gap-2">
             <LoaderCircle className="size-4 animate-spin" aria-hidden />
@@ -65,11 +65,8 @@ export function PreviaLote({
 
   return (
     <div className={carregando ? 'space-y-2 opacity-60' : 'space-y-2'}>
-      <p aria-live="polite" className="text-sm font-medium">
-        {frasePrevia(previa)}
-        {carregando && <span className="sr-only"> Atualizando.</span>}
-      </p>
-      <div className="max-h-56 overflow-auto rounded-md border">
+      <p className="text-sm font-medium">{frasePrevia(previa)}</p>
+      <div className="overflow-x-auto rounded-md border">
         <Table>
           <TableHeader>
             <TableRow className="bg-muted/40">
@@ -97,6 +94,27 @@ export function PreviaLote({
           </TableBody>
         </Table>
       </div>
+    </div>
+  )
+}
+
+/**
+ * A região viva fica sempre montada, fora do conteúdo que troca de nó: assim o primeiro
+ * resultado também é anunciado. Erro e limite já são `role="alert"`.
+ */
+export function PreviaLote(props: Props) {
+  const { previa, carregando, erro, acimaDoLimite } = props
+  let anuncio = ''
+  if (!acimaDoLimite && !erro) {
+    if (carregando) anuncio = previa ? 'Atualizando a prévia…' : 'Calculando a prévia…'
+    else if (previa) anuncio = frasePrevia(previa)
+  }
+  return (
+    <div>
+      <p role="status" className="sr-only">
+        {anuncio}
+      </p>
+      <ConteudoPrevia {...props} />
     </div>
   )
 }
