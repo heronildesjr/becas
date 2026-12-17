@@ -2,7 +2,9 @@
   "name": "gestao-becas",
   "private": true,
   "packageManager": "pnpm@9.15.9",
-  "engines": { "node": ">=24" },
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "validar": "pnpm -r typecheck && pnpm -r lint && pnpm -r test && pnpm -r build",
     "iniciar": "pnpm --filter @becas/shared build && pnpm -r --parallel dev",

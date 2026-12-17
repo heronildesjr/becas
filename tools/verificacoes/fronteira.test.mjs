@@ -43,7 +43,8 @@ function listar(pasta) {
     if (PULAR.has(entrada.name)) continue
     const caminho = join(pasta, entrada.name)
     if (entrada.isDirectory()) achados.push(...listar(caminho))
-    else if (!BINARIOS.test(entrada.name) && entrada.name !== 'pnpm-lock.yaml') achados.push(caminho)
+    else if (!BINARIOS.test(entrada.name) && entrada.name !== 'pnpm-lock.yaml')
+      achados.push(caminho)
   }
   return achados
 }

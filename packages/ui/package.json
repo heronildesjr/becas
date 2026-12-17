@@ -2,7 +2,9 @@
   "name": "@becas/ui",
   "private": true,
   "type": "module",
-  "sideEffects": ["**/*.css"],
+  "sideEffects": [
+    "**/*.css"
+  ],
   "exports": {
     ".": "./src/index.ts",
     "./theme.css": "./src/styles/theme.css",
