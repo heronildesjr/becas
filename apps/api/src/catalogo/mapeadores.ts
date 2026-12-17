@@ -1,4 +1,4 @@
-import type { Grade } from '@becas/shared'
+import { condicaoMinimaSchema, type Grade, type TipoPeca } from '@becas/shared'
 import type { Prisma } from '../generated/prisma/client'
 
 /** Cliente do Prisma ou o de dentro de uma transação. */
@@ -40,6 +40,58 @@ export function gradeParaApi(linha: LinhaGrade, variantes: Map<string, number>):
     ativo: linha.ativo,
     tamanhos: linha.tamanhos.map((t) => ({ ...t, totalVariantes: variantes.get(t.id) ?? 0 })),
     totalTipos: linha._count.tipos,
+    criadoEm: linha.criadoEm.toISOString(),
+  }
+}
+
+export const SELECAO_TIPO = {
+  id: true,
+  nome: true,
+  rastreio: true,
+  gradeId: true,
+  grade: { select: { id: true, nome: true, ativo: true } },
+  condicaoMinLocacao: true,
+  limiaresReavaliacao: true,
+  prepDias: true,
+  higienizacaoDias: true,
+  ativo: true,
+  criadoEm: true,
+  _count: { select: { modelos: true } },
+} as const satisfies Prisma.TipoPecaSelect
+
+export type LinhaTipo = Prisma.TipoPecaGetPayload<{ select: typeof SELECAO_TIPO }>
+
+/** Variantes por tipo de peça, somadas a partir dos modelos (sem N+1). */
+export async function contarVariantesPorTipo(
+  db: Db,
+  tipoIds: string[],
+): Promise<Map<string, number>> {
+  const total = new Map<string, number>()
+  if (tipoIds.length === 0) return total
+  const modelos = await db.modelo.findMany({
+    where: { tipoPecaId: { in: tipoIds } },
+    select: { tipoPecaId: true, _count: { select: { variantes: true } } },
+  })
+  for (const m of modelos) {
+    total.set(m.tipoPecaId, (total.get(m.tipoPecaId) ?? 0) + m._count.variantes)
+  }
+  return total
+}
+
+export function tipoParaApi(linha: LinhaTipo, variantes: Map<string, number>): TipoPeca {
+  return {
+    id: linha.id,
+    nome: linha.nome,
+    rastreio: linha.rastreio,
+    gradeId: linha.gradeId,
+    grade: linha.grade,
+    condicaoMinLocacao: condicaoMinimaSchema.parse(linha.condicaoMinLocacao),
+    limiaresReavaliacao: linha.limiaresReavaliacao,
+    prepDias: linha.prepDias,
+    higienizacaoDias: linha.higienizacaoDias,
+    ativo: linha.ativo,
+    totalModelos: linha._count.modelos,
+    totalVariantes: variantes.get(linha.id) ?? 0,
     criadoEm: linha.criadoEm.toISOString(),
   }
 }
