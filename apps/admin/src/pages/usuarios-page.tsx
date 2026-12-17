@@ -20,7 +20,7 @@ import {
   useListQuery,
   type Column,
 } from '@becas/ui'
-import { useAuth } from '@/features/auth'
+import { AlterarSenhaDialog, useAuth } from '@/features/auth'
 import {
   RedefinirSenhaDialog,
   UsuarioFormDialog,
@@ -53,6 +53,7 @@ export function UsuariosPage() {
   const [formAlvo, setFormAlvo] = useState<'criar' | Usuario>('criar')
   const [senhaAberta, setSenhaAberta] = useState(false)
   const [senhaAlvo, setSenhaAlvo] = useState<Usuario | null>(null)
+  const [alterarSenhaAberta, setAlterarSenhaAberta] = useState(false)
   const [desativando, setDesativando] = useState<Usuario | null>(null)
 
   function abrirForm(alvo: 'criar' | Usuario) {
@@ -116,9 +117,13 @@ export function UsuariosPage() {
             { tipo: 'editar', label: 'Editar', icon: Pencil, onClick: () => abrirForm(u) },
             {
               tipo: 'extra',
-              label: 'Redefinir senha',
+              label: u.id === atual?.id ? 'Alterar senha' : 'Redefinir senha',
               icon: KeyRound,
               onClick: () => {
+                if (u.id === atual?.id) {
+                  setAlterarSenhaAberta(true)
+                  return
+                }
                 setSenhaAlvo(u)
                 setSenhaAberta(true)
               },
@@ -205,6 +210,8 @@ export function UsuariosPage() {
         usuario={senhaAlvo}
         onOpenChange={setSenhaAberta}
       />
+
+      <AlterarSenhaDialog open={alterarSenhaAberta} onOpenChange={setAlterarSenhaAberta} />
 
       <AlertDialog
         open={desativando !== null}

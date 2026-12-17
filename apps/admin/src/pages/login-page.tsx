@@ -21,7 +21,7 @@ export function LoginPage() {
         <p className="text-sm text-muted-foreground">Acesse com o e-mail e a senha da equipe.</p>
       </div>
       <LoginForm />
-      <p className="text-sm text-muted-foreground">
+      <p className="text-sm text-pretty text-muted-foreground">
         Esqueceu a senha? Peça a um administrador para redefinir.
       </p>
     </AuthLayout>

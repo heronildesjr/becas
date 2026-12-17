@@ -10,7 +10,7 @@ import {
   TooltipTrigger,
   cn,
 } from '@becas/ui'
-import { grupoDaRota, itemDaRota, type ItemNav, type SecaoNav } from './nav'
+import { deveRecolherGrupos, grupoDaRota, itemDaRota, type ItemNav, type SecaoNav } from './nav'
 
 const CLASSE_ITEM =
   'flex h-9 items-center gap-2.5 rounded-md px-2.5 text-sm font-medium text-sidebar-foreground outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-3 focus-visible:ring-sidebar-ring/50 pointer-coarse:h-10'
@@ -60,7 +60,8 @@ export function SidebarNav({ secoes, recolhida, onNavegar }: Props) {
   const itemAtual = itemDaRota(secoes, pathname)
   const grupoAtual = grupoDaRota(secoes, pathname)
 
-  // Aberto ou fechado por ajuste manual; sem ajuste, só o grupo da rota atual fica aberto.
+  // Aberto ou fechado por ajuste manual; sem ajuste, menus pequenos ficam todos abertos e
+  // menus grandes só abrem o grupo da rota atual.
   const [ajustes, setAjustes] = useState<Record<string, boolean>>({})
   const [grupoAnterior, setGrupoAnterior] = useState(grupoAtual)
   if (grupoAtual !== grupoAnterior) {
@@ -70,7 +71,8 @@ export function SidebarNav({ secoes, recolhida, onNavegar }: Props) {
     )
   }
 
-  const aberto = (chave: string) => ajustes[chave] ?? chave === grupoAtual
+  const recolherGrupos = deveRecolherGrupos(secoes)
+  const aberto = (chave: string) => ajustes[chave] ?? (!recolherGrupos || chave === grupoAtual)
 
   return (
     <nav aria-label="Menu principal" className="flex flex-col gap-1 p-2">

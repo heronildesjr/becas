@@ -62,6 +62,15 @@ function especificidade(item: ItemNav, pathname: string): number {
 }
 
 /** Item atual para o pathname: o de caminho mais longo entre os que casam. */
+/** Até este total de itens, todos os grupos ficam abertos; acima, só o grupo atual. */
+export const LIMITE_ITENS_SEM_RECOLHER = 6
+
+/** Decide se os grupos começam recolhidos (fechados exceto o da rota atual). */
+export function deveRecolherGrupos(secoes: readonly SecaoNav[]): boolean {
+  const total = secoes.reduce((soma, secao) => soma + secao.itens.length, 0)
+  return total > LIMITE_ITENS_SEM_RECOLHER
+}
+
 export function itemDaRota(secoes: readonly SecaoNav[], pathname: string): ItemNav | undefined {
   let atual: ItemNav | undefined
   let melhor = -1

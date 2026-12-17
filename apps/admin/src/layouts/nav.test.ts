@@ -1,6 +1,14 @@
 import { House, UsersRound } from 'lucide-react'
 import { describe, expect, it } from 'vitest'
-import { SECOES_NAV, filtrarPorPapel, grupoDaRota, itemDaRota, type SecaoNav } from './nav'
+import {
+  LIMITE_ITENS_SEM_RECOLHER,
+  SECOES_NAV,
+  deveRecolherGrupos,
+  filtrarPorPapel,
+  grupoDaRota,
+  itemDaRota,
+  type SecaoNav,
+} from './nav'
 
 describe('filtrarPorPapel', () => {
   it('ADMIN enxerga Início e Usuários', () => {
@@ -53,5 +61,27 @@ describe('grupoDaRota', () => {
     ]
     expect(itemDaRota(secoes, '/pedidos/1')).toBeUndefined()
     expect(itemDaRota(secoes, '/hoje')?.to).toBe('/pedidos')
+  })
+})
+
+describe('deveRecolherGrupos', () => {
+  const secaoCom = (quantidade: number): SecaoNav => ({
+    key: 'g',
+    label: 'G',
+    itens: Array.from({ length: quantidade }, (_, i) => ({
+      to: `/g/${i}`,
+      label: `Item ${i}`,
+      icon: House,
+    })),
+  })
+
+  it('menu pequeno mantém os grupos abertos', () => {
+    expect(deveRecolherGrupos(SECOES_NAV)).toBe(false)
+    expect(deveRecolherGrupos([secaoCom(LIMITE_ITENS_SEM_RECOLHER)])).toBe(false)
+  })
+
+  it('soma os itens de todas as seções e recolhe só acima do limite', () => {
+    expect(deveRecolherGrupos([secaoCom(3), secaoCom(3)])).toBe(false)
+    expect(deveRecolherGrupos([secaoCom(4), secaoCom(3)])).toBe(true)
   })
 })
