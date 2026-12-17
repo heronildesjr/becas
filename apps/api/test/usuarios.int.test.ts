@@ -204,6 +204,33 @@ describe('usuários', () => {
     expect([401, 409]).toContain(status[1])
   })
 
+  it('no service, dois administradores que se desativam em paralelo: um sucesso e um CONFLITO', async () => {
+    // sem passar pelo guard: a corrida é decidida só pela transação serializável
+    const a = await criarUsuario(app, { email: 'pa@exemplo.local' })
+    const b = await criarUsuario(app, { email: 'pb@exemplo.local' })
+    const comoChamador = (u: { id: string; nome: string; email: string }) => ({
+      id: u.id,
+      nome: u.nome,
+      email: u.email,
+      papel: 'ADMIN' as const,
+    })
+    const service = app.get(UsuariosService)
+
+    const resultados = await Promise.allSettled([
+      service.atualizar(b.usuario.id, { ativo: false }, comoChamador(a.usuario)),
+      service.atualizar(a.usuario.id, { ativo: false }, comoChamador(b.usuario)),
+    ])
+
+    expect(resultados.filter((r) => r.status === 'fulfilled')).toHaveLength(1)
+    const falhas = resultados.filter((r): r is PromiseRejectedResult => r.status === 'rejected')
+    expect(falhas).toHaveLength(1)
+    expect(falhas[0]?.reason).toMatchObject({ codigo: 'CONFLITO' })
+    const ativos = await app
+      .get(PrismaService)
+      .usuario.count({ where: { papel: 'ADMIN', ativo: true } })
+    expect(ativos).toBe(1)
+  })
+
   it('redefinir a própria senha por esta rota dá 409 apontando para /auth/senha', async () => {
     const { auth, usuario } = await admin()
     const res = await http()
