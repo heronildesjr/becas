@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import {
+  condicaoAtende,
   condicaoMinimaSchema,
   criarKitSchema,
   problemasDosItensDoKit,
@@ -81,13 +82,17 @@ export function kitParaForm(kit: Kit): KitFormInput {
       .sort((a, b) => a.ordem - b.ordem)
       .map((item) => {
         const minima = condicaoMinimaSchema.safeParse(item.condicaoMin)
+        // Condição mais frouxa que a do tipo (o tipo endureceu depois): herda a do tipo,
+        // senão o kit ficaria impossível de salvar.
+        const herdada =
+          !minima.success || !condicaoAtende(minima.data, item.tipoPeca.condicaoMinLocacao)
         return {
           tipoPecaId: item.tipoPeca.id,
           modeloId: item.modelo?.id ?? QUALQUER_MODELO,
           qtd: item.qtd,
           obrigatorio: item.obrigatorio,
           regraCor: item.regraCor,
-          condicaoMin: minima.success ? minima.data : CONDICAO_PADRAO,
+          condicaoMin: herdada ? CONDICAO_PADRAO : minima.data,
         }
       }),
   }

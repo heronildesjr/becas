@@ -81,6 +81,23 @@ describe('kitParaForm e formParaApi', () => {
   })
 })
 
+describe('kitParaForm com tipo endurecido', () => {
+  it('condição mais frouxa que a do tipo volta para o padrão do tipo', () => {
+    const kit = kitDe('Kit X')
+    const item = kit.itens.find((i) => i.condicaoMin === 'SEMINOVA')
+    if (!item) throw new Error('item de teste ausente')
+    item.tipoPeca = { ...item.tipoPeca, condicaoMinLocacao: 'NOVA' }
+    const form = kitParaForm(kit)
+    expect(form.itens.find((i) => i.tipoPecaId === TIPO)?.condicaoMin).toBe(CONDICAO_PADRAO)
+    expect(kitFormSchema.safeParse(form).success).toBe(true)
+  })
+
+  it('condição igual ou mais exigente que a do tipo é mantida', () => {
+    const form = kitParaForm(kitDe('Kit X'))
+    expect(form.itens.find((i) => i.tipoPecaId === TIPO)?.condicaoMin).toBe('SEMINOVA')
+  })
+})
+
 describe('kitParaDuplicar', () => {
   it('prefixa o nome', () => {
     expect(kitParaDuplicar(kitDe('Beca completa')).nome).toBe('Cópia de Beca completa')
