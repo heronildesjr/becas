@@ -103,7 +103,11 @@ export function TiposPage() {
         </Link>
       ),
     },
-    { key: 'situacao', header: 'Situação', render: (t) => <SituacaoBadge ativo={t.ativo} /> },
+    {
+      key: 'situacao',
+      header: 'Situação',
+      render: (t) => <SituacaoBadge ativo={t.ativo} inativoPor={t.grade.ativo ? [] : ['grade']} />,
+    },
   ]
   if (pode) {
     colunas.push({

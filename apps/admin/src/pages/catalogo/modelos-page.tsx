@@ -98,7 +98,13 @@ export function ModelosPage() {
         </Link>
       ),
     },
-    { key: 'situacao', header: 'Situação', render: (m) => <SituacaoBadge ativo={m.ativo} /> },
+    {
+      key: 'situacao',
+      header: 'Situação',
+      render: (m) => (
+        <SituacaoBadge ativo={m.ativo} inativoPor={m.tipoPeca.ativo ? [] : ['tipo de peça']} />
+      ),
+    },
     {
       key: 'actions',
       header: 'Ações',

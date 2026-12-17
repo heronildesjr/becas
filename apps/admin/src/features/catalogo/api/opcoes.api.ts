@@ -51,3 +51,9 @@ export function useTodosTipos() {
   const q = useTiposPeca(PARAMS_TODAS)
   return useMemo(() => q.data?.data ?? [], [q.data])
 }
+
+/** Todos os modelos (ativos ou não), para filtros de lista. */
+export function useTodosModelos() {
+  const q = useModelos(PARAMS_TODAS)
+  return useMemo(() => q.data?.data ?? [], [q.data])
+}
