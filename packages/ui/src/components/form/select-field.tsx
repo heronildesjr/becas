@@ -17,6 +17,8 @@ interface SelectFieldProps<T extends FieldValues> {
   required?: boolean
   description?: string
   disabled?: boolean
+  /** Chamada depois de `field.onChange`: para limpar campos dependentes sem efeito. */
+  onValueChange?: (valor: string) => void
 }
 
 export function SelectField<T extends FieldValues>({
@@ -28,6 +30,7 @@ export function SelectField<T extends FieldValues>({
   required,
   description,
   disabled,
+  onValueChange,
 }: SelectFieldProps<T>) {
   return (
     <Controller
@@ -43,7 +46,10 @@ export function SelectField<T extends FieldValues>({
         >
           <Select
             value={typeof field.value === 'string' && field.value ? field.value : undefined}
-            onValueChange={field.onChange}
+            onValueChange={(valor) => {
+              field.onChange(valor)
+              onValueChange?.(valor)
+            }}
             name={field.name}
             disabled={disabled}
           >
