@@ -5,14 +5,14 @@ import type { PapelEquipe } from '@becas/shared'
 import request from 'supertest'
 import { AppModule } from '../src/app.module'
 import { SenhaService } from '../src/auth/senha.service'
-import { configurarApp } from '../src/configurar-app'
+import { OPCOES_APP, configurarApp } from '../src/configurar-app'
 import { PrismaService } from '../src/prisma/prisma.service'
 
 export const SENHA_PADRAO = 'senha-de-teste-123'
 
 export async function criarApp(): Promise<NestExpressApplication> {
   const modulo = await Test.createTestingModule({ imports: [AppModule] }).compile()
-  const app = modulo.createNestApplication<NestExpressApplication>()
+  const app = modulo.createNestApplication<NestExpressApplication>(OPCOES_APP)
   configurarApp(app, { TRUST_PROXY: 0 })
   await app.init()
   return app

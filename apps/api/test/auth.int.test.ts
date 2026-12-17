@@ -1,3 +1,4 @@
+import type { AddressInfo } from 'node:net'
 import type { NestExpressApplication } from '@nestjs/platform-express'
 import request from 'supertest'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -154,6 +155,57 @@ describe('auth do realm equipe', () => {
       .set('Origin', 'https://malicioso.exemplo')
     expect(res.status).toBe(403)
     expect(res.body).toMatchObject({ code: 'SEM_PERMISSAO' })
+  })
+
+  it('login com Origin de outro host é recusado', async () => {
+    await criarUsuario(app, { email: 'ana@exemplo.local' })
+    const res = await http()
+      .post('/api/auth/login')
+      .set('Origin', 'https://malicioso.exemplo')
+      .send({ email: 'ana@exemplo.local', senha: SENHA_PADRAO })
+    expect(res.status).toBe(403)
+    expect(res.body).toMatchObject({ code: 'SEM_PERMISSAO' })
+  })
+
+  it('Origin igual ao host da API passa no login, no refresh e no logout', async () => {
+    await criarUsuario(app, { email: 'ana@exemplo.local' })
+    const sessao = await entrar(app, 'ana@exemplo.local')
+    await app.listen(0, '127.0.0.1')
+    const endereco = app.getHttpServer().address() as AddressInfo
+    const origem = `http://127.0.0.1:${endereco.port}`
+    const direto = () => request(origem)
+    const login = await direto()
+      .post('/api/auth/login')
+      .set('Origin', origem)
+      .send({ email: 'ana@exemplo.local', senha: SENHA_PADRAO })
+    expect(login.status).toBe(200)
+    const refresh = await direto()
+      .post('/api/auth/refresh')
+      .set('Origin', origem)
+      .set('Cookie', sessao.cookie)
+    expect(refresh.status).toBe(200)
+    const novoCookie = extrairCookie(refresh.headers['set-cookie'])
+    const saida = await direto()
+      .post('/api/auth/logout')
+      .set('Origin', origem)
+      .set('Cookie', novoCookie)
+    expect(saida.status).toBe(204)
+  })
+
+  it('corpo grande demais responde 413 e não 500', async () => {
+    const res = await http()
+      .post('/api/auth/login')
+      .send({ email: 'ana@exemplo.local', senha: 'x'.repeat(200_000) })
+    expect(res.status).toBe(413)
+    expect(res.body).toMatchObject({ statusCode: 413, code: 'VALIDACAO' })
+  })
+
+  it('formulário urlencoded não é interpretado', async () => {
+    const res = await http()
+      .post('/api/auth/login')
+      .type('form')
+      .send('email=ana@exemplo.local&senha=qualquer')
+    expect(res.status).toBe(400)
   })
 
   it('logout revoga a sessão e limpa o cookie', async () => {

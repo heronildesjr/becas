@@ -30,9 +30,11 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @Post('login')
   async login(
+    @Req() requisicao: Request,
     @Body(new ZodPipe(loginSchema)) entrada: LoginInput,
     @Res({ passthrough: true }) resposta: Response,
   ): Promise<RespostaSessao> {
+    this.conferirOrigem(requisicao)
     return this.responder(resposta, await this.auth.login(entrada))
   }
 
