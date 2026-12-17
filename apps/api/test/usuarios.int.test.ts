@@ -198,7 +198,10 @@ describe('usuários', () => {
       .get(PrismaService)
       .usuario.count({ where: { papel: 'ADMIN', ativo: true } })
     expect(ativos).toBeGreaterThanOrEqual(1)
-    expect(respostas.map((r) => r.status).sort()).toEqual([200, 409])
+    // o perdedor leva 409 (corrida na transação) ou 401 (o outro já o desativou antes do guard)
+    const status = respostas.map((r) => r.status).sort()
+    expect(status[0]).toBe(200)
+    expect([401, 409]).toContain(status[1])
   })
 
   it('redefinir a própria senha por esta rota dá 409 apontando para /auth/senha', async () => {
