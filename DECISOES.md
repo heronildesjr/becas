@@ -467,3 +467,19 @@ D-001 a D-016 vêm da semente em `CONTEXT.md` §5.
 - Alternativa descartada: Bloquear desde já
 - Fase: F1
 - Marca: [REVISAR]
+
+## D-058: Na F1, como na D-039, P1 e P2 de acessibilidade, foco e layout no celular foram corrigidos na própria fase (F1-UI-01, F1-UI-03, F1-SHELL-05, F1-SHELL-06, F1-GRADES-01 a 03, F1-KITS-01 a 04, F1-VARIANTES-01 a 04), junto dos achados baratos da revisão de código (F1-REV-01 a 06, 08, 09 e 11); F1-SHELL-01, F1-REV-07 e F1-REV-10 foram para EVOLUCOES
+
+- Decisão: Na F1, como na D-039, P1 e P2 de acessibilidade, foco e layout no celular foram corrigidos na própria fase, junto dos achados baratos da revisão de código; F1-SHELL-01 (menu recolhido para o ADMIN) ficou para decisão futura porque contraria a regra do plano §6.2
+- Motivo: Corrigir perto do código recém-escrito custa menos; a regra do menu é escolha de produto e não defeito
+- Alternativa descartada: Mandar todos os P2 e P3 para EVOLUCOES
+- Fase: F1
+- Marca: -
+
+## D-059: Falha de serialização do Postgres que chega pelo adapter do pg (Prisma 7) como `DriverAdapterError` (`TransactionWriteConflict`, SQLSTATE 40001) é tratada como conflito (409), igual ao P2034
+
+- Decisão: `transacionarSerializavel` reconhece pela estrutura do erro tanto o P2034 quanto o `DriverAdapterError` com 40001 e devolve 409 "Tente de novo"
+- Motivo: Com `@prisma/adapter-pg` a corrida não vinha como P2034 e virava 500; achado pelo teste de serviço do F1-REV-11
+- Alternativa descartada: Repetir a transação automaticamente (adia para quando houver fluxo com volume que justifique)
+- Fase: F1
+- Marca: -

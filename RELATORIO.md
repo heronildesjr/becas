@@ -84,3 +84,71 @@ Como testar manualmente:
 11. `pnpm capturas` gera as capturas da crítica em `docs/criticas/capturas/F0/`.
 
 Suposições [REVISAR]: D-018 (versões abaixo das `latest`), D-019 (Prisma 7), D-020 (snake_case, UUID v7), D-021 (estratégia de sessão), D-022 (argon2id e senha mínima de 10), D-023 (guard lê papel no banco), D-024 (contrato HTTP), D-025 (ADMIN por seed, sem recuperação por e-mail), D-030 (tela de usuários na F0), D-033 (portas e imagem `pgsty/minio`), D-034 (nome em variável, marca tipográfica), D-038 (access token vale até 15 min após logout ou troca de senha).
+
+## Fase F1: Catálogo
+
+Entregue:
+- `@becas/shared`: enums `Condicao`, `Rastreio` e `RegraCor`; normalização de texto e chave de unicidade (`chaveTexto`); schemas e regras de grade, tipo de peça, modelo, variante e kit (composição, condição mínima, grade x tipo); permissões de escrita do catálogo e descrição dos papéis.
+- API (`/api/catalogo/*`, só GET, POST e PATCH):
+  - migrations `0003_catalogo` (gerada), `0004_catalogo_checks` e `0005_catalogo_checks_ajuste` (SQL manual com CHECKs e a função `limiares_validos`);
+  - grades com tamanhos, tipos de peça, modelos, variantes com geração em lote idempotente e prévia, kits com itens;
+  - resumo, busca e cores do catálogo, considerando o ativo efetivo;
+  - escrita de grades, tipos e kits só para ADMIN; modelos e variantes para ADMIN e ALMOXARIFE; 403 antes da validação;
+  - todas as escritas em transação serializável; corrida devolve 409 "Tente de novo";
+  - seed de exemplo ligado por `SEED_CATALOGO_EXEMPLO` (3 grades, 5 tipos, 5 modelos, 25 variantes, 2 kits), que só cria o que falta.
+- `@becas/ui`: `Checkbox`, `Textarea`, `NumberField`, `TextareaField`, `CheckboxField`, `DetailPage` e `DetailHeader`; paginação oculta em página única com contagem anunciada; diálogos devolvem o foco a quem os abriu e têm rodapé fixo.
+- Admin:
+  - grupo Catálogo no menu com tipos de peça, grades, modelos, variantes e kits;
+  - geração de variantes em lote com prévia "nova" e "já existe";
+  - editor de kit em página própria, com prévia ao vivo da composição e bloqueio de saída;
+  - desativação com "Desfazer" (catálogo e usuários) e descrição do que cada papel permite;
+  - Início com primeiros passos e contagens reais; busca Ctrl+K encontra itens do catálogo.
+- Contratos em `docs/planos/F1-contrato-api.md` e `F1-contrato-ui.md`.
+
+Validação: `pnpm -r typecheck && pnpm -r lint && pnpm -r test && pnpm -r build`, verde (exit 0 nas quatro etapas), rodada pela sessão principal depois das correções. Testes:
+
+| Pacote | Testes |
+|---|---|
+| shared | 70 |
+| ui | 133 |
+| api | 185 (integração em Postgres real) |
+| admin | 71 |
+| verificacoes (fronteira) | 1 |
+| **Total** | **460** |
+
+Decisões registradas: D-040 a D-059.
+
+Crítica de UI (§1.9):
+- **Nota:** 29/40 (Bom), no commit `5c54114`, antes das correções. Relatórios em `docs/criticas/F1-resumo.md`, um arquivo por tela.
+- **Método:** duas avaliações isoladas da skill `impeccable`: revisão de design com as skills do §1.9 (`shadcn` não carregou, como na F0) e evidência automática com detector renderizado autenticado e Playwright.
+- **Achados:** 0 P0, 2 P1, 14 P2, 32 P3.
+- **Corrigidos na fase (D-058):** os 2 P1 (foco perdido ao fechar diálogo; busca sem nome acessível) e 13 dos 14 P2 (foco ao mover e remover itens e tamanhos, regiões vivas das prévias e da busca, prévia do kit antes dos botões no celular, rodapé fixo dos diálogos, campo de cores, legenda dos tamanhos). Conferidos depois com Playwright (28 de 28).
+- **Adiados:** F1-SHELL-01 (menu recolhido para o ADMIN, pede nova decisão) e os demais P3, no `EVOLUCOES.md`.
+
+Revisão de código (agente `revisor`):
+- **Achados:** nenhum P0 nem P1; 2 P2 e 9 P3.
+- **Corrigidos:** F1-REV-01 (kit não salvava depois de endurecer a condição do tipo), F1-REV-02 (grade inativa tratada como ancestral só no admin), F1-REV-03, 04 (CHECKs alinhados ao shared na migration 0005), 05, 06, 08, 09 e 11.
+- **Registrados:** F1-REV-07 e F1-REV-10 no `EVOLUCOES.md`.
+
+Fora do previsto / pendente:
+- **Corrida serializável virava 500:** com o adapter do pg (Prisma 7), a falha 40001 chega como `DriverAdapterError` e não como P2034. Achado pelo teste novo do F1-REV-11 e corrigido em `transacao.ts` (D-059). Afetava também a F0 (desativação simultânea de admins).
+- **Teste da F0 afrouxado:** "dois administradores não se desativam ao mesmo tempo" aceita 401 ou 409 para o perdedor, porque o guard pode ver o usuário já desativado. O caminho do 409 passou a ter teste de serviço próprio.
+- **Banco de dev:** recebeu o seed de exemplo e as migrations 0003 a 0005, sem reset. Um kit criado na verificação do lote E foi apagado por SQL; o revisor conferiu que nada ficou inconsistente.
+- **Aviso de console em dev** do `next-themes` continua (registrado no `EVOLUCOES.md`).
+- **Bundle do admin** continua acima do aviso do Vite; telas do catálogo já carregam sob demanda.
+
+Como testar manualmente:
+1. `pnpm infra:up`, `pnpm db:migrate`, `pnpm --filter @becas/shared build`.
+2. Com `SEED_CATALOGO_EXEMPLO=true` no `.env`, `pnpm db:seed`.
+3. `pnpm iniciar` e entrar como ADMIN em `http://127.0.0.1:4711`.
+4. Início: os primeiros passos mostram as contagens do catálogo.
+5. Catálogo > Grades: editar a grade de becas, mover e remover um tamanho sem variantes; um tamanho com variantes não se remove.
+6. Catálogo > Tipos de peça: trocar para "Por quantidade" limpa os limiares; tentar desativar "Beca" mostra que está em kit ativo.
+7. Catálogo > Variantes > Gerar em lote: escolher modelo, tamanhos e uma cor nova e outra existente; a prévia separa "nova" de "já existe"; criar duas vezes não duplica.
+8. Catálogo > Kits: abrir "Beca completa", mudar a quantidade e tentar sair sem salvar (pede confirmação); criar kit só com item opcional mostra o erro.
+9. Desativar um modelo e usar "Desfazer" no aviso.
+10. Entrar como ALMOXARIFE: escreve modelos e variantes, só lê grades, tipos e kits. Como ATENDENTE: só leitura.
+11. Ctrl+K com "beca" encontra tipos, modelos e kits.
+12. `pnpm capturas` gera as capturas em `docs/criticas/capturas/F1/`.
+
+Suposições [REVISAR]: D-040 (papéis do catálogo), D-041 (condições e padrão USADA), D-042 (toda variante tem tamanho), D-043 (coluna de chave), D-044 (cor em texto livre), D-045 (sem exclusão física), D-046 (grade e kit como agregados), D-047 (regras do item de kit), D-048 (diferenças em relação ao CONTEXT §4.3), D-049 (limiares de reavaliação), D-050 (medidas em cm), D-051 (contrato do catálogo), D-052 (invariantes no service), D-055 (seed de exemplo), D-057 (rastreio livre na F1).
