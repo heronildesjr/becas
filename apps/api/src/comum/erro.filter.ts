@@ -43,6 +43,9 @@ export class ErroFilter implements ExceptionFilter {
       const status = excecao.getStatus()
       const code = CODIGO_POR_STATUS[status]
       if (code) return { statusCode: status, code, message: this.mensagemPadrao(status) }
+      if (status >= 500) {
+        return { statusCode: status, code: 'ERRO_INTERNO', message: 'Servi�o indispon�vel' }
+      }
     }
     this.logger.error(
       excecao instanceof Error ? (excecao.stack ?? excecao.message) : String(excecao),

@@ -1,0 +1,48 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum PapelEquipe {
+  ADMIN
+  ALMOXARIFE
+  ATENDENTE
+
+  @@map("papel_equipe")
+}
+
+model Usuario {
+  id            String         @id @default(uuid(7)) @db.Uuid
+  nome          String
+  email         String         @unique
+  senhaHash     String         @map("senha_hash")
+  papel         PapelEquipe
+  ativo         Boolean        @default(true)
+  ultimoLoginEm DateTime?      @map("ultimo_login_em") @db.Timestamptz(3)
+  criadoEm      DateTime       @default(now()) @map("criado_em") @db.Timestamptz(3)
+  atualizadoEm  DateTime       @updatedAt @map("atualizado_em") @db.Timestamptz(3)
+  sessoes       SessaoEquipe[]
+
+  @@map("usuario")
+}
+
+model SessaoEquipe {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  usuarioId     String    @map("usuario_id") @db.Uuid
+  familiaId     String    @map("familia_id") @db.Uuid
+  tokenHash     String    @unique @map("token_hash")
+  expiraEm      DateTime  @map("expira_em") @db.Timestamptz(3)
+  rotacionadaEm DateTime? @map("rotacionada_em") @db.Timestamptz(3)
+  revogadaEm    DateTime? @map("revogada_em") @db.Timestamptz(3)
+  criadaEm      DateTime  @default(now()) @map("criada_em") @db.Timestamptz(3)
+  usuario       Usuario   @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@index([usuarioId])
+  @@index([familiaId])
+  @@map("sessao_equipe")
+}

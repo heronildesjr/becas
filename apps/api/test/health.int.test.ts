@@ -20,6 +20,12 @@ describe('health', () => {
     expect(typeof (res.body as { uptime: number }).uptime).toBe('number')
   })
 
+  it('GET /api/health/ready confirma o banco', async () => {
+    const res = await request(app.getHttpServer()).get('/api/health/ready')
+    expect(res.status).toBe(200)
+    expect(res.body).toEqual({ status: 'ok', db: 'ok' })
+  })
+
   it('rota inexistente devolve o formato de erro padrão', async () => {
     const res = await request(app.getHttpServer()).get('/api/nao-existe')
     expect(res.status).toBe(404)

@@ -1,7 +1,8 @@
 import swc from 'unplugin-swc'
 import { defineConfig } from 'vitest/config'
+import { urlBancoTeste } from './test/banco-teste'
 
-// condiÁ„o prÛpria primeiro (fonte do shared); o restante repete o padr„o de servidor do Vite
+// condi√ß√£o pr√≥pria primeiro (fonte do shared); o restante repete o padr√£o de servidor do Vite
 const condicoes = ['@becas/source', 'module', 'node', 'development']
 
 export default defineConfig({
@@ -12,8 +13,11 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts', 'test/**/*.test.ts'],
+    globalSetup: ['test/setup-global.ts'],
+    setupFiles: ['test/setup-arquivo.ts'],
     // banco de teste compartilhado: um arquivo por vez
     fileParallelism: false,
-    env: { TZ: 'America/Fortaleza', NODE_ENV: 'test' },
+    // a API dos testes sempre usa o banco de teste, nunca o de desenvolvimento
+    env: { TZ: 'America/Fortaleza', NODE_ENV: 'test', DATABASE_URL: urlBancoTeste() },
   },
 })
