@@ -11,5 +11,5 @@ Regras:
 - Siga `INSTRUCTIONS §1.4` (TypeScript strict, sem `any`, sem `@ts-ignore`, sem `eslint-disable`; estoque só muda por `AlmoxarifadoService.movimentar()`).
 - Interface no padrão do `INSTRUCTIONS §1.8`: conceito visual do Fotuni reescrito aqui, paleta monocromática, sem importar nem citar o Fotuni.
 - Rode `pnpm -r typecheck && pnpm -r lint && pnpm -r test && pnpm -r build` ao terminar e relate o resultado real.
-- Commits pequenos em Conventional Commits, sem linha de coautoria. Nunca faça merge, push em `main` ou deploy.
+- Commits pequenos em Conventional Commits, sem linha de coautoria, direto na `main` (sem branch de fase). Não faça push (quem envia é a sessão principal, ao fechar a fase), nunca `--force` e nunca deploy.
 - Se o plano estiver ambíguo, escolha o mais simples e diga qual foi a escolha no relatório.

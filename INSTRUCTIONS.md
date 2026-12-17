@@ -17,7 +17,8 @@
 ### 1.1 Execução contínua
 - Execute as fases **em sequência, sem parar entre elas**. Não peça aprovação no meio do caminho; os pontos de validação humana estão todos reunidos no §5 e são tratados **no fim**.
 - Ao concluir cada fase: rode a validação (§1.2), acrescente o relatório da fase (§1.5) em `RELATORIO.md` e siga para a próxima.
-- Branch `fase/fN-descricao` criada a partir da fase anterior, commits pequenos em Conventional Commits. **Nunca** faça merge, abra PR, dê push em `main` ou faça deploy.
+- Trabalho direto na `main` (dev solo): sem branch de fase e sem PR. Commits pequenos em Conventional Commits, sem linha de coautoria. Remoto `origin` = `https://github.com/heronildesjr/becas.git`.
+- Push da `main` só ao fechar a fase, depois da validação (§1.2) verde e do relatório escrito; nunca com validação vermelha. Sem `--force`. **Deploy nunca** (§1.6).
 - Não antecipe escopo: em F1–F4 não crie tabelas, rotas ou telas de locação.
 - Só interrompa antes do fim nos casos do §1.7.
 
@@ -275,6 +276,6 @@ Ao concluir a F10, pare e entregue um fechamento único com `RELATORIO.md`, as d
 | 9 | Regras comerciais | F6 | Modelo de preço, sinal, caução, multa, política de cancelamento, gateway | Preço por kit; pagamento manual; valores parametrizados |
 | 10 | Portal e LGPD | F8 | Textos de consentimento, e-mails, canal de lembrete | E-mail; textos provisórios marcados |
 | 11 | Turmas | F9 | Se turma é o canal principal e como é o mutirão | Fluxo do `CONTEXT §2.7` |
-| 12 | Deploy final e merge | F10 | Revisar branches, fazer merge e deploy | Nada mesclado, nada publicado |
+| 12 | Deploy final | F10 | Revisar o histórico da `main` e fazer o deploy | `main` no GitHub, nada publicado no servidor |
 
 Ordem sugerida de revisão: 1 → 4 → 6 → 7 (almoxarifado em uso) e só depois 8 → 12.
