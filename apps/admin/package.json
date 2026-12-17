@@ -27,5 +27,13 @@
     "typescript": "catalog:",
     "vite": "^7.3.8",
     "vitest": "catalog:"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint . --max-warnings 0",
+    "test": "vitest run"
   }
 }
