@@ -1,0 +1,8 @@
+{
+  "name": "@becas/verificacoes",
+  "private": true,
+  "scripts": {
+    "test": "node --test",
+    "lint": "eslint . --max-warnings 0"
+  }
+}
