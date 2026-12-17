@@ -1,0 +1,106 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, expect, it, vi } from 'vitest'
+import type { Paginado } from '@becas/shared'
+import type { ListControls } from '../hooks/use-list-query'
+import { DataList, type Column } from './data-list'
+
+type Linha = { id: string; nome: string }
+
+const colunas: Column<Linha>[] = [
+  { key: 'nome', header: 'Nome', sortable: true, render: (r) => r.nome },
+]
+
+function controles(sobrescrever: Partial<ListControls> = {}): ListControls {
+  return {
+    query: { page: 1, pageSize: 20, q: '', order: 'asc' },
+    filters: {},
+    setSearch: vi.fn(),
+    toggleSort: vi.fn(),
+    setPage: vi.fn(),
+    setPageSize: vi.fn(),
+    setFilter: vi.fn(),
+    filtrado: false,
+    limparFiltros: vi.fn(),
+    ...sobrescrever,
+  }
+}
+
+function resultado(linhas: Linha[], total = linhas.length): Paginado<Linha> {
+  return {
+    data: linhas,
+    meta: { page: 1, pageSize: 20, total, totalPages: Math.max(1, Math.ceil(total / 20)) },
+  }
+}
+
+function renderizar(props: {
+  controls?: ListControls
+  result?: Paginado<Linha>
+  isLoading?: boolean
+  isError?: boolean
+  emptyAction?: React.ReactNode
+}) {
+  return renderToStaticMarkup(
+    <QueryClientProvider client={new QueryClient()}>
+      <DataList<Linha>
+        controls={props.controls ?? controles()}
+        columns={colunas}
+        result={props.result}
+        isLoading={props.isLoading ?? false}
+        isError={props.isError}
+        getRowId={(r) => r.id}
+        emptyAction={props.emptyAction}
+      />
+    </QueryClientProvider>,
+  )
+}
+
+describe('DataList', () => {
+  it('mostra skeleton no carregamento', () => {
+    const html = renderizar({ isLoading: true })
+    expect(html).toContain('data-slot="skeleton"')
+    expect(html).not.toContain('Nenhum registro encontrado.')
+  })
+
+  it('mostra o vazio com a ação no primeiro uso', () => {
+    const html = renderizar({ result: resultado([]), emptyAction: <button>Novo usuário</button> })
+    expect(html).toContain('Nenhum registro encontrado.')
+    expect(html).toContain('Novo usuário')
+    expect(html).not.toContain('Limpar busca e filtros')
+  })
+
+  it('mostra Limpar busca e filtros quando o vazio vem de um filtro', () => {
+    const html = renderizar({
+      controls: controles({ filtrado: true }),
+      result: resultado([]),
+      emptyAction: <button>Novo usuário</button>,
+    })
+    expect(html).toContain('Limpar busca e filtros')
+    expect(html).not.toContain('Novo usuário')
+  })
+
+  it('mostra o erro de carga com Tentar de novo', () => {
+    const html = renderizar({ isError: true })
+    expect(html).toContain('role="alert"')
+    expect(html).toContain('Tentar de novo')
+  })
+
+  it('mostra as linhas e a paginação', () => {
+    const html = renderizar({
+      result: resultado(
+        [
+          { id: '1', nome: 'Maria' },
+          { id: '2', nome: 'João' },
+        ],
+        41,
+      ),
+    })
+    expect(html).toContain('Maria')
+    expect(html).toContain('João')
+    expect(html).toContain('41 resultados')
+    expect(html).toContain('Página 1 de 3')
+    expect(html).toMatch(
+      /aria-label="Página anterior"[^>]*disabled|disabled[^>]*aria-label="Página anterior"/,
+    )
+  })
+})
