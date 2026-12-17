@@ -1,4 +1,5 @@
 import { ESCRITA_CATALOGO } from '@becas/shared'
+import { FullscreenLoader } from '@becas/ui'
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router'
 import { AppShell } from '@/layouts/app-shell'
 import { ErroPage } from '@/pages/erro-page'
@@ -9,10 +10,16 @@ import { ProtectedRoute } from './protected-route'
 import { RequerPapel } from './requer-papel'
 
 const router = createBrowserRouter([
-  { path: '/login', element: <LoginPage />, errorElement: <ErroPage /> },
+  {
+    path: '/login',
+    element: <LoginPage />,
+    errorElement: <ErroPage />,
+    HydrateFallback: FullscreenLoader,
+  },
   {
     element: <ProtectedRoute />,
     errorElement: <ErroPage />,
+    HydrateFallback: FullscreenLoader,
     children: [
       {
         element: <AppShell />,
