@@ -10,7 +10,7 @@ beforeAll(async () => {
 })
 
 beforeEach(async () => {
-  await cliente.query('TRUNCATE usuario, sessao_equipe CASCADE')
+  await cliente.query('TRUNCATE usuario, sessao_equipe, kit_item, kit, variante, modelo, tipo_peca, tamanho, grade CASCADE')
 })
 
 afterAll(async () => {

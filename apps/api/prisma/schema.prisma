@@ -46,3 +46,146 @@ model SessaoEquipe {
   @@index([familiaId])
   @@map("sessao_equipe")
 }
+
+enum Rastreio {
+  UNITARIO
+  QUANTIDADE
+
+  @@map("rastreio")
+}
+
+// Da melhor para a pior: o Postgres compara enum pela ordem de declaração,
+// então "condicao <= minima" funciona em SQL (F2 e F3 dependem disso).
+enum Condicao {
+  NOVA
+  SEMINOVA
+  USADA
+  DESGASTADA
+  INSERVIVEL
+
+  @@map("condicao")
+}
+
+enum RegraCor {
+  FIXA
+  POR_TURMA
+
+  @@map("regra_cor")
+}
+
+model Grade {
+  id           String     @id @default(uuid(7)) @db.Uuid
+  nome         String
+  nomeChave    String     @unique @map("nome_chave")
+  ativo        Boolean    @default(true)
+  criadoEm     DateTime   @default(now()) @map("criado_em") @db.Timestamptz(3)
+  atualizadoEm DateTime   @updatedAt @map("atualizado_em") @db.Timestamptz(3)
+  tamanhos     Tamanho[]
+  tipos        TipoPeca[]
+
+  @@map("grade")
+}
+
+model Tamanho {
+  id          String     @id @default(uuid(7)) @db.Uuid
+  gradeId     String     @map("grade_id") @db.Uuid
+  rotulo      String
+  rotuloChave String     @map("rotulo_chave")
+  ordem       Int
+  medidaMin   Int?       @map("medida_min")
+  medidaMax   Int?       @map("medida_max")
+  grade       Grade      @relation(fields: [gradeId], references: [id], onDelete: Restrict)
+  variantes   Variante[]
+
+  @@unique([gradeId, rotuloChave])
+  @@index([gradeId, ordem])
+  @@map("tamanho")
+}
+
+model TipoPeca {
+  id                  String    @id @default(uuid(7)) @db.Uuid
+  nome                String
+  nomeChave           String    @unique @map("nome_chave")
+  rastreio            Rastreio
+  gradeId             String    @map("grade_id") @db.Uuid
+  condicaoMinLocacao  Condicao  @default(USADA) @map("condicao_min_locacao")
+  limiaresReavaliacao Int[]     @default([]) @map("limiares_reavaliacao")
+  prepDias            Int       @default(1) @map("prep_dias")
+  higienizacaoDias    Int       @default(2) @map("higienizacao_dias")
+  ativo               Boolean   @default(true)
+  criadoEm            DateTime  @default(now()) @map("criado_em") @db.Timestamptz(3)
+  atualizadoEm        DateTime  @updatedAt @map("atualizado_em") @db.Timestamptz(3)
+  grade               Grade     @relation(fields: [gradeId], references: [id], onDelete: Restrict)
+  modelos             Modelo[]
+  kitItens            KitItem[]
+
+  @@index([gradeId])
+  @@map("tipo_peca")
+}
+
+model Modelo {
+  id           String     @id @default(uuid(7)) @db.Uuid
+  tipoPecaId   String     @map("tipo_peca_id") @db.Uuid
+  nome         String
+  nomeChave    String     @map("nome_chave")
+  descricao    String?
+  ativo        Boolean    @default(true)
+  criadoEm     DateTime   @default(now()) @map("criado_em") @db.Timestamptz(3)
+  atualizadoEm DateTime   @updatedAt @map("atualizado_em") @db.Timestamptz(3)
+  tipoPeca     TipoPeca   @relation(fields: [tipoPecaId], references: [id], onDelete: Restrict)
+  variantes    Variante[]
+  kitItens     KitItem[]
+
+  @@unique([tipoPecaId, nomeChave])
+  @@map("modelo")
+}
+
+model Variante {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  modeloId     String   @map("modelo_id") @db.Uuid
+  tamanhoId    String   @map("tamanho_id") @db.Uuid
+  cor          String
+  corChave     String   @map("cor_chave")
+  ativo        Boolean  @default(true)
+  criadoEm     DateTime @default(now()) @map("criado_em") @db.Timestamptz(3)
+  atualizadoEm DateTime @updatedAt @map("atualizado_em") @db.Timestamptz(3)
+  modelo       Modelo   @relation(fields: [modeloId], references: [id], onDelete: Restrict)
+  tamanho      Tamanho  @relation(fields: [tamanhoId], references: [id], onDelete: Restrict)
+
+  @@unique([modeloId, tamanhoId, corChave])
+  @@index([tamanhoId])
+  @@map("variante")
+}
+
+model Kit {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  nome         String
+  nomeChave    String    @unique @map("nome_chave")
+  descricao    String?
+  ativo        Boolean   @default(true)
+  criadoEm     DateTime  @default(now()) @map("criado_em") @db.Timestamptz(3)
+  atualizadoEm DateTime  @updatedAt @map("atualizado_em") @db.Timestamptz(3)
+  itens        KitItem[]
+
+  @@map("kit")
+}
+
+model KitItem {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  kitId       String    @map("kit_id") @db.Uuid
+  ordem       Int
+  tipoPecaId  String    @map("tipo_peca_id") @db.Uuid
+  modeloId    String?   @map("modelo_id") @db.Uuid
+  qtd         Int       @default(1)
+  obrigatorio Boolean   @default(true)
+  regraCor    RegraCor  @default(FIXA) @map("regra_cor")
+  condicaoMin Condicao? @map("condicao_min")
+  kit         Kit       @relation(fields: [kitId], references: [id], onDelete: Cascade)
+  tipoPeca    TipoPeca  @relation(fields: [tipoPecaId], references: [id], onDelete: Restrict)
+  modelo      Modelo?   @relation(fields: [modeloId], references: [id], onDelete: Restrict)
+
+  @@index([kitId, ordem])
+  @@index([tipoPecaId])
+  @@index([modeloId])
+  @@map("kit_item")
+}
