@@ -44,7 +44,7 @@ function AlertDialogContent({
 }: React.ComponentProps<typeof AlertDialogPrimitive.Content> & {
   size?: 'default' | 'sm'
 }) {
-  const { anterior, aoFechar } = useDevolverFoco(onCloseAutoFocus)
+  const { anteriorRef, aoFechar } = useDevolverFoco(onCloseAutoFocus)
   return (
     <AlertDialogPortal>
       <AlertDialogOverlay />
@@ -58,7 +58,7 @@ function AlertDialogContent({
         )}
         {...props}
       >
-        <GuardaFoco anterior={anterior} />
+        <GuardaFoco anteriorRef={anteriorRef} />
         {children}
       </AlertDialogPrimitive.Content>
     </AlertDialogPortal>

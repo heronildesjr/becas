@@ -125,7 +125,7 @@ function DialogContent({
   /** Padrão do projeto: modal só fecha pelo X, Cancelar, Fechar ou Esc. */
   closeOnOutsideClick?: boolean
 }) {
-  const { anterior, aoFechar } = useDevolverFoco(onCloseAutoFocus)
+  const { anteriorRef, aoFechar } = useDevolverFoco(onCloseAutoFocus)
   return (
     <DialogPortal>
       <DialogOverlay />
@@ -142,7 +142,7 @@ function DialogContent({
         }}
         {...props}
       >
-        <GuardaFoco anterior={anterior} />
+        <GuardaFoco anteriorRef={anteriorRef} />
         {children}
         {showCloseButton && (
           <DialogPrimitive.Close data-slot="dialog-close" asChild>
