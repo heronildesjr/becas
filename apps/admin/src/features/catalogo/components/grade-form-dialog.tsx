@@ -58,7 +58,9 @@ function Formulario({ grade, onFechar }: { grade: Grade | null; onFechar: () => 
       onFechar()
     } catch (e) {
       if (!aplicarErrosDoServidor<CriarGradeInput>(e, setError, ['nome'], ['tamanhos'])) {
-        const padrao = grade ? 'Não foi possível salvar a grade.' : 'Não foi possível criar a grade.'
+        const padrao = grade
+          ? 'Não foi possível salvar a grade.'
+          : 'Não foi possível criar a grade.'
         toast.error(mensagemDeErro(e, padrao))
       }
     }

@@ -61,9 +61,7 @@ function comCampoDoFormulario(e: unknown): unknown {
     e.status,
     e.message,
     e.code,
-    e.details.map((d) =>
-      d.path === 'limiaresReavaliacao' ? { ...d, path: 'limiaresTexto' } : d,
-    ),
+    e.details.map((d) => (d.path === 'limiaresReavaliacao' ? { ...d, path: 'limiaresTexto' } : d)),
   )
 }
 
@@ -116,7 +114,10 @@ function Formulario({ tipo, onFechar }: { tipo: TipoPeca | null; onFechar: () =>
     } catch (e) {
       if (!aplicarErrosDoServidor<TipoFormValues>(comCampoDoFormulario(e), setError, CAMPOS)) {
         toast.error(
-          mensagemDeErro(e, tipo ? 'Não foi possível salvar o tipo.' : 'Não foi possível criar o tipo.'),
+          mensagemDeErro(
+            e,
+            tipo ? 'Não foi possível salvar o tipo.' : 'Não foi possível criar o tipo.',
+          ),
         )
       }
     }

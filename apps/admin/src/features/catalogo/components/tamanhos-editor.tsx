@@ -87,7 +87,12 @@ export function TamanhosEditor({ control, errors, variantesPorId }: Props) {
                 className="flex flex-col gap-3 rounded-lg border p-3 sm:flex-row sm:items-start"
               >
                 <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-3">
-                  <TextField control={control} name={`tamanhos.${i}.rotulo`} label="Rótulo" required />
+                  <TextField
+                    control={control}
+                    name={`tamanhos.${i}.rotulo`}
+                    label="Rótulo"
+                    required
+                  />
                   <NumberField
                     control={control}
                     name={`tamanhos.${i}.medidaMin`}
@@ -181,7 +186,12 @@ export function TamanhosEditor({ control, errors, variantesPorId }: Props) {
               }
             }}
           />
-          <Button type="button" variant="outline" onClick={adicionar} disabled={texto.trim() === ''}>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={adicionar}
+            disabled={texto.trim() === ''}
+          >
             <Plus aria-hidden />
             Adicionar
           </Button>

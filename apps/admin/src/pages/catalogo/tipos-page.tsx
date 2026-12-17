@@ -1,12 +1,7 @@
 import { Pencil, Plus, ToggleLeft, ToggleRight } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
-import {
-  RASTREIOS,
-  ROTULO_CONDICAO,
-  ROTULO_RASTREIO,
-  type TipoPeca,
-} from '@becas/shared'
+import { RASTREIOS, ROTULO_CONDICAO, ROTULO_RASTREIO, type TipoPeca } from '@becas/shared'
 import {
   Badge,
   Button,
