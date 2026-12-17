@@ -9,6 +9,21 @@ export interface Regra {
   id: string
   descricao: string
   padroes: RegExp[]
+  /** Verificação por cálculo, para o que uma expressão regular não decide. */
+  confere?: (linha: string) => boolean
+  /** Arquivos (pelo caminho) onde a regra não vale. */
+  exceto?: RegExp
+}
+
+const PISO_TEXTO_PX = 12
+
+/** Tamanhos arbitrários de texto (`text-[...]`) abaixo do piso de 12px. */
+function textoAbaixoDoPiso(linha: string): boolean {
+  for (const m of linha.matchAll(/\btext-\[(\d*\.?\d+)(rem|px)\]/g)) {
+    const px = Number(m[1]) * (m[2] === 'rem' ? 16 : 1)
+    if (px < PISO_TEXTO_PX) return true
+  }
+  return false
 }
 
 const UTILIDADES_COR =
@@ -19,13 +34,19 @@ const PALETAS =
 export const REGRAS: Regra[] = [
   {
     id: 'raio',
-    descricao: 'rounded-xl e maiores estão fora do shape lock (cards e dialogs usam rounded-lg)',
-    padroes: [/\brounded-(?:[a-z]{1,2}-)?[2-4]?xl\b/],
+    descricao:
+      'rounded-xl, maiores e arbitrários (rounded-[...]) estão fora do shape lock (cards e dialogs usam rounded-lg)',
+    padroes: [/\brounded-(?:[a-z]{1,2}-)?[2-4]?xl\b/, /\brounded-(?:[a-z]{1,2}-)?\[/],
   },
   {
     id: 'sombra-solta',
-    descricao: 'sombra só pelos tokens shadow-card, shadow-raised e shadow-overlay',
-    padroes: [/\bshadow-(?:2xs|xs|sm|md|lg|xl|2xl|inner)\b/],
+    descricao:
+      'sombra só pelos tokens shadow-card, shadow-raised e shadow-overlay (sem shadow solto nem shadow-[...])',
+    padroes: [
+      /\bshadow-(?:2xs|xs|sm|md|lg|xl|2xl|inner)\b/,
+      /(?<![\w-])shadow(?![\w-])/,
+      /\bshadow-\[/,
+    ],
   },
   {
     id: 'cor-fora-dos-tokens',
@@ -39,6 +60,7 @@ export const REGRAS: Regra[] = [
     id: 'cor-literal',
     descricao: 'cor literal em TSX (use os tokens)',
     padroes: [/#[0-9a-f]{3,8}\b|\b(?:rgb|hsl|oklch|oklab)a?\(/i],
+    exceto: /(?:^|\/)theme\.css$/,
   },
   {
     id: 'resto-animacao',
@@ -55,7 +77,8 @@ export const REGRAS: Regra[] = [
   {
     id: 'texto-pequeno',
     descricao: 'texto abaixo de 12px (piso é text-xs)',
-    padroes: [/\btext-\[(?:0?\.[0-6]\d*rem|\d(?:\.\d+)?px|1[01](?:\.\d+)?px)\]/],
+    padroes: [],
+    confere: textoAbaixoDoPiso,
   },
   {
     id: 'ingles-residual',
@@ -77,7 +100,8 @@ export function verificar(fontes: Record<string, string>): string[] {
     if (ARQUIVO_DE_TESTE.test(caminho) || PASTA_DE_TESTING.test(caminho)) continue
     codigo.split('\n').forEach((linha, i) => {
       for (const regra of REGRAS) {
-        if (regra.padroes.some((p) => p.test(linha)))
+        if (regra.exceto?.test(caminho)) continue
+        if (regra.padroes.some((p) => p.test(linha)) || regra.confere?.(linha))
           achados.push(`${caminho}:${i + 1} ${regra.id}`)
       }
     })
@@ -85,7 +109,7 @@ export function verificar(fontes: Record<string, string>): string[] {
   return achados
 }
 
-/** Lê recursivamente os `.ts` e `.tsx` de uma pasta; as chaves levam o `prefixo`. */
+/** Lê recursivamente os `.ts`, `.tsx` e `.css` de uma pasta; as chaves levam o `prefixo`. */
 export function lerFontes(pasta: string, prefixo = ''): Record<string, string> {
   const fontes: Record<string, string> = {}
   for (const entrada of readdirSync(pasta, { withFileTypes: true })) {
@@ -94,7 +118,7 @@ export function lerFontes(pasta: string, prefixo = ''): Record<string, string> {
     if (entrada.isDirectory()) {
       if (entrada.name === 'node_modules') continue
       Object.assign(fontes, lerFontes(caminho, chave))
-    } else if (/\.tsx?$/.test(entrada.name)) {
+    } else if (/\.(?:tsx?|css)$/.test(entrada.name)) {
       fontes[chave] = readFileSync(caminho, 'utf8')
     }
   }
@@ -117,6 +141,12 @@ export const EXEMPLOS_ACUSADOS: ReadonlyArray<readonly [exemplo: string, regra: 
   ['text-cat-3', 'token-de-marca'],
   ['text-[10px]', 'texto-pequeno'],
   ['text-[0.6rem]', 'texto-pequeno'],
+  ['text-[0.74rem]', 'texto-pequeno'],
+  ['text-[11.5px]', 'texto-pequeno'],
+  ['text-[.7rem]', 'texto-pequeno'],
+  ['shadow', 'sombra-solta'],
+  ['shadow-[0_1px_2px_black]', 'sombra-solta'],
+  ['rounded-[20px]', 'raio'],
   ['<span className="sr-only">Close</span>', 'ingles-residual'],
 ]
 
@@ -128,6 +158,9 @@ export const EXEMPLOS_LIMPOS: readonly string[] = [
   'text-destructive',
   'bg-success/12',
   'text-[0.8rem]',
+  'text-[12px]',
+  'text-[0.75rem]',
+  'shadow-none',
   'hover:bg-[color-mix(in_oklch,var(--primary),var(--background)_16%)]',
   '<span className="sr-only">Fechar</span>',
 ]
