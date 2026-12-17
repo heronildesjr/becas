@@ -14,14 +14,15 @@
     "prisma:seed": "tsx prisma/seed.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1192.0",
     "@becas/shared": "workspace:*",
-    "@node-rs/argon2": "^2.2.2",
     "@nestjs/common": "^11.2.14",
     "@nestjs/config": "^12.1.1",
     "@nestjs/core": "^11.2.14",
     "@nestjs/jwt": "^12.0.5",
     "@nestjs/platform-express": "^11.2.14",
     "@nestjs/throttler": "^6.8.0",
+    "@node-rs/argon2": "^2.2.2",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "cookie-parser": "^1.4.7",

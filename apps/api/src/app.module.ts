@@ -10,6 +10,7 @@ import { type Env, validarEnv } from './config/env'
 import { HealthModule } from './health/health.module'
 import { PrismaModule } from './prisma/prisma.module'
 import { AlmoxarifadoModule } from './almoxarifado/almoxarifado.module'
+import { ArquivosModule } from './arquivos/arquivos.module'
 import { CatalogoModule } from './catalogo/catalogo.module'
 import { UsuariosModule } from './usuarios/usuarios.module'
 
@@ -35,6 +36,7 @@ import { UsuariosModule } from './usuarios/usuarios.module'
     UsuariosModule,
     CatalogoModule,
     AlmoxarifadoModule,
+    ArquivosModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: ErroFilter },

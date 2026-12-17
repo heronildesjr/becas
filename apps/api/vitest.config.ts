@@ -2,8 +2,9 @@ import swc from 'unplugin-swc'
 import { defineConfig } from 'vitest/config'
 import { urlBancoTeste } from './test/banco-teste'
 
-// condição própria primeiro (fonte do shared); o restante repete o padrão de servidor do Vite
-const condicoes = ['@becas/source', 'module', 'node', 'development']
+// condição própria primeiro (fonte do shared). Sem "module": pacotes como o do S3 listam essa
+// condição antes de "node" e apontariam para fontes ESM sem extensão, que o Node não resolve
+const condicoes = ['@becas/source', 'node', 'development']
 
 export default defineConfig({
   // decorators e metadata de tipos para a injeção de dependência do Nest
