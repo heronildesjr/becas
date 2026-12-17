@@ -344,3 +344,56 @@
     animation-iteration-count: infinite !important;
   }
 }
+
+/*
+ * Impressão: sempre no tema claro, qualquer que seja o tema da tela (as etiquetas saem iguais
+ * com o tema escuro ligado). Fundo branco, texto preto, sem sombra e sem margem no body. Os
+ * semânticos ficam como estão. A área que vai ao papel leva `area-de-impressao`; o que não vai
+ * (menu lateral, cabeçalho, botões) leva `print:hidden`.
+ */
+@media print {
+  :root,
+  .dark {
+    --background: oklch(1 0 0);
+    --foreground: oklch(0 0 0);
+    --card: oklch(1 0 0);
+    --card-foreground: oklch(0 0 0);
+    --popover: oklch(1 0 0);
+    --popover-foreground: oklch(0 0 0);
+    --primary: oklch(0 0 0);
+    --primary-foreground: oklch(1 0 0);
+    --secondary: oklch(0.96 0 0);
+    --secondary-foreground: oklch(0 0 0);
+    --muted: oklch(0.96 0 0);
+    --muted-foreground: oklch(0.35 0 0);
+    --accent: oklch(0.96 0 0);
+    --accent-foreground: oklch(0 0 0);
+    --border: oklch(0 0 0 / 25%);
+    --input: oklch(0 0 0 / 50%);
+    --ring: oklch(0 0 0);
+    --shadow-tint: oklch(0 0 0 / 0%);
+    --scrim: oklch(0 0 0 / 0%);
+  }
+  html,
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    margin: 0;
+    padding: 0;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}
+
+/* Área que vai ao papel: sem moldura, sem limite de largura e sem sombra. */
+@utility area-de-impressao {
+  @media print {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+    background: transparent;
+  }
+}

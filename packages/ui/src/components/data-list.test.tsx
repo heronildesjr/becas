@@ -40,6 +40,7 @@ function renderizar(props: {
   isLoading?: boolean
   isError?: boolean
   emptyAction?: React.ReactNode
+  isFetching?: boolean
 }) {
   return renderToStaticMarkup(
     <QueryClientProvider client={new QueryClient()}>
@@ -51,6 +52,7 @@ function renderizar(props: {
         isError={props.isError}
         getRowId={(r) => r.id}
         emptyAction={props.emptyAction}
+        isFetching={props.isFetching}
       />
     </QueryClientProvider>,
   )
@@ -158,5 +160,34 @@ describe('valor do campo de busca', () => {
 
   it('mantém o que foi digitado quando o initial é o valor que o campo emitiu', () => {
     expect(valorAposMudancaDeInitial('mariana', 'maria', 'maria')).toBe('mariana')
+  })
+})
+
+describe('DataList: recarga visível', () => {
+  const dados = resultado([{ id: '1', nome: 'Maria' }])
+
+  it('com dados na tela e recarga em andamento, marca aria-busy e esmaece, sem esqueleto', () => {
+    const html = renderizar({ result: dados, isFetching: true })
+    expect(html).toContain('aria-busy="true"')
+    expect(html).toContain('opacity-60')
+    expect(html).toContain('Maria')
+    expect(html).not.toContain('animate-pulse')
+  })
+
+  it('sem recarga, não marca nada', () => {
+    const html = renderizar({ result: dados, isFetching: false })
+    expect(html).not.toContain('aria-busy')
+    expect(html).not.toContain('opacity-60')
+  })
+
+  it('o isFetching é opcional', () => {
+    const html = renderizar({ result: dados })
+    expect(html).not.toContain('aria-busy')
+  })
+
+  it('no primeiro carregamento vale o esqueleto, não a recarga', () => {
+    const html = renderizar({ isLoading: true, isFetching: true })
+    expect(html).toContain('animate-pulse')
+    expect(html).not.toContain('aria-busy')
   })
 })

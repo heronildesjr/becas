@@ -12,6 +12,7 @@ import { Fragment, useEffect, useState, type ReactNode } from 'react'
 import type { Paginado } from '@becas/shared'
 import type { ListControls } from '../hooks/use-list-query'
 import { valorAposMudancaDeInitial } from '../lib/busca'
+import { cn } from '../lib/utils'
 import { EmptyState } from './empty-state'
 import { ErroCarga } from './erro-carga'
 import { Button } from './ui/button'
@@ -63,6 +64,11 @@ interface DataListProps<T> {
    */
   grid?: boolean
   renderGrid?: (row: T) => ReactNode
+  /**
+   * Recarga em andamento (o `isFetching` da consulta). Com dados na tela, a lista fica com
+   * `aria-busy` e as linhas esmaecem; o conteúdo não é trocado por esqueleto.
+   */
+  isFetching?: boolean
 }
 
 /** Classifica cada coluna no papel que ocupa no layout de card. */
@@ -89,10 +95,14 @@ export function DataList<T>({
   toolbarEnd,
   grid,
   renderGrid,
+  isFetching,
 }: DataListProps<T>) {
   const { query, setSearch, toggleSort, setPage } = controls
   const rows = result?.data ?? []
   const meta = result?.meta
+  const recarregando = !!isFetching && !isLoading && result !== undefined
+  const estadoDeRecarga = recarregando ? 'true' : undefined
+  const esmaecer = cn('transition-opacity', recarregando && 'opacity-60')
 
   const titleCol = columns.find((c, i) => cardRole(c, i) === 'title')
   const actionsCol = columns.find((c, i) => cardRole(c, i) === 'actions')
@@ -119,7 +129,10 @@ export function DataList<T>({
       </div>
 
       {grid && renderGrid ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+        <div
+          aria-busy={estadoDeRecarga}
+          className={cn('grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4', esmaecer)}
+        >
           {isLoading &&
             Array.from({ length: 6 }).map((_, i) => (
               <Skeleton key={`skg-${i}`} className="aspect-[3/2] rounded-lg" />
@@ -135,7 +148,10 @@ export function DataList<T>({
       ) : (
         <>
           {/* Desktop: tabela */}
-          <div className="hidden rounded-md border lg:block">
+          <div
+            aria-busy={estadoDeRecarga}
+            className={cn('hidden rounded-md border lg:block', esmaecer)}
+          >
             <Table>
               <TableHeader>
                 <TableRow className="bg-muted/40">
@@ -207,7 +223,7 @@ export function DataList<T>({
           </div>
 
           {/* Tablet e celular: cards */}
-          <div className="space-y-3 lg:hidden">
+          <div aria-busy={estadoDeRecarga} className={cn('space-y-3 lg:hidden', esmaecer)}>
             {isLoading &&
               Array.from({ length: 4 }).map((_, i) => (
                 <div key={`skc-${i}`} className="rounded-lg border bg-card p-4">
