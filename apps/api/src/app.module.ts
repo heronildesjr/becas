@@ -9,6 +9,7 @@ import { ErroFilter } from './comum/erro.filter'
 import { type Env, validarEnv } from './config/env'
 import { HealthModule } from './health/health.module'
 import { PrismaModule } from './prisma/prisma.module'
+import { UsuariosModule } from './usuarios/usuarios.module'
 
 @Module({
   imports: [
@@ -29,6 +30,7 @@ import { PrismaModule } from './prisma/prisma.module'
     PrismaModule,
     HealthModule,
     AuthModule,
+    UsuariosModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: ErroFilter },
