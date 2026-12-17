@@ -26,7 +26,7 @@ describe('validarEnv', () => {
   })
 
   it('em produção escuta em todas as interfaces e usa cookie seguro', () => {
-    const env = validarEnv({ ...base, NODE_ENV: 'production' })
+    const env = validarEnv({ ...base, NODE_ENV: 'production', TRUST_PROXY: '1' })
     expect(env.API_HOST).toBe('0.0.0.0')
     expect(env.COOKIE_SECURE).toBe(true)
   })
@@ -35,10 +35,19 @@ describe('validarEnv', () => {
     const env = validarEnv({
       ...base,
       NODE_ENV: 'production',
+      TRUST_PROXY: '1',
       API_HOST: '127.0.0.1',
       COOKIE_SECURE: 'false',
     })
     expect(env.API_HOST).toBe('127.0.0.1')
     expect(env.COOKIE_SECURE).toBe(false)
+  })
+
+  it('em produção exige TRUST_PROXY de 1 ou mais', () => {
+    expect(() => validarEnv({ ...base, NODE_ENV: 'production' })).toThrow(/TRUST_PROXY/)
+    expect(() => validarEnv({ ...base, NODE_ENV: 'production', TRUST_PROXY: '0' })).toThrow(
+      /TRUST_PROXY/,
+    )
+    expect(validarEnv({ ...base, NODE_ENV: 'production', TRUST_PROXY: '1' }).TRUST_PROXY).toBe(1)
   })
 })

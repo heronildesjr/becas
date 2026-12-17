@@ -21,7 +21,15 @@ const envBaseSchema = z.object({
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
 })
 
-export const envSchema = envBaseSchema.transform((env) => ({
+const envValidoSchema = envBaseSchema.refine(
+  (env) => env.NODE_ENV !== 'production' || env.TRUST_PROXY >= 1,
+  {
+    path: ['TRUST_PROXY'],
+    error: 'TRUST_PROXY deve ser 1 ou mais em produção (a API fica atrás do proxy)',
+  },
+)
+
+export const envSchema = envValidoSchema.transform((env) => ({
   ...env,
   // sem configuração explícita: loopback em desenvolvimento, todas as interfaces em produção
   // (na produção a API roda em container atrás do proxy)
