@@ -45,7 +45,7 @@ export function SelectField<T extends FieldValues>({
           required={required}
         >
           <Select
-            value={typeof field.value === 'string' && field.value ? field.value : undefined}
+            value={typeof field.value === 'string' ? field.value : ''}
             onValueChange={(valor) => {
               field.onChange(valor)
               onValueChange?.(valor)
