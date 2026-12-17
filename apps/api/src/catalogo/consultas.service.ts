@@ -15,20 +15,28 @@ const LIMITE_CORES = 50
 export class ConsultasService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Quantos registros ativos existem em cada recurso. */
+  /**
+   * Quantos registros ativos existem em cada recurso, no ativo efetivo: modelo exige tipo
+   * ativo; variante exige modelo e tipo ativos. A grade inativa não conta contra o tipo.
+   */
   async resumo(): Promise<ResumoCatalogo> {
     const ativo = { where: { ativo: true } }
     const [grades, tipos, modelos, variantes, kits] = await Promise.all([
       this.prisma.grade.count(ativo),
       this.prisma.tipoPeca.count(ativo),
-      this.prisma.modelo.count(ativo),
-      this.prisma.variante.count(ativo),
+      this.prisma.modelo.count({ where: { ativo: true, tipoPeca: { ativo: true } } }),
+      this.prisma.variante.count({
+        where: { ativo: true, modelo: { ativo: true, tipoPeca: { ativo: true } } },
+      }),
       this.prisma.kit.count(ativo),
     ])
     return { grades, tipos, modelos, variantes, kits }
   }
 
-  /** Busca global: até 5 registros ativos de cada recurso, sem diferenciar acento nem caixa. */
+  /**
+   * Busca global: até 5 registros ativos (efetivos) de cada recurso, sem diferenciar acento
+   * nem caixa.
+   */
   async buscar(q: string): Promise<BuscaCatalogo> {
     const chave = chaveTexto(q)
     const contem = { contains: chave }
@@ -40,7 +48,7 @@ export class ConsultasService {
         take: LIMITE_BUSCA,
       }),
       this.prisma.modelo.findMany({
-        where: { ativo: true, nomeChave: contem },
+        where: { ativo: true, tipoPeca: { ativo: true }, nomeChave: contem },
         select: { id: true, nome: true, tipoPeca: { select: { nome: true } } },
         orderBy: [{ nomeChave: 'asc' }, { id: 'asc' }],
         take: LIMITE_BUSCA,
@@ -48,6 +56,7 @@ export class ConsultasService {
       this.prisma.variante.findMany({
         where: {
           ativo: true,
+          modelo: { ativo: true, tipoPeca: { ativo: true } },
           OR: [
             { modelo: { nomeChave: contem } },
             { corChave: contem },

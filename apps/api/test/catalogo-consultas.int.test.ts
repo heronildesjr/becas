@@ -50,6 +50,59 @@ describe('catálogo: resumo, busca e cores', () => {
     expect(res.body).toEqual({ grades: 1, tipos: 1, modelos: 1, variantes: 1, kits: 1 })
   })
 
+  it('resumo e busca usam o ativo efetivo: tipo inativo esconde modelos e variantes', async () => {
+    const grade = await criarGrade(app, { tamanhos: ['P'] })
+    const tipo = await criarTipo(app, { gradeId: grade.id, nome: 'Túnica', ativo: false })
+    const modelo = await criarModelo(app, { tipoPecaId: tipo.id, nome: 'Túnica longa' })
+    await criarVariante(app, {
+      modeloId: modelo.id,
+      tamanhoId: grade.tamanhos[0]?.id ?? '',
+      cor: 'Branca',
+    })
+
+    const resumo = await get('/api/catalogo/resumo')
+    expect(resumo.body).toEqual({ grades: 1, tipos: 0, modelos: 0, variantes: 0, kits: 0 })
+    const busca = await get('/api/catalogo/busca?q=tunica')
+    expect(busca.body).toEqual({ tipos: [], modelos: [], variantes: [], kits: [] })
+  })
+
+  it('modelo inativo esconde as próprias variantes do resumo e da busca', async () => {
+    const grade = await criarGrade(app, { tamanhos: ['P'] })
+    const tipo = await criarTipo(app, { gradeId: grade.id, nome: 'Estola' })
+    const modelo = await criarModelo(app, {
+      tipoPecaId: tipo.id,
+      nome: 'Estola lisa',
+      ativo: false,
+    })
+    await criarVariante(app, {
+      modeloId: modelo.id,
+      tamanhoId: grade.tamanhos[0]?.id ?? '',
+      cor: 'Dourada',
+    })
+
+    expect((await get('/api/catalogo/resumo')).body).toMatchObject({
+      tipos: 1,
+      modelos: 0,
+      variantes: 0,
+    })
+    const busca = (await get('/api/catalogo/busca?q=estola')).body as {
+      tipos: unknown[]
+      modelos: unknown[]
+      variantes: unknown[]
+    }
+    expect(busca.tipos).toHaveLength(1)
+    expect(busca.modelos).toHaveLength(0)
+    expect(busca.variantes).toHaveLength(0)
+  })
+
+  it('grade inativa não tira o tipo do resumo nem da busca', async () => {
+    const grade = await criarGrade(app, { nome: 'Grade parada', ativo: false, tamanhos: ['U'] })
+    await criarTipo(app, { gradeId: grade.id, nome: 'Faixa' })
+    expect((await get('/api/catalogo/resumo')).body).toMatchObject({ grades: 0, tipos: 1 })
+    const busca = (await get('/api/catalogo/busca?q=faixa')).body as { tipos: unknown[] }
+    expect(busca.tipos).toHaveLength(1)
+  })
+
   it('o resumo de um catálogo vazio é zero em tudo', async () => {
     expect((await get('/api/catalogo/resumo')).body).toEqual({
       grades: 0,
