@@ -91,7 +91,7 @@ export function ModelosPage() {
       render: (m) => (
         <Link
           to={`/catalogo/variantes?modeloId=${m.id}`}
-          className="underline-offset-4 hover:underline focus-visible:underline"
+          className="inline-flex min-h-6 min-w-6 items-center justify-center underline-offset-4 hover:underline focus-visible:underline"
           aria-label={`${m.totalVariantes} ${m.totalVariantes === 1 ? 'variante' : 'variantes'} de ${m.nome}`}
         >
           {m.totalVariantes}

@@ -96,7 +96,7 @@ export function TiposPage() {
       render: (t) => (
         <Link
           to={`/catalogo/modelos?tipoPecaId=${t.id}`}
-          className="underline-offset-4 hover:underline focus-visible:underline"
+          className="inline-flex min-h-6 min-w-6 items-center justify-center underline-offset-4 hover:underline focus-visible:underline"
           aria-label={`${t.totalModelos} ${t.totalModelos === 1 ? 'modelo' : 'modelos'} de ${t.nome}`}
         >
           {t.totalModelos}
