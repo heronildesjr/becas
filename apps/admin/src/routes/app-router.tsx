@@ -22,7 +22,16 @@ const router = createBrowserRouter([
               { index: true, element: <InicioPage /> },
               {
                 path: 'catalogo',
-                children: [{ index: true, element: <Navigate to="/catalogo/tipos" replace /> }],
+                children: [
+                  { index: true, element: <Navigate to="/catalogo/tipos" replace /> },
+                  {
+                    path: 'grades',
+                    lazy: async () => {
+                      const { GradesPage } = await import('@/pages/catalogo/grades-page')
+                      return { Component: GradesPage }
+                    },
+                  },
+                ],
               },
               {
                 element: <RequerPapel papeis={['ADMIN']} />,
