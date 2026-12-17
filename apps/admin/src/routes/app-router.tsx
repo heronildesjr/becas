@@ -25,6 +25,13 @@ const router = createBrowserRouter([
                 children: [
                   { index: true, element: <Navigate to="/catalogo/tipos" replace /> },
                   {
+                    path: 'tipos',
+                    lazy: async () => {
+                      const { TiposPage } = await import('@/pages/catalogo/tipos-page')
+                      return { Component: TiposPage }
+                    },
+                  },
+                  {
                     path: 'grades',
                     lazy: async () => {
                       const { GradesPage } = await import('@/pages/catalogo/grades-page')
