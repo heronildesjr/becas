@@ -12,6 +12,7 @@ import {
   TooltipTrigger,
 } from '@becas/ui'
 import type { CriarGradeInput } from '@becas/shared'
+import { acoesAposMover, useFocoEmLista, vizinhoDoRemovido } from '../lib/use-foco-em-lista'
 import { lerRotulos } from '../lib/rotulos'
 
 const MAXIMO_TAMANHOS = 40
@@ -33,6 +34,8 @@ export function TamanhosEditor({ control, errors, variantesPorId }: Props) {
   const tamanhos = useWatch({ control, name: 'tamanhos' })
   const [texto, setTexto] = useState('')
   const [aviso, setAviso] = useState<string | null>(null)
+  const [anuncio, setAnuncio] = useState('')
+  const { lista, focar } = useFocoEmLista()
   const erroLista = mensagemDaLista(errors)
 
   function adicionar() {
@@ -54,8 +57,30 @@ export function TamanhosEditor({ control, errors, variantesPorId }: Props) {
     setTexto('')
   }
 
+  function mover(indice: number, acao: 'subir' | 'descer', rotulo: string) {
+    const destino = acao === 'subir' ? indice - 1 : indice + 1
+    const id = fields[indice]?.id
+    move(indice, destino)
+    setAnuncio(`${rotulo} na posição ${destino + 1} de ${fields.length}`)
+    if (id) focar(id, acoesAposMover(acao))
+  }
+
+  function removerTamanho(indice: number, rotulo: string) {
+    const vizinho = vizinhoDoRemovido(
+      fields.map((f) => f.id),
+      indice,
+    )
+    remove(indice)
+    setAnuncio(`Tamanho ${rotulo} removido`)
+    if (vizinho) focar(vizinho, ['remover', 'subir', 'descer'])
+    else requestAnimationFrame(() => document.getElementById('novos-tamanhos')?.focus())
+  }
+
   return (
     <div className="space-y-3">
+      <p role="status" className="sr-only">
+        {anuncio}
+      </p>
       <div className="space-y-1">
         <p className="text-sm font-medium">Tamanhos</p>
         <p className="text-xs text-muted-foreground">
@@ -75,7 +100,7 @@ export function TamanhosEditor({ control, errors, variantesPorId }: Props) {
           Nenhum tamanho. Adicione abaixo, na ordem em que devem aparecer.
         </p>
       ) : (
-        <ul className="max-h-[45svh] space-y-2 overflow-y-auto pr-1">
+        <ul ref={lista} className="space-y-2">
           {fields.map((field, i) => {
             const atual = tamanhos[i]
             const rotulo = atual?.rotulo.trim() || `${i + 1}`
@@ -84,9 +109,9 @@ export function TamanhosEditor({ control, errors, variantesPorId }: Props) {
             return (
               <li
                 key={field.id}
-                className="flex flex-col gap-3 rounded-lg border p-3 sm:flex-row sm:items-start"
+                className="flex flex-col gap-2 rounded-lg border p-2 sm:flex-row sm:items-start sm:gap-3 sm:p-3"
               >
-                <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-3">
+                <div className="grid flex-1 grid-cols-3 gap-2 sm:gap-3">
                   <TextField
                     control={control}
                     name={`tamanhos.${i}.rotulo`}
@@ -96,14 +121,14 @@ export function TamanhosEditor({ control, errors, variantesPorId }: Props) {
                   <NumberField
                     control={control}
                     name={`tamanhos.${i}.medidaMin`}
-                    label="Medida mínima (cm)"
+                    label="Mín. (cm)"
                     min={1}
                     max={300}
                   />
                   <NumberField
                     control={control}
                     name={`tamanhos.${i}.medidaMax`}
-                    label="Medida máxima (cm)"
+                    label="Máx. (cm)"
                     min={1}
                     max={300}
                   />
@@ -116,7 +141,9 @@ export function TamanhosEditor({ control, errors, variantesPorId }: Props) {
                     className="size-8 pointer-coarse:size-10"
                     aria-label={`Mover o tamanho ${rotulo} para cima`}
                     disabled={i === 0}
-                    onClick={() => move(i, i - 1)}
+                    data-item-id={field.id}
+                    data-acao="subir"
+                    onClick={() => mover(i, 'subir', rotulo)}
                   >
                     <ArrowUp aria-hidden />
                   </Button>
@@ -127,7 +154,9 @@ export function TamanhosEditor({ control, errors, variantesPorId }: Props) {
                     className="size-8 pointer-coarse:size-10"
                     aria-label={`Mover o tamanho ${rotulo} para baixo`}
                     disabled={i === fields.length - 1}
-                    onClick={() => move(i, i + 1)}
+                    data-item-id={field.id}
+                    data-acao="descer"
+                    onClick={() => mover(i, 'descer', rotulo)}
                   >
                     <ArrowDown aria-hidden />
                   </Button>
@@ -158,7 +187,9 @@ export function TamanhosEditor({ control, errors, variantesPorId }: Props) {
                       size="icon"
                       className="size-8 text-destructive hover:bg-destructive/12 hover:text-destructive pointer-coarse:size-10"
                       aria-label={`Remover o tamanho ${rotulo}`}
-                      onClick={() => remove(i)}
+                      data-item-id={field.id}
+                      data-acao="remover"
+                      onClick={() => removerTamanho(i, rotulo)}
                     >
                       <X aria-hidden />
                     </Button>
