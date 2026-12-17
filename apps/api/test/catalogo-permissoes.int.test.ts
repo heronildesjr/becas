@@ -199,6 +199,42 @@ describe('catálogo: permissões por papel', () => {
     }
   })
 
+  /**
+   * O papel é checado antes de validar corpo e parâmetro: corpo vazio e :id inválido devem
+   * dar 403 (nunca 400 nem 404, que vazariam a forma do recurso a quem não pode escrever).
+   */
+  function variacoesInvalidas(chamadas: Chamada[]): Chamada[] {
+    return chamadas.flatMap((c): Chamada[] => {
+      const lista: Chamada[] = [{ ...c, nome: `${c.nome} com corpo {}`, corpo: {} }]
+      if (/\/[0-9a-f-]{36}$/.test(c.url)) {
+        lista.push({
+          ...c,
+          nome: `${c.nome} com :id inválido`,
+          url: c.url.replace(/[^/]+$/, 'invalido'),
+        })
+      }
+      return lista
+    })
+  }
+
+  it('ATENDENTE recebe 403 com corpo {} e :id inválido', async () => {
+    const auth = await sessaoDe(app, 'ATENDENTE')
+    const todas = variacoesInvalidas([...escritas.estrutura, ...escritas.itens])
+    expect(todas.length).toBeGreaterThan(0)
+    for (const chamada of todas) {
+      expect((await chamar(chamada, auth)).status, chamada.nome).toBe(403)
+    }
+  })
+
+  it('ALMOXARIFE recebe 403 com corpo {} e :id inválido em grades, tipos e kits', async () => {
+    const auth = await sessaoDe(app, 'ALMOXARIFE')
+    const todas = variacoesInvalidas(escritas.estrutura)
+    expect(todas.length).toBeGreaterThan(0)
+    for (const chamada of todas) {
+      expect((await chamar(chamada, auth)).status, chamada.nome).toBe(403)
+    }
+  })
+
   it('ADMIN recebe 2xx em toda escrita', async () => {
     const auth = await sessaoDe(app, 'ADMIN')
     for (const chamada of [...escritas.estrutura, ...escritas.itens]) {
