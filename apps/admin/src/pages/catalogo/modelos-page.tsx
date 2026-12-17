@@ -1,4 +1,4 @@
-import { Eye, Pencil, Plus, ToggleLeft, ToggleRight } from 'lucide-react'
+import { Pencil, Plus, SwatchBook, ToggleLeft, ToggleRight } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import type { Modelo } from '@becas/shared'
@@ -91,7 +91,7 @@ export function ModelosPage() {
       render: (m) => (
         <Link
           to={`/catalogo/variantes?modeloId=${m.id}`}
-          className="inline-flex min-h-6 min-w-6 items-center justify-center underline-offset-4 hover:underline focus-visible:underline"
+          className="inline-flex min-h-6 min-w-6 items-center justify-center underline decoration-muted-foreground/50 underline-offset-4 hover:decoration-current focus-visible:decoration-current"
           aria-label={`${m.totalVariantes} ${m.totalVariantes === 1 ? 'variante' : 'variantes'} de ${m.nome}`}
         >
           {m.totalVariantes}
@@ -115,7 +115,7 @@ export function ModelosPage() {
             {
               tipo: 'visualizar',
               label: `Ver variantes de ${m.nome}`,
-              icon: Eye,
+              icon: SwatchBook,
               onClick: () => void navegar(`/catalogo/variantes?modeloId=${m.id}`),
             },
             {
