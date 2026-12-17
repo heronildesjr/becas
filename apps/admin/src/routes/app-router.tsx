@@ -1,4 +1,4 @@
-import { createBrowserRouter, RouterProvider } from 'react-router'
+import { createBrowserRouter, Navigate, RouterProvider } from 'react-router'
 import { AppShell } from '@/layouts/app-shell'
 import { ErroPage } from '@/pages/erro-page'
 import { InicioPage } from '@/pages/inicio-page'
@@ -20,6 +20,10 @@ const router = createBrowserRouter([
             errorElement: <ErroPage />,
             children: [
               { index: true, element: <InicioPage /> },
+              {
+                path: 'catalogo',
+                children: [{ index: true, element: <Navigate to="/catalogo/tipos" replace /> }],
+              },
               {
                 element: <RequerPapel papeis={['ADMIN']} />,
                 children: [

@@ -11,19 +11,31 @@ import {
 } from './nav'
 
 describe('filtrarPorPapel', () => {
-  it('ADMIN enxerga Início e Usuários', () => {
+  const CATALOGO = [
+    '/catalogo/tipos',
+    '/catalogo/grades',
+    '/catalogo/modelos',
+    '/catalogo/variantes',
+    '/catalogo/kits',
+  ]
+
+  it('ADMIN enxerga 7 itens na ordem: Início, catálogo e Usuários', () => {
     const itens = filtrarPorPapel(SECOES_NAV, 'ADMIN').flatMap((s) => s.itens.map((i) => i.to))
-    expect(itens).toEqual(['/', '/usuarios'])
+    expect(itens).toEqual(['/', ...CATALOGO, '/usuarios'])
   })
 
-  it.each(['ALMOXARIFE', 'ATENDENTE'] as const)('%s não enxerga Administração', (papel) => {
-    const secoes = filtrarPorPapel(SECOES_NAV, papel)
-    expect(secoes.map((s) => s.key)).toEqual(['geral'])
-  })
+  it.each(['ALMOXARIFE', 'ATENDENTE'] as const)(
+    '%s enxerga Início e o catálogo, sem Administração',
+    (papel) => {
+      const secoes = filtrarPorPapel(SECOES_NAV, papel)
+      expect(secoes.map((s) => s.key)).toEqual(['geral', 'catalogo'])
+      expect(secoes.flatMap((s) => s.itens.map((i) => i.to))).toEqual(['/', ...CATALOGO])
+    },
+  )
 
   it('não altera a lista original', () => {
     filtrarPorPapel(SECOES_NAV, 'ATENDENTE')
-    expect(SECOES_NAV).toHaveLength(2)
+    expect(SECOES_NAV).toHaveLength(3)
   })
 })
 
@@ -32,6 +44,8 @@ describe('grupoDaRota', () => {
     expect(grupoDaRota(SECOES_NAV, '/usuarios')).toBe('administracao')
     expect(grupoDaRota(SECOES_NAV, '/usuarios/123')).toBe('administracao')
     expect(grupoDaRota(SECOES_NAV, '/')).toBe('geral')
+    expect(grupoDaRota(SECOES_NAV, '/catalogo/kits/123')).toBe('catalogo')
+    expect(grupoDaRota(SECOES_NAV, '/catalogo/kits/novo')).toBe('catalogo')
   })
 
   it('rota desconhecida não pertence a grupo', () => {
@@ -75,8 +89,13 @@ describe('deveRecolherGrupos', () => {
     })),
   })
 
+  it('o menu do ADMIN recolhe os grupos e o dos outros papéis mantém abertos', () => {
+    expect(deveRecolherGrupos(filtrarPorPapel(SECOES_NAV, 'ADMIN'))).toBe(true)
+    expect(deveRecolherGrupos(filtrarPorPapel(SECOES_NAV, 'ALMOXARIFE'))).toBe(false)
+    expect(deveRecolherGrupos(filtrarPorPapel(SECOES_NAV, 'ATENDENTE'))).toBe(false)
+  })
+
   it('menu pequeno mantém os grupos abertos', () => {
-    expect(deveRecolherGrupos(SECOES_NAV)).toBe(false)
     expect(deveRecolherGrupos([secaoCom(LIMITE_ITENS_SEM_RECOLHER)])).toBe(false)
   })
 

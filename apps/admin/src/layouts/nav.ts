@@ -1,4 +1,13 @@
-import { House, UsersRound, type LucideIcon } from 'lucide-react'
+import {
+  House,
+  PackageCheck,
+  Ruler,
+  Shapes,
+  Shirt,
+  SwatchBook,
+  UsersRound,
+  type LucideIcon,
+} from 'lucide-react'
 import type { PapelEquipe } from '@becas/shared'
 
 export interface ItemNav {
@@ -26,6 +35,17 @@ export const SECOES_NAV: readonly SecaoNav[] = [
     key: 'geral',
     label: null,
     itens: [{ to: '/', label: 'Início', icon: House, end: true }],
+  },
+  {
+    key: 'catalogo',
+    label: 'Catálogo',
+    itens: [
+      { to: '/catalogo/tipos', label: 'Tipos de peça', icon: Shapes },
+      { to: '/catalogo/grades', label: 'Grades', icon: Ruler },
+      { to: '/catalogo/modelos', label: 'Modelos', icon: Shirt },
+      { to: '/catalogo/variantes', label: 'Variantes', icon: SwatchBook },
+      { to: '/catalogo/kits', label: 'Kits', icon: PackageCheck },
+    ],
   },
   {
     key: 'administracao',

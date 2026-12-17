@@ -26,13 +26,17 @@ Legenda de papéis: A = ADMIN, M = ALMOXARIFE, T = ATENDENTE.
 
 ### Catálogo (F1)
 
+Todos os papéis consultam. Escrever: ADMIN em tipos de peça, grades e kits; ADMIN e ALMOXARIFE em modelos e variantes (quem recebe peça nova cadastra modelo e cor). ATENDENTE só consulta.
+
 | Item | URL | Papéis | Observação |
 |---|---|---|---|
 | Tipos de peça | `/catalogo/tipos` | A M T (editar: A) | rastreio, condição mínima, limiares de reavaliação |
 | Grades | `/catalogo/grades` | A M T (editar: A) | tamanhos de cada grade |
-| Modelos | `/catalogo/modelos` | A M T (editar: A) | desenho de um tipo |
-| Variantes | `/catalogo/variantes` | A M T (editar: A) | modelo, tamanho e cor (o SKU) |
-| Kits | `/catalogo/kits` | A M T (editar: A) | composição da beca completa; editor em `/catalogo/kits/:id` |
+| Modelos | `/catalogo/modelos` | A M T (editar: A M) | desenho de um tipo |
+| Variantes | `/catalogo/variantes` | A M T (editar: A M) | modelo, tamanho e cor (o SKU); geração em lote |
+| Kits | `/catalogo/kits` | A M T (editar: A) | composição da beca completa |
+
+Telas de detalhe e criação (fora do menu): `/catalogo/kits/novo` (só A) e `/catalogo/kits/:id` (editor para A, leitura para M e T). `/catalogo` redireciona para `/catalogo/tipos`.
 
 ### Almoxarifado (F2)
 
