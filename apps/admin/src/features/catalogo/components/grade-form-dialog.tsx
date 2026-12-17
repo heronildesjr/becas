@@ -17,6 +17,7 @@ import {
 import { aplicarErrosDoServidor } from '@/lib/form-error'
 import { mensagemDeErro } from '@/lib/http-error'
 import { useAtualizarGrade, useCriarGrade } from '../api/grades.api'
+import { tamanhoIdNaLista } from '../lib/erros-grade'
 import { TamanhosEditor } from './tamanhos-editor'
 
 const SEM_VARIANTES: Readonly<Record<string, number>> = {}
@@ -57,7 +58,14 @@ function Formulario({ grade, onFechar }: { grade: Grade | null; onFechar: () => 
       }
       onFechar()
     } catch (e) {
-      if (!aplicarErrosDoServidor<CriarGradeInput>(e, setError, ['nome'], ['tamanhos'])) {
+      if (
+        !aplicarErrosDoServidor<CriarGradeInput>(
+          tamanhoIdNaLista(e),
+          setError,
+          ['nome'],
+          ['tamanhos'],
+        )
+      ) {
         const padrao = grade
           ? 'Não foi possível salvar a grade.'
           : 'Não foi possível criar a grade.'
