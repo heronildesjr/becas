@@ -1,0 +1,84 @@
+import { House, UsersRound, type LucideIcon } from 'lucide-react'
+import type { PapelEquipe } from '@becas/shared'
+
+export interface ItemNav {
+  to: string
+  label: string
+  icon: LucideIcon
+  /** Papéis que enxergam o item; sem a lista, todos enxergam. */
+  papeis?: readonly PapelEquipe[]
+  /** Ativa só na rota exata. */
+  end?: boolean
+  /** Outros caminhos que também marcam o item como atual. */
+  tambem?: readonly string[]
+}
+
+export interface SecaoNav {
+  key: string
+  /** Sem rótulo, a seção é uma lista plana; com rótulo, vira um grupo recolhível. */
+  label: string | null
+  itens: readonly ItemNav[]
+}
+
+/** Cada fase acrescenta suas entradas aqui, junto com a tela. O mapa planejado está em docs/arquitetura-informacao.md. */
+export const SECOES_NAV: readonly SecaoNav[] = [
+  {
+    key: 'geral',
+    label: null,
+    itens: [{ to: '/', label: 'Início', icon: House, end: true }],
+  },
+  {
+    key: 'administracao',
+    label: 'Administração',
+    itens: [{ to: '/usuarios', label: 'Usuários', icon: UsersRound, papeis: ['ADMIN'] }],
+  },
+]
+
+function enxerga(item: ItemNav, papel: PapelEquipe): boolean {
+  return !item.papeis || item.papeis.includes(papel)
+}
+
+/** Remove o que o papel não enxerga e as seções que ficam vazias. */
+export function filtrarPorPapel(secoes: readonly SecaoNav[], papel: PapelEquipe): SecaoNav[] {
+  return secoes
+    .map((secao) => ({ ...secao, itens: secao.itens.filter((item) => enxerga(item, papel)) }))
+    .filter((secao) => secao.itens.length > 0)
+}
+
+function casa(caminho: string, pathname: string, exato: boolean): boolean {
+  if (caminho === '/') return pathname === '/'
+  if (pathname === caminho) return true
+  return !exato && pathname.startsWith(`${caminho}/`)
+}
+
+/** Caminhos que marcam o item como atual para o pathname dado (o mais longo que casa). */
+function especificidade(item: ItemNav, pathname: string): number {
+  const caminhos = [item.to, ...(item.tambem ?? [])]
+  return caminhos.reduce(
+    (melhor, caminho) =>
+      casa(caminho, pathname, item.end ?? false) ? Math.max(melhor, caminho.length) : melhor,
+    -1,
+  )
+}
+
+/** Item atual para o pathname: o de caminho mais longo entre os que casam. */
+export function itemDaRota(secoes: readonly SecaoNav[], pathname: string): ItemNav | undefined {
+  let atual: ItemNav | undefined
+  let melhor = -1
+  for (const secao of secoes) {
+    for (const item of secao.itens) {
+      const peso = especificidade(item, pathname)
+      if (peso > melhor) {
+        melhor = peso
+        atual = item
+      }
+    }
+  }
+  return atual
+}
+
+/** Chave da seção que contém a rota atual (casa pelo caminho mais longo). */
+export function grupoDaRota(secoes: readonly SecaoNav[], pathname: string): string | undefined {
+  const item = itemDaRota(secoes, pathname)
+  return secoes.find((secao) => item !== undefined && secao.itens.includes(item))?.key
+}

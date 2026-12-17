@@ -1,4 +1,6 @@
 export { destinoAposLogin } from './destino'
 export { entrar, iniciarSessao, sair, useAlterarSenha } from './api/auth.api'
 export { useSessaoStore, type StatusSessao } from './sessao-store'
+export { AlterarSenhaDialog } from './components/alterar-senha-dialog'
+export { useSair } from './use-sair'
 export { useAuth } from './use-auth'
