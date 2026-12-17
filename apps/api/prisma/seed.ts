@@ -1,5 +1,6 @@
 import { PrismaPg } from '@prisma/adapter-pg'
 import { PrismaClient } from '../src/generated/prisma/client'
+import { semearCatalogo } from '../src/catalogo/semear-catalogo'
 import { lerEntradaSeed, semearAdmin } from '../src/usuarios/semear-admin'
 
 try {
@@ -19,6 +20,12 @@ async function principal(): Promise<void> {
         ? 'ADMIN inicial criado.'
         : 'Nada a fazer: já existe um ADMIN ativo ou o e-mail já está cadastrado.',
     )
+    if (process.env.SEED_CATALOGO_EXEMPLO === 'true') {
+      const { criados } = await semearCatalogo(prisma)
+      console.log(
+        `Catálogo de exemplo: ${criados.grades} grades, ${criados.tipos} tipos, ${criados.modelos} modelos, ${criados.variantes} variantes e ${criados.kits} kits criados.`,
+      )
+    }
   } finally {
     await prisma.$disconnect()
   }

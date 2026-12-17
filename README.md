@@ -15,7 +15,12 @@ Requisitos: Node 24 ou superior, pnpm 9.15.9 e Docker com Compose.
 3. Subir a infra (Postgres, Redis e MinIO, projeto Compose `becas`, portas 4712 a 4715 em
    `127.0.0.1`): `pnpm infra:up`. O banco `becas_test` é criado na primeira subida.
 4. Aplicar as migrations: `pnpm db:migrate`.
-5. Criar o administrador inicial (lê `SEED_ADMIN_*` do `.env`): `pnpm db:seed`.
+5. Rodar o seed: `pnpm db:seed`. Ele sempre cria o administrador inicial (lê `SEED_ADMIN_*` do
+   `.env`) e, com `SEED_CATALOGO_EXEMPLO=true`, também o catálogo de exemplo (3 grades, 5 tipos de
+   peça, 5 modelos, 25 variantes e 2 kits). O seed só cria o que falta e nunca altera registro
+   existente: rodar de novo é seguro, mas em um catálogo já editado ele pode acrescentar itens do
+   exemplo que você apagou ou renomeou. Rode `pnpm --filter @becas/shared build` antes, pois o
+   seed lê o `dist` do shared.
 6. Iniciar API e admin: `pnpm iniciar`. API em `http://127.0.0.1:4710`, admin em
    `http://127.0.0.1:4711`.
 7. Validar tudo: `pnpm validar` (equivale a `pnpm -r typecheck && pnpm -r lint && pnpm -r test && pnpm -r build`).
