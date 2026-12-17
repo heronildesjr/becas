@@ -1,4 +1,10 @@
-import { condicaoMinimaSchema, type Grade, type Modelo, type TipoPeca } from '@becas/shared'
+import {
+  condicaoMinimaSchema,
+  type Grade,
+  type Modelo,
+  type TipoPeca,
+  type Variante,
+} from '@becas/shared'
 import type { Prisma } from '../generated/prisma/client'
 
 /** Cliente do Prisma ou o de dentro de uma transação. */
@@ -116,6 +122,36 @@ export function modeloParaApi(linha: LinhaModelo): Modelo {
     ativo: linha.ativo,
     tipoPeca: linha.tipoPeca,
     totalVariantes: linha._count.variantes,
+    criadoEm: linha.criadoEm.toISOString(),
+  }
+}
+
+export const SELECAO_VARIANTE = {
+  id: true,
+  cor: true,
+  ativo: true,
+  criadoEm: true,
+  modelo: {
+    select: {
+      id: true,
+      nome: true,
+      ativo: true,
+      tipoPeca: { select: { id: true, nome: true, rastreio: true, ativo: true } },
+    },
+  },
+  tamanho: { select: { id: true, rotulo: true, ordem: true } },
+} as const satisfies Prisma.VarianteSelect
+
+export type LinhaVariante = Prisma.VarianteGetPayload<{ select: typeof SELECAO_VARIANTE }>
+
+export function varianteParaApi(linha: LinhaVariante): Variante {
+  return {
+    id: linha.id,
+    cor: linha.cor,
+    ativo: linha.ativo,
+    modelo: { id: linha.modelo.id, nome: linha.modelo.nome, ativo: linha.modelo.ativo },
+    tipoPeca: linha.modelo.tipoPeca,
+    tamanho: linha.tamanho,
     criadoEm: linha.criadoEm.toISOString(),
   }
 }
