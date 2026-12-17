@@ -1,6 +1,7 @@
 import {
   condicaoMinimaSchema,
   type Grade,
+  type Kit,
   type Modelo,
   type TipoPeca,
   type Variante,
@@ -153,5 +154,43 @@ export function varianteParaApi(linha: LinhaVariante): Variante {
     tipoPeca: linha.modelo.tipoPeca,
     tamanho: linha.tamanho,
     criadoEm: linha.criadoEm.toISOString(),
+  }
+}
+
+export const SELECAO_KIT = {
+  id: true,
+  nome: true,
+  descricao: true,
+  ativo: true,
+  criadoEm: true,
+  atualizadoEm: true,
+  itens: {
+    select: {
+      id: true,
+      ordem: true,
+      qtd: true,
+      obrigatorio: true,
+      regraCor: true,
+      condicaoMin: true,
+      tipoPeca: {
+        select: { id: true, nome: true, rastreio: true, ativo: true, condicaoMinLocacao: true },
+      },
+      modelo: { select: { id: true, nome: true, ativo: true } },
+    },
+    orderBy: [{ ordem: 'asc' }, { id: 'asc' }],
+  },
+} as const satisfies Prisma.KitSelect
+
+export type LinhaKit = Prisma.KitGetPayload<{ select: typeof SELECAO_KIT }>
+
+export function kitParaApi(linha: LinhaKit): Kit {
+  return {
+    id: linha.id,
+    nome: linha.nome,
+    descricao: linha.descricao,
+    ativo: linha.ativo,
+    itens: linha.itens,
+    criadoEm: linha.criadoEm.toISOString(),
+    atualizadoEm: linha.atualizadoEm.toISOString(),
   }
 }
