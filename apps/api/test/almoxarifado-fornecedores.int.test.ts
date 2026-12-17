@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express'
 import request from 'supertest'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { criarFornecedor, sessaoDe } from './almoxarifado-util'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { conferirConsistencia, criarFornecedor, sessaoDe } from './almoxarifado-util'
 import { criarApp } from './helpers'
 
 interface FornecedorResposta {
@@ -29,6 +29,9 @@ describe('almoxarifado: fornecedores', () => {
   })
   beforeEach(async () => {
     admin = await sessaoDe(app, 'ADMIN')
+  })
+  afterEach(async () => {
+    await conferirConsistencia(app)
   })
 
   const criar = (corpo: object, token = admin) =>

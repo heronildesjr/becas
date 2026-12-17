@@ -1,7 +1,14 @@
 import type { NestExpressApplication } from '@nestjs/platform-express'
 import request from 'supertest'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { criarLocal, sessaoDe } from './almoxarifado-util'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import {
+  conferirConsistencia,
+  criarCenario,
+  criarLocal,
+  darEntrada,
+  mover,
+  sessaoDe,
+} from './almoxarifado-util'
 import { criarApp } from './helpers'
 
 interface LocalResposta {
@@ -34,6 +41,9 @@ describe('almoxarifado: locais', () => {
   })
   beforeEach(async () => {
     admin = await sessaoDe(app, 'ADMIN')
+  })
+  afterEach(async () => {
+    await conferirConsistencia(app)
   })
 
   const criar = (corpo: object, token = admin) =>
@@ -185,6 +195,52 @@ describe('almoxarifado: locais', () => {
     const reativar = await alterar(sala.id, { ativo: true })
     expect(reativar.body).toMatchObject({ ativo: true, ativoEfetivo: true })
     expect((await listar('?ativo=true')).map((l) => l.nome)).toEqual(['Sala', 'Arara'])
+  })
+
+  it('não desativa um local com estoque no ramo; depois de esvaziar, desativa', async () => {
+    const c = await criarCenario(app)
+    const arara = await criarLocal(app, { nome: 'Arara', paiId: c.salaA, tipo: 'ARARA' })
+    const entrada = await darEntrada(app, c, { varianteId: c.unitaria, localId: arara.id, qtd: 3 })
+    await darEntrada(app, c, { varianteId: c.quantidade, localId: arara.id, qtd: 11 })
+
+    const recusa = await alterar(c.salaA, { ativo: false })
+    expect(recusa.status).toBe(409)
+    expect(detalhes(recusa.body)).toEqual([
+      { path: 'ativo', message: 'Transfira as 14 peças antes de desativar' },
+    ])
+
+    // tira as peças do ramo e tenta de novo
+    await mover(app, c.usuarioId, {
+      tipo: 'TRANSFERENCIA_LOCAL',
+      unidades: entrada.unidadesCriadas.map((u) => u.id),
+      saldos: [
+        {
+          varianteId: c.quantidade,
+          condicao: 'NOVA',
+          statusDe: 'DISPONIVEL',
+          localDeId: arara.id,
+          qtd: 11,
+        },
+      ],
+      parametros: { localParaId: c.salaB },
+      motivo: null,
+      fotoIds: [],
+    })
+    expect((await alterar(c.salaA, { ativo: false })).status).toBe(200)
+  })
+
+  it('conta as unidades e as peças que estão no próprio local', async () => {
+    const c = await criarCenario(app)
+    const arara = await criarLocal(app, { nome: 'Arara', paiId: c.salaA, tipo: 'ARARA' })
+    await darEntrada(app, c, { varianteId: c.unitaria, localId: arara.id, qtd: 3 })
+    await darEntrada(app, c, { varianteId: c.quantidade, localId: arara.id, qtd: 8 })
+    await darEntrada(app, c, { varianteId: c.quantidade, localId: c.salaA, qtd: 2 })
+
+    const arvore = await listar()
+    const doLocal = (id: string) => arvore.find((x) => x.id === id)
+    expect(doLocal(arara.id)).toMatchObject({ unidades: 3, pecas: 8 })
+    expect(doLocal(c.salaA)).toMatchObject({ unidades: 0, pecas: 2 })
+    expect(doLocal(c.salaB)).toMatchObject({ unidades: 0, pecas: 0 })
   })
 
   it('valida o corpo, o identificador e a existência', async () => {

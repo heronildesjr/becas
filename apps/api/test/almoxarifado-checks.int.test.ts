@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto'
+import { PrismaPg } from '@prisma/adapter-pg'
 import { Client } from 'pg'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { verificarConsistencia } from '../src/almoxarifado/consistencia'
+import { PrismaClient } from '../src/generated/prisma/client'
 
 // SQL cru, sem passar pelo service: confere a rede de segurança do banco (migration 0007).
 // Cada caso roda numa transação desfeita no fim: nada fica no banco, e a consistência do estoque
@@ -24,6 +27,7 @@ const CASTS: Record<string, string> = {
 
 describe('checks do almoxarifado no banco', () => {
   let db: Client
+  let prisma: PrismaClient
   let ids: {
     variante: string
     usuario: string
@@ -35,9 +39,13 @@ describe('checks do almoxarifado no banco', () => {
   beforeAll(async () => {
     db = new Client({ connectionString: process.env.DATABASE_URL })
     await db.connect()
+    prisma = new PrismaClient({
+      adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
+    })
   })
   afterAll(async () => {
     await db.end()
+    await prisma.$disconnect()
   })
 
   async function inserir(
@@ -113,6 +121,8 @@ describe('checks do almoxarifado no banco', () => {
   })
   afterEach(async () => {
     await db.query('ROLLBACK')
+    // tudo foi desfeito: o estoque continua batendo com o livro
+    expect(await verificarConsistencia(prisma)).toEqual({ ok: true, divergencias: [] })
   })
 
   const unidadeBase = (): Record<string, Valor> => ({
