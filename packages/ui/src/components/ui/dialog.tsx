@@ -14,6 +14,7 @@ import {
   AlertDialogTitle,
 } from './alert-dialog'
 import { DescarteContext, useDescarteProtegido } from '../../hooks/use-descarte-protegido'
+import { useDevolverFoco } from '../../hooks/use-devolver-foco'
 import { XIcon } from 'lucide-react'
 
 /**
@@ -117,12 +118,14 @@ function DialogContent({
   showCloseButton = true,
   closeOnOutsideClick = false,
   onInteractOutside,
+  onCloseAutoFocus,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
   /** Padrão do projeto: modal só fecha pelo X, Cancelar, Fechar ou Esc. */
   closeOnOutsideClick?: boolean
 }) {
+  const aoFechar = useDevolverFoco(onCloseAutoFocus)
   return (
     <DialogPortal>
       <DialogOverlay />
@@ -132,6 +135,7 @@ function DialogContent({
           'fixed top-1/2 left-1/2 z-50 grid max-h-[90svh] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-lg bg-popover p-4 text-sm text-popover-foreground ring-1 ring-border shadow-overlay duration-100 outline-none sm:max-w-sm data-open:animate-pop-in data-closed:animate-pop-out',
           className,
         )}
+        onCloseAutoFocus={aoFechar}
         onInteractOutside={(e) => {
           onInteractOutside?.(e)
           if (!closeOnOutsideClick) e.preventDefault()

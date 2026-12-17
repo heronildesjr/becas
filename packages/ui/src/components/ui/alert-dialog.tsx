@@ -1,6 +1,7 @@
 import type * as React from 'react'
 import { AlertDialog as AlertDialogPrimitive } from 'radix-ui'
 
+import { useDevolverFoco } from '../../hooks/use-devolver-foco'
 import { cn } from '../../lib/utils'
 import { Button } from './button'
 
@@ -37,16 +38,19 @@ function AlertDialogOverlay({
 function AlertDialogContent({
   className,
   size = 'default',
+  onCloseAutoFocus,
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Content> & {
   size?: 'default' | 'sm'
 }) {
+  const aoFechar = useDevolverFoco(onCloseAutoFocus)
   return (
     <AlertDialogPortal>
       <AlertDialogOverlay />
       <AlertDialogPrimitive.Content
         data-slot="alert-dialog-content"
         data-size={size}
+        onCloseAutoFocus={aoFechar}
         className={cn(
           'group/alert-dialog-content fixed top-1/2 left-1/2 z-50 grid w-full -translate-x-1/2 -translate-y-1/2 gap-4 rounded-lg bg-popover p-4 text-popover-foreground ring-1 ring-border shadow-overlay duration-100 outline-none data-[size=default]:max-w-xs data-[size=sm]:max-w-xs data-[size=default]:sm:max-w-sm data-open:animate-pop-in data-closed:animate-pop-out',
           className,
