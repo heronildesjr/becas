@@ -71,7 +71,7 @@ export class ErroFilter implements ExceptionFilter {
   private statusHttp(excecao: unknown): number | null {
     if (excecao instanceof HttpException) return excecao.getStatus()
     if (typeof excecao === 'object' && excecao !== null && 'status' in excecao) {
-      const status = (excecao as { status: unknown }).status
+      const status = excecao.status
       if (typeof status === 'number' && status >= 400 && status < 500) return status
     }
     return null
