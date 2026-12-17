@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { Client } from 'pg'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
-// SQL cru, sem passar pelo service: confere a rede de segurança do banco (migration 0004).
+// SQL cru, sem passar pelo service: confere a rede de segurança do banco (migrations 0004 e 0005).
 describe('checks do catálogo no banco', () => {
   let db: Client
   let gradeId: string
@@ -122,5 +122,37 @@ describe('checks do catálogo no banco', () => {
       )
     await expect(inserir(0)).rejects.toThrow(/kit_item_qtd/)
     await expect(inserir(1)).resolves.toBeDefined()
+  })
+
+  it('limita a qtd do item de kit a 20, como o shared (migration 0005)', async () => {
+    const kitId = randomUUID()
+    const tipoId = randomUUID()
+    await db.query(
+      `INSERT INTO kit (id, nome, nome_chave, atualizado_em) VALUES ($1, 'K', 'k', now())`,
+      [kitId],
+    )
+    await db.query(
+      `INSERT INTO tipo_peca (id, nome, nome_chave, rastreio, grade_id, atualizado_em)
+       VALUES ($1, 'T', 't', 'UNITARIO', $2, now())`,
+      [tipoId, gradeId],
+    )
+    const inserir = (ordem: number, qtd: number) =>
+      db.query(
+        `INSERT INTO kit_item (id, kit_id, ordem, tipo_peca_id, qtd) VALUES ($1, $2, $3, $4, $5)`,
+        [randomUUID(), kitId, ordem, tipoId, qtd],
+      )
+    await expect(inserir(0, 21)).rejects.toThrow(/kit_item_qtd/)
+    await expect(inserir(1, 20)).resolves.toBeDefined()
+  })
+
+  it('rejeita limiares nulos no tipo de peça (migration 0005)', async () => {
+    await expect(
+      db.query(
+        `INSERT INTO tipo_peca
+           (id, nome, nome_chave, rastreio, grade_id, limiares_reavaliacao, atualizado_em)
+         VALUES ($1, 'T', 'nulo', 'UNITARIO', $2, NULL, now())`,
+        [randomUUID(), gradeId],
+      ),
+    ).rejects.toThrow(/tipo_peca_limiares_nao_nulo/)
   })
 })
