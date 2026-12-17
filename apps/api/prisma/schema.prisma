@@ -27,6 +27,9 @@ model Usuario {
   criadoEm      DateTime       @default(now()) @map("criado_em") @db.Timestamptz(3)
   atualizadoEm  DateTime       @updatedAt @map("atualizado_em") @db.Timestamptz(3)
   sessoes       SessaoEquipe[]
+  movimentos    Movimento[]
+  lotesCriados  LoteEntrada[]
+  arquivos      Arquivo[]
 
   @@map("usuario")
 }
@@ -141,16 +144,21 @@ model Modelo {
 }
 
 model Variante {
-  id           String   @id @default(uuid(7)) @db.Uuid
-  modeloId     String   @map("modelo_id") @db.Uuid
-  tamanhoId    String   @map("tamanho_id") @db.Uuid
+  id           String      @id @default(uuid(7)) @db.Uuid
+  modeloId     String      @map("modelo_id") @db.Uuid
+  tamanhoId    String      @map("tamanho_id") @db.Uuid
   cor          String
-  corChave     String   @map("cor_chave")
-  ativo        Boolean  @default(true)
-  criadoEm     DateTime @default(now()) @map("criado_em") @db.Timestamptz(3)
-  atualizadoEm DateTime @updatedAt @map("atualizado_em") @db.Timestamptz(3)
-  modelo       Modelo   @relation(fields: [modeloId], references: [id], onDelete: Restrict)
-  tamanho      Tamanho  @relation(fields: [tamanhoId], references: [id], onDelete: Restrict)
+  corChave     String      @map("cor_chave")
+  ativo        Boolean     @default(true)
+  criadoEm     DateTime    @default(now()) @map("criado_em") @db.Timestamptz(3)
+  atualizadoEm DateTime    @updatedAt @map("atualizado_em") @db.Timestamptz(3)
+  modelo       Modelo      @relation(fields: [modeloId], references: [id], onDelete: Restrict)
+  tamanho      Tamanho     @relation(fields: [tamanhoId], references: [id], onDelete: Restrict)
+  unidades     Unidade[]
+  saldos       Saldo[]
+  saldosFora   SaldoFora[]
+  loteItens    LoteItem[]
+  movimentos   Movimento[]
 
   @@unique([modeloId, tamanhoId, corChave])
   @@index([tamanhoId])
@@ -188,4 +196,262 @@ model KitItem {
   @@index([tipoPecaId])
   @@index([modeloId])
   @@map("kit_item")
+}
+
+enum StatusUnidade {
+  DISPONIVEL
+  SEPARADA
+  EM_USO
+  HIGIENIZACAO
+  MANUTENCAO
+  EXTRAVIADA
+  BAIXADA
+
+  @@map("status_unidade")
+}
+
+enum TipoMovimento {
+  ENTRADA_COMPRA
+  ENTRADA_LEGADO
+  SAIDA
+  RETORNO
+  TRANSFERENCIA_LOCAL
+  MUDANCA_CONDICAO
+  RESTAURACAO
+  ENVIO_HIGIENIZACAO
+  RETORNO_HIGIENIZACAO
+  ENVIO_MANUTENCAO
+  RETORNO_MANUTENCAO
+  AJUSTE_INVENTARIO
+  EXTRAVIO
+  BAIXA
+
+  @@map("tipo_movimento")
+}
+
+enum MotivoBaixa {
+  DESGASTE
+  AVARIA
+  EXTRAVIO
+  VENDA
+  DOACAO
+
+  @@map("motivo_baixa")
+}
+
+enum TipoLocal {
+  SALA
+  ESTANTE
+  ARARA
+  PRATELEIRA
+  CAIXA
+  OUTRO
+
+  @@map("tipo_local")
+}
+
+enum TipoLote {
+  COMPRA
+  LEGADO
+
+  @@map("tipo_lote")
+}
+
+model Local {
+  id             String      @id @default(uuid(7)) @db.Uuid
+  paiId          String?     @map("pai_id") @db.Uuid
+  nome           String
+  nomeChave      String      @map("nome_chave")
+  tipo           TipoLocal
+  ativo          Boolean     @default(true)
+  criadoEm       DateTime    @default(now()) @map("criado_em") @db.Timestamptz(3)
+  atualizadoEm   DateTime    @updatedAt @map("atualizado_em") @db.Timestamptz(3)
+  pai            Local?      @relation("ArvoreDeLocais", fields: [paiId], references: [id], onDelete: Restrict)
+  filhos         Local[]     @relation("ArvoreDeLocais")
+  unidades       Unidade[]
+  saldos         Saldo[]
+  loteItens      LoteItem[]
+  movimentosDe   Movimento[] @relation("MovimentoLocalDe")
+  movimentosPara Movimento[] @relation("MovimentoLocalPara")
+
+  // Entre irmãos com pai. Para as raízes (pai nulo não colide em índice único) a regra fica no service (D-052).
+  @@unique([paiId, nomeChave])
+  @@index([paiId])
+  @@map("local")
+}
+
+model Fornecedor {
+  id           String        @id @default(uuid(7)) @db.Uuid
+  nome         String
+  nomeChave    String        @unique @map("nome_chave")
+  contato      String?
+  ativo        Boolean       @default(true)
+  criadoEm     DateTime      @default(now()) @map("criado_em") @db.Timestamptz(3)
+  atualizadoEm DateTime      @updatedAt @map("atualizado_em") @db.Timestamptz(3)
+  lotes        LoteEntrada[]
+
+  @@map("fornecedor")
+}
+
+model LoteEntrada {
+  id                String      @id @default(uuid(7)) @db.Uuid
+  numero            Int         @unique @default(autoincrement())
+  tipo              TipoLote
+  data              DateTime    @db.Date
+  fornecedorId      String?     @map("fornecedor_id") @db.Uuid
+  obs               String?
+  // sha256 do CSV normalizado: reimportar o mesmo arquivo bate na unicidade
+  importacaoHash    String?     @unique @map("importacao_hash")
+  importacaoArquivo String?     @map("importacao_arquivo")
+  criadoPorId       String      @map("criado_por_id") @db.Uuid
+  criadoEm          DateTime    @default(now()) @map("criado_em") @db.Timestamptz(3)
+  fornecedor        Fornecedor? @relation(fields: [fornecedorId], references: [id], onDelete: Restrict)
+  criadoPor         Usuario     @relation(fields: [criadoPorId], references: [id], onDelete: Restrict)
+  itens             LoteItem[]
+
+  @@index([fornecedorId])
+  @@index([data])
+  @@map("lote_entrada")
+}
+
+model LoteItem {
+  id         String      @id @default(uuid(7)) @db.Uuid
+  loteId     String      @map("lote_id") @db.Uuid
+  ordem      Int
+  varianteId String      @map("variante_id") @db.Uuid
+  condicao   Condicao
+  localId    String      @map("local_id") @db.Uuid
+  qtd        Int
+  custoUnit  Int?        @map("custo_unit")
+  lote       LoteEntrada @relation(fields: [loteId], references: [id], onDelete: Restrict)
+  variante   Variante    @relation(fields: [varianteId], references: [id], onDelete: Restrict)
+  local      Local       @relation(fields: [localId], references: [id], onDelete: Restrict)
+  unidades   Unidade[]
+  movimentos Movimento[]
+
+  @@index([loteId, ordem])
+  @@index([varianteId])
+  @@map("lote_item")
+}
+
+// Projeção do livro para tipos UNITARIO. Só o AlmoxarifadoService.movimentar() escreve aqui.
+model Unidade {
+  id                    String        @id @default(uuid(7)) @db.Uuid
+  // Fonte dos códigos gerados: o valor da sequência nunca se repete, nem com transação desfeita.
+  numero                Int           @unique @default(autoincrement())
+  codigo                String        @unique
+  varianteId            String        @map("variante_id") @db.Uuid
+  condicao              Condicao
+  status                StatusUnidade @default(DISPONIVEL)
+  localId               String?       @map("local_id") @db.Uuid
+  loteItemId            String?       @map("lote_item_id") @db.Uuid
+  custo                 Int?
+  usos                  Int           @default(0)
+  usosNaUltimaAvaliacao Int           @default(0) @map("usos_na_ultima_avaliacao")
+  adquiridaEm           DateTime      @map("adquirida_em") @db.Date
+  criadoEm              DateTime      @default(now()) @map("criado_em") @db.Timestamptz(3)
+  atualizadoEm          DateTime      @updatedAt @map("atualizado_em") @db.Timestamptz(3)
+  variante              Variante      @relation(fields: [varianteId], references: [id], onDelete: Restrict)
+  local                 Local?        @relation(fields: [localId], references: [id], onDelete: Restrict)
+  loteItem              LoteItem?     @relation(fields: [loteItemId], references: [id], onDelete: Restrict)
+  movimentos            Movimento[]
+
+  @@index([varianteId])
+  @@index([localId])
+  @@index([status])
+  @@index([condicao])
+  @@index([loteItemId])
+  @@map("unidade")
+}
+
+// Projeção para tipos QUANTIDADE: o que está disponível em um local (CONTEXT 4.3).
+model Saldo {
+  varianteId   String   @map("variante_id") @db.Uuid
+  condicao     Condicao
+  localId      String   @map("local_id") @db.Uuid
+  qtd          Int      @default(0)
+  atualizadoEm DateTime @updatedAt @map("atualizado_em") @db.Timestamptz(3)
+  variante     Variante @relation(fields: [varianteId], references: [id], onDelete: Restrict)
+  local        Local    @relation(fields: [localId], references: [id], onDelete: Restrict)
+
+  @@id([varianteId, condicao, localId])
+  @@index([localId])
+  @@map("saldo")
+}
+
+// Projeção para tipos QUANTIDADE: o que está fora do almoxarifado (em uso, higienização, manutenção).
+model SaldoFora {
+  varianteId   String        @map("variante_id") @db.Uuid
+  condicao     Condicao
+  status       StatusUnidade
+  qtd          Int           @default(0)
+  atualizadoEm DateTime      @updatedAt @map("atualizado_em") @db.Timestamptz(3)
+  variante     Variante      @relation(fields: [varianteId], references: [id], onDelete: Restrict)
+
+  @@id([varianteId, condicao, status])
+  @@map("saldo_fora")
+}
+
+// Livro de movimentos: só acréscimo. Sem update e sem delete em nenhum caminho do código.
+model Movimento {
+  id           String          @id @default(uuid(7)) @db.Uuid
+  // Ordem do livro: é por ela que a reconstrução repassa os movimentos.
+  seq          Int             @unique @default(autoincrement())
+  operacaoId   String          @map("operacao_id") @db.Uuid
+  tipo         TipoMovimento
+  unidadeId    String?         @map("unidade_id") @db.Uuid
+  varianteId   String          @map("variante_id") @db.Uuid
+  qtd          Int
+  condicaoDe   Condicao?       @map("condicao_de")
+  condicaoPara Condicao        @map("condicao_para")
+  statusDe     StatusUnidade?  @map("status_de")
+  statusPara   StatusUnidade   @map("status_para")
+  localDeId    String?         @map("local_de_id") @db.Uuid
+  localParaId  String?         @map("local_para_id") @db.Uuid
+  motivo       String?
+  motivoBaixa  MotivoBaixa?    @map("motivo_baixa")
+  origemRef    String?         @map("origem_ref")
+  loteItemId   String?         @map("lote_item_id") @db.Uuid
+  usuarioId    String          @map("usuario_id") @db.Uuid
+  em           DateTime        @default(now()) @db.Timestamptz(3)
+  unidade      Unidade?        @relation(fields: [unidadeId], references: [id], onDelete: Restrict)
+  variante     Variante        @relation(fields: [varianteId], references: [id], onDelete: Restrict)
+  localDe      Local?          @relation("MovimentoLocalDe", fields: [localDeId], references: [id], onDelete: Restrict)
+  localPara    Local?          @relation("MovimentoLocalPara", fields: [localParaId], references: [id], onDelete: Restrict)
+  loteItem     LoteItem?       @relation(fields: [loteItemId], references: [id], onDelete: Restrict)
+  usuario      Usuario         @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+  fotos        MovimentoFoto[]
+
+  @@index([unidadeId, seq])
+  @@index([varianteId, seq])
+  @@index([operacaoId])
+  @@index([em])
+  @@index([tipo])
+  @@map("movimento")
+}
+
+model Arquivo {
+  id           String          @id @default(uuid(7)) @db.Uuid
+  chave        String          @unique
+  tipoMime     String          @map("tipo_mime")
+  tamanhoBytes Int             @map("tamanho_bytes")
+  sha256       String
+  criadoPorId  String          @map("criado_por_id") @db.Uuid
+  criadoEm     DateTime        @default(now()) @map("criado_em") @db.Timestamptz(3)
+  criadoPor    Usuario         @relation(fields: [criadoPorId], references: [id], onDelete: Restrict)
+  movimentos   MovimentoFoto[]
+
+  @@map("arquivo")
+}
+
+model MovimentoFoto {
+  movimentoId String    @map("movimento_id") @db.Uuid
+  arquivoId   String    @map("arquivo_id") @db.Uuid
+  ordem       Int
+  movimento   Movimento @relation(fields: [movimentoId], references: [id], onDelete: Restrict)
+  arquivo     Arquivo   @relation(fields: [arquivoId], references: [id], onDelete: Restrict)
+
+  @@id([movimentoId, arquivoId])
+  @@index([arquivoId])
+  @@map("movimento_foto")
 }

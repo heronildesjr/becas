@@ -11,7 +11,7 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   await cliente.query(
-    'TRUNCATE usuario, sessao_equipe, kit_item, kit, variante, modelo, tipo_peca, tamanho, grade CASCADE',
+    'TRUNCATE movimento_foto, arquivo, movimento, saldo_fora, saldo, unidade, lote_item, lote_entrada, fornecedor, local, usuario, sessao_equipe, kit_item, kit, variante, modelo, tipo_peca, tamanho, grade RESTART IDENTITY CASCADE',
   )
 })
 
