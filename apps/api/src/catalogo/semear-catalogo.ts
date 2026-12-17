@@ -146,7 +146,7 @@ export const KITS_SEED: KitSeed[] = [
 
 export type PrismaSeedCatalogo = Pick<
   PrismaClient,
-  'grade' | 'tipoPeca' | 'modelo' | 'variante' | 'kit'
+  'grade' | 'tipoPeca' | 'modelo' | 'variante' | 'kit' | '$transaction'
 >
 
 export interface ResultadoSeedCatalogo {
@@ -234,22 +234,26 @@ export async function semearCatalogo(prisma: PrismaSeedCatalogo): Promise<Result
       })
     ).tamanhos.filter((t) => rotulosDoSeed.has(t.rotuloChave))
 
-    const criado = await prisma.modelo.create({
-      data: { tipoPecaId: tipo.id, nome: modelo.nome, nomeChave },
-      select: { id: true },
+    // Modelo e variantes numa transação: uma falha no meio não deixa modelo sem variantes
+    // (o próximo seed pularia o modelo, que já existiria).
+    const { count } = await prisma.$transaction(async (tx) => {
+      const criado = await tx.modelo.create({
+        data: { tipoPecaId: tipo.id, nome: modelo.nome, nomeChave },
+        select: { id: true },
+      })
+      return tx.variante.createMany({
+        data: tamanhos.flatMap((t) =>
+          modelo.cores.map((cor) => ({
+            modeloId: criado.id,
+            tamanhoId: t.id,
+            cor,
+            corChave: chaveTexto(cor),
+          })),
+        ),
+        skipDuplicates: true,
+      })
     })
     criados.modelos++
-    const { count } = await prisma.variante.createMany({
-      data: tamanhos.flatMap((t) =>
-        modelo.cores.map((cor) => ({
-          modeloId: criado.id,
-          tamanhoId: t.id,
-          cor,
-          corChave: chaveTexto(cor),
-        })),
-      ),
-      skipDuplicates: true,
-    })
     criados.variantes += count
   }
 

@@ -2,7 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express'
 import { chaveTexto, criarKitSchema } from '@becas/shared'
 import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { KITS_SEED, semearCatalogo } from '../src/catalogo/semear-catalogo'
+import { KITS_SEED, semearCatalogo, type PrismaSeedCatalogo } from '../src/catalogo/semear-catalogo'
 import { PrismaService } from '../src/prisma/prisma.service'
 import { criarApp } from './helpers'
 
@@ -40,6 +40,34 @@ describe('semearCatalogo', () => {
       kits: 2,
       itens: 10,
     })
+  })
+
+  it('falha ao criar variantes desfaz o modelo da mesma transação', async () => {
+    const comFalha = {
+      grade: prisma.grade,
+      tipoPeca: prisma.tipoPeca,
+      modelo: prisma.modelo,
+      variante: prisma.variante,
+      kit: prisma.kit,
+      $transaction: <R>(
+        fn: (tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0]) => Promise<R>,
+      ) =>
+        prisma.$transaction((tx) =>
+          fn(
+            new Proxy(tx, {
+              get(alvo, prop, receptor) {
+                if (prop === 'variante') {
+                  return { createMany: () => Promise.reject(new Error('falha simulada')) }
+                }
+                return Reflect.get(alvo, prop, receptor) as unknown
+              },
+            }),
+          ),
+        ),
+    } as unknown as PrismaSeedCatalogo
+    await expect(semearCatalogo(comFalha)).rejects.toThrow('falha simulada')
+    expect(await prisma.modelo.count()).toBe(0)
+    expect(await prisma.variante.count()).toBe(0)
   })
 
   it('rodar de novo não muda contagens nem atualizadoEm', async () => {
