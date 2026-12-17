@@ -157,7 +157,10 @@ export class UsuariosService {
     }
   }
 
-  async redefinirSenha(id: string, novaSenha: string): Promise<void> {
+  async redefinirSenha(id: string, novaSenha: string, atual: UsuarioSessao): Promise<void> {
+    if (id === atual.id) {
+      throw conflito('Para trocar a sua própria senha, use a opção de alterar senha (/auth/senha)')
+    }
     const alvo = await this.prisma.usuario.findUnique({ where: { id }, select: { id: true } })
     if (!alvo) throw naoEncontrado('Usuário não encontrado')
     await this.prisma.usuario.update({

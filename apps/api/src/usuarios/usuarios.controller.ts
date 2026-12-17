@@ -61,7 +61,8 @@ export class UsuariosController {
   redefinirSenha(
     @Param('id', new ZodPipe(idSchema)) id: string,
     @Body(new ZodPipe(redefinirSenhaSchema)) entrada: RedefinirSenhaInput,
+    @UsuarioAtual() atual: UsuarioSessao,
   ): Promise<void> {
-    return this.usuarios.redefinirSenha(id, entrada.novaSenha)
+    return this.usuarios.redefinirSenha(id, entrada.novaSenha, atual)
   }
 }

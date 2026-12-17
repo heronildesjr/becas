@@ -184,7 +184,7 @@ describe('usuários', () => {
     const authA = bearer((await entrar(app, 'a@exemplo.local')).accessToken)
     const authB = bearer((await entrar(app, 'b@exemplo.local')).accessToken)
 
-    await Promise.all([
+    const respostas = await Promise.all([
       http()
         .patch(`/api/usuarios/${b.usuario.id}`)
         .set('Authorization', authA)
@@ -198,6 +198,18 @@ describe('usuários', () => {
       .get(PrismaService)
       .usuario.count({ where: { papel: 'ADMIN', ativo: true } })
     expect(ativos).toBeGreaterThanOrEqual(1)
+    expect(respostas.map((r) => r.status).sort()).toEqual([200, 409])
+  })
+
+  it('redefinir a própria senha por esta rota dá 409 apontando para /auth/senha', async () => {
+    const { auth, usuario } = await admin()
+    const res = await http()
+      .post(`/api/usuarios/${usuario.id}/senha`)
+      .set('Authorization', auth)
+      .send({ novaSenha: 'outra-senha-bem-longa' })
+    expect(res.status).toBe(409)
+    expect(res.body).toMatchObject({ code: 'CONFLITO' })
+    expect((res.body as { message: string }).message).toContain('/auth/senha')
   })
 
   it('redefinir senha revoga as sessões do usuário', async () => {
