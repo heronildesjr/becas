@@ -24,3 +24,8 @@ export type Paginado<T> = {
   data: T[]
   meta: { page: number; pageSize: number; total: number; totalPages: number }
 }
+
+/** Filtro booleano vindo da query string ('true' ou 'false'). */
+export const booleanoDeQuerySchema = z
+  .enum(['true', 'false'])
+  .transform((valor) => valor === 'true')

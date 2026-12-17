@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { listQuerySchema, paginadoSchema } from './listagem'
+import { booleanoDeQuerySchema, listQuerySchema, paginadoSchema } from './listagem'
 import { listarUsuariosQuerySchema } from '../usuarios/usuario.schemas'
 
 describe('listQuerySchema', () => {
@@ -42,5 +42,13 @@ describe('listarUsuariosQuerySchema', () => {
     expect(listarUsuariosQuerySchema.safeParse({ sort: 'senhaHash' }).success).toBe(false)
     expect(listarUsuariosQuerySchema.safeParse({ sort: 'criadoEm' }).success).toBe(true)
     expect(listarUsuariosQuerySchema.safeParse({ ativo: 'talvez' }).success).toBe(false)
+  })
+})
+
+describe('booleanoDeQuerySchema', () => {
+  it('converte true e false e rejeita o resto', () => {
+    expect(booleanoDeQuerySchema.parse('true')).toBe(true)
+    expect(booleanoDeQuerySchema.parse('false')).toBe(false)
+    expect(booleanoDeQuerySchema.safeParse('1').success).toBe(false)
   })
 })

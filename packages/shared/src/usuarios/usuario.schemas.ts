@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { emailSchema, senhaSchema } from '../auth/auth.schemas'
 import { papelEquipeSchema } from '../auth/papeis'
-import { listQuerySchema } from '../comum/listagem'
+import { booleanoDeQuerySchema, listQuerySchema } from '../comum/listagem'
 
 export const usuarioSchema = z.object({
   id: z.uuid(),
@@ -45,9 +45,6 @@ export const ORDENACAO_USUARIOS = ['nome', 'email', 'papel', 'criadoEm'] as cons
 export const listarUsuariosQuerySchema = listQuerySchema.extend({
   sort: z.enum(ORDENACAO_USUARIOS).optional(),
   papel: papelEquipeSchema.optional(),
-  ativo: z
-    .enum(['true', 'false'])
-    .transform((valor) => valor === 'true')
-    .optional(),
+  ativo: booleanoDeQuerySchema.optional(),
 })
 export type ListarUsuariosQuery = z.infer<typeof listarUsuariosQuerySchema>
