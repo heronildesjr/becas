@@ -95,6 +95,12 @@ export function BuscaGlobal({ secoes }: { secoes: readonly SecaoNav[] }) {
       variantes.length +
       kits.length ===
       0 && !buscando
+  const total =
+    paginas.length + acoes.length + tipos.length + modelos.length + variantes.length + kits.length
+  let anuncio = ''
+  if (buscando) anuncio = 'Buscando…'
+  else if (nada) anuncio = 'Nada encontrado.'
+  else if (texto !== '') anuncio = `${total} ${total === 1 ? 'resultado' : 'resultados'}.`
 
   return (
     <>
@@ -134,11 +140,7 @@ export function BuscaGlobal({ secoes }: { secoes: readonly SecaoNav[] }) {
               ))}
             </CommandGroup>
           )}
-          {buscando && (
-            <p role="status" className="px-4 py-3 text-sm text-muted-foreground">
-              Buscando…
-            </p>
-          )}
+          {buscando && <p className="px-4 py-3 text-sm text-muted-foreground">Buscando…</p>}
           {tipos.length > 0 && (
             <CommandGroup heading="Tipos de peça">
               {tipos.map((tipo) => (
@@ -215,6 +217,9 @@ export function BuscaGlobal({ secoes }: { secoes: readonly SecaoNav[] }) {
             </CommandGroup>
           )}
         </CommandList>
+        <p role="status" className="sr-only">
+          {anuncio}
+        </p>
       </CommandDialog>
     </>
   )
