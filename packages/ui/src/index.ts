@@ -3,7 +3,15 @@ export { cn } from './lib/utils'
 export * from './components/ui'
 
 export { DataList, type Column } from './components/data-list'
-export { DetailHeader, DetailPage } from './components/detail'
+export {
+  DetailHeader,
+  DetailPage,
+  DetailSection,
+  DetailTabs,
+  PARAMETRO_ABA,
+  abaAtual,
+  type AbaDetalhe,
+} from './components/detail'
 export { EmptyState } from './components/empty-state'
 export { ErroCarga, ErroDetalhe } from './components/erro-carga'
 export { FilterSelect, type FilterOption } from './components/filter-select'
