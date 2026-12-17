@@ -1,6 +1,7 @@
 import { createBrowserRouter, RouterProvider } from 'react-router'
 import { AppShell } from '@/layouts/app-shell'
 import { ErroPage } from '@/pages/erro-page'
+import { InicioPage } from '@/pages/inicio-page'
 import { LoginPage } from '@/pages/login-page'
 import { NaoEncontradaPage } from '@/pages/nao-encontrada-page'
 import { ProtectedRoute } from './protected-route'
@@ -16,7 +17,10 @@ const router = createBrowserRouter([
         children: [
           {
             errorElement: <ErroPage />,
-            children: [{ path: '*', element: <NaoEncontradaPage /> }],
+            children: [
+              { index: true, element: <InicioPage /> },
+              { path: '*', element: <NaoEncontradaPage /> },
+            ],
           },
         ],
       },
