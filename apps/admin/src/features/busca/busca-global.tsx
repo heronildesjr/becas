@@ -1,7 +1,8 @@
-import { LogOut, Moon, Search, Sun } from 'lucide-react'
+import { LogOut, Moon, PackageCheck, Search, Shapes, Shirt, SwatchBook, Sun } from 'lucide-react'
 import { useTheme } from 'next-themes'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
+import { chaveTexto } from '@becas/shared'
 import {
   Button,
   CommandDialog,
@@ -10,20 +11,38 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
+  useDebouncedValue,
 } from '@becas/ui'
 import { useSair } from '@/features/auth'
+import { useBuscaCatalogo } from '@/features/catalogo'
 import type { SecaoNav } from '@/layouts/nav'
 
+const MINIMO_BUSCA = 2
+
+/** A busca só devolve o rótulo "Modelo · Tamanho · Cor": a cor é o último trecho. */
+function corDoRotulo(rotulo: string): string {
+  const partes = rotulo.split(' · ')
+  return partes[partes.length - 1] ?? ''
+}
+
 /**
- * Busca global (Ctrl+K ou Cmd+K). Na F0 só há atalhos para as páginas do menu e
- * algumas ações; as fontes por entidade entram com os cadastros.
+ * Busca global (Ctrl+K ou Cmd+K): páginas do menu e ações, filtradas aqui, e itens
+ * do catálogo (tipos, modelos, variantes e kits), buscados no servidor.
  */
 export function BuscaGlobal({ secoes }: { secoes: readonly SecaoNav[] }) {
   const [aberta, setAberta] = useState(false)
+  const [texto, setTexto] = useState('')
   const navegar = useNavigate()
   const sair = useSair()
   const { resolvedTheme, setTheme } = useTheme()
   const escuro = resolvedTheme === 'dark'
+
+  const termo = texto.trim()
+  const termoAtrasado = useDebouncedValue(termo)
+  const busca = useBuscaCatalogo(termoAtrasado)
+  const buscaAtiva = termo.length >= MINIMO_BUSCA
+  const buscando = buscaAtiva && (termoAtrasado !== termo || busca.isFetching)
+  const resultado = buscaAtiva && termoAtrasado === termo ? busca.data : undefined
 
   useEffect(() => {
     function ouvir(e: KeyboardEvent) {
@@ -36,10 +55,46 @@ export function BuscaGlobal({ secoes }: { secoes: readonly SecaoNav[] }) {
     return () => document.removeEventListener('keydown', ouvir)
   }, [])
 
+  function mudarAberta(valor: boolean) {
+    setAberta(valor)
+    if (!valor) setTexto('')
+  }
+
   function executar(acao: () => void) {
-    setAberta(false)
+    mudarAberta(false)
     acao()
   }
+
+  function ir(caminho: string) {
+    executar(() => void navegar(caminho))
+  }
+
+  const chave = chaveTexto(texto)
+  const paginas = secoes
+    .flatMap((secao) => secao.itens)
+    .filter((item) => chave === '' || chaveTexto(item.label).includes(chave))
+  const acoes = [
+    {
+      id: 'tema',
+      rotulo: 'Alternar tema claro ou escuro',
+      icone: escuro ? Sun : Moon,
+      rodar: () => setTheme(escuro ? 'light' : 'dark'),
+    },
+    { id: 'sair', rotulo: 'Sair', icone: LogOut, rodar: sair },
+  ].filter((acao) => chave === '' || chaveTexto(acao.rotulo).includes(chave))
+
+  const tipos = resultado?.tipos ?? []
+  const modelos = resultado?.modelos ?? []
+  const variantes = resultado?.variantes ?? []
+  const kits = resultado?.kits ?? []
+  const nada =
+    paginas.length +
+      acoes.length +
+      tipos.length +
+      modelos.length +
+      variantes.length +
+      kits.length ===
+      0 && !buscando
 
   return (
     <>
@@ -57,40 +112,108 @@ export function BuscaGlobal({ secoes }: { secoes: readonly SecaoNav[] }) {
       </Button>
       <CommandDialog
         open={aberta}
-        onOpenChange={setAberta}
+        onOpenChange={mudarAberta}
         title="Busca"
-        description="Digite para buscar"
+        description="Digite para buscar páginas, peças, modelos, variantes e kits"
+        shouldFilter={false}
       >
-        <CommandInput placeholder="Buscar páginas e ações" />
+        <CommandInput
+          placeholder="Buscar páginas, peças e kits"
+          value={texto}
+          onValueChange={setTexto}
+        />
         <CommandList>
-          <CommandEmpty>Nada encontrado.</CommandEmpty>
-          {secoes.map((secao) => (
-            <CommandGroup key={secao.key} heading={secao.label ?? 'Ir para'}>
-              {secao.itens.map((item) => (
-                <CommandItem
-                  key={item.to}
-                  value={`Ir para ${item.label}`}
-                  onSelect={() => executar(() => void navegar(item.to))}
-                >
+          {nada && <CommandEmpty>Nada encontrado.</CommandEmpty>}
+          {paginas.length > 0 && (
+            <CommandGroup heading="Ir para">
+              {paginas.map((item) => (
+                <CommandItem key={item.to} value={`pagina-${item.to}`} onSelect={() => ir(item.to)}>
                   <item.icon aria-hidden />
                   {item.label}
                 </CommandItem>
               ))}
             </CommandGroup>
-          ))}
-          <CommandGroup heading="Ações">
-            <CommandItem
-              value="Alternar tema"
-              onSelect={() => executar(() => setTheme(escuro ? 'light' : 'dark'))}
-            >
-              {escuro ? <Sun aria-hidden /> : <Moon aria-hidden />}
-              Alternar tema claro ou escuro
-            </CommandItem>
-            <CommandItem value="Sair" onSelect={() => executar(sair)}>
-              <LogOut aria-hidden />
-              Sair
-            </CommandItem>
-          </CommandGroup>
+          )}
+          {buscando && (
+            <p role="status" className="px-4 py-3 text-sm text-muted-foreground">
+              Buscando…
+            </p>
+          )}
+          {tipos.length > 0 && (
+            <CommandGroup heading="Tipos de peça">
+              {tipos.map((tipo) => (
+                <CommandItem
+                  key={tipo.id}
+                  value={`tipo-${tipo.id}`}
+                  onSelect={() => ir(`/catalogo/tipos?q=${encodeURIComponent(tipo.nome)}`)}
+                >
+                  <Shapes aria-hidden />
+                  {tipo.nome}
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          )}
+          {modelos.length > 0 && (
+            <CommandGroup heading="Modelos">
+              {modelos.map((modelo) => (
+                <CommandItem
+                  key={modelo.id}
+                  value={`modelo-${modelo.id}`}
+                  onSelect={() => ir(`/catalogo/variantes?modeloId=${modelo.id}`)}
+                >
+                  <Shirt aria-hidden />
+                  {modelo.nome}
+                  <span className="ml-auto text-xs text-muted-foreground">{modelo.tipo}</span>
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          )}
+          {variantes.length > 0 && (
+            <CommandGroup heading="Variantes">
+              {variantes.map((variante) => (
+                <CommandItem
+                  key={variante.id}
+                  value={`variante-${variante.id}`}
+                  onSelect={() =>
+                    ir(
+                      `/catalogo/variantes?modeloId=${variante.modeloId}&q=${encodeURIComponent(corDoRotulo(variante.rotulo))}`,
+                    )
+                  }
+                >
+                  <SwatchBook aria-hidden />
+                  {variante.rotulo}
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          )}
+          {kits.length > 0 && (
+            <CommandGroup heading="Kits">
+              {kits.map((kit) => (
+                <CommandItem
+                  key={kit.id}
+                  value={`kit-${kit.id}`}
+                  onSelect={() => ir(`/catalogo/kits/${kit.id}`)}
+                >
+                  <PackageCheck aria-hidden />
+                  {kit.nome}
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          )}
+          {acoes.length > 0 && (
+            <CommandGroup heading="Ações">
+              {acoes.map((acao) => (
+                <CommandItem
+                  key={acao.id}
+                  value={`acao-${acao.id}`}
+                  onSelect={() => executar(acao.rodar)}
+                >
+                  <acao.icone aria-hidden />
+                  {acao.rotulo}
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          )}
         </CommandList>
       </CommandDialog>
     </>
