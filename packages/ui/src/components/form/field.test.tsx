@@ -15,19 +15,25 @@ describe('Field', () => {
     expect(html).toContain(`aria-describedby="${id}"`)
   })
 
-  it('mostra a descrição só quando não há erro', () => {
-    const com = renderToStaticMarkup(
+  it('mantém a descrição visível e ligada ao controle, com ou sem erro', () => {
+    const sem = renderToStaticMarkup(
       <Field label="Nome" description="Como aparece na lista">
         <Input />
       </Field>,
     )
-    expect(com).toContain('Como aparece na lista')
-    const erro = renderToStaticMarkup(
+    const idSem = /<p id="([^"]+)"[^>]*>Como aparece na lista<\/p>/.exec(sem)?.[1]
+    expect(idSem).toBeTruthy()
+    expect(sem).toContain(`aria-describedby="${idSem}"`)
+
+    const com = renderToStaticMarkup(
       <Field label="Nome" description="Como aparece na lista" error="Obrigatório">
         <Input />
       </Field>,
     )
-    expect(erro).not.toContain('Como aparece na lista')
+    const idDesc = /<p id="([^"]+)"[^>]*>Como aparece na lista<\/p>/.exec(com)?.[1]
+    const idErro = /<p id="([^"]+)"[^>]*>Obrigatório<\/p>/.exec(com)?.[1]
+    expect(idDesc && idErro).toBeTruthy()
+    expect(com).toContain(`aria-describedby="${idDesc} ${idErro}"`)
   })
 
   it('marca o campo obrigatório com asterisco', () => {
@@ -37,6 +43,7 @@ describe('Field', () => {
       </Field>,
     )
     expect(obrigatorio).toContain('*')
+    expect(obrigatorio).toMatch(/<span[^>]*aria-hidden="true"[^>]*>\s*\*<\/span>/)
     const opcional = renderToStaticMarkup(
       <Field label="Nome">
         <Input />

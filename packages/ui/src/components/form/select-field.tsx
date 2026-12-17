@@ -44,9 +44,16 @@ export function SelectField<T extends FieldValues>({
           <Select
             value={typeof field.value === 'string' && field.value ? field.value : undefined}
             onValueChange={field.onChange}
+            name={field.name}
             disabled={disabled}
           >
-            <SelectTrigger id={name} aria-invalid={!!fieldState.error} className="w-full">
+            <SelectTrigger
+              id={name}
+              ref={field.ref}
+              aria-invalid={!!fieldState.error}
+              aria-required={required || undefined}
+              className="w-full"
+            >
               <SelectValue placeholder={placeholder} />
             </SelectTrigger>
             <SelectContent>

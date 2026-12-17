@@ -56,6 +56,9 @@ export function TextField<T extends FieldValues>({
         >
           <Input
             id={name}
+            ref={field.ref}
+            name={field.name}
+            aria-required={required || undefined}
             type={type}
             placeholder={placeholder}
             autoComplete={autoComplete}

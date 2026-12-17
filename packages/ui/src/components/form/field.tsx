@@ -31,12 +31,17 @@ export function Field({
   className,
 }: FieldProps) {
   const errorId = useId()
+  const descriptionId = useId()
   // Liga a mensagem de erro ao controle por aria-describedby quando o filho é
   // um único elemento (caso padrão: Input, Textarea e afins).
   const content =
-    error && isValidElement<{ 'aria-describedby'?: string }>(children)
+    (error || description) && isValidElement<{ 'aria-describedby'?: string }>(children)
       ? cloneElement(children, {
-          'aria-describedby': [children.props['aria-describedby'], errorId]
+          'aria-describedby': [
+            children.props['aria-describedby'],
+            description ? descriptionId : undefined,
+            error ? errorId : undefined,
+          ]
             .filter(Boolean)
             .join(' '),
         })
@@ -50,11 +55,20 @@ export function Field({
       {label && (
         <Label htmlFor={htmlFor}>
           {label}
-          {required && <span className="text-destructive"> *</span>}
+          {required && (
+            <span aria-hidden="true" className="text-destructive">
+              {' '}
+              *
+            </span>
+          )}
         </Label>
       )}
       {content}
-      {description && !error && <p className="text-xs text-muted-foreground">{description}</p>}
+      {description && (
+        <p id={descriptionId} className="text-xs text-muted-foreground">
+          {description}
+        </p>
+      )}
       {error && (
         <p id={errorId} className="text-sm text-destructive">
           {error}
