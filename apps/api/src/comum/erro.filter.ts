@@ -9,7 +9,10 @@ const CODIGO_POR_STATUS: Record<number, CodigoErro> = {
   401: 'NAO_AUTENTICADO',
   403: 'SEM_PERMISSAO',
   404: 'NAO_ENCONTRADO',
+  405: 'NAO_ENCONTRADO',
   409: 'CONFLITO',
+  413: 'VALIDACAO',
+  415: 'VALIDACAO',
   429: 'MUITAS_TENTATIVAS',
 }
 
@@ -39,12 +42,19 @@ export class ErroFilter implements ExceptionFilter {
         message: 'Muitas tentativas. Aguarde um instante e tente de novo.',
       }
     }
-    if (excecao instanceof HttpException) {
-      const status = excecao.getStatus()
-      const code = CODIGO_POR_STATUS[status]
-      if (code) return { statusCode: status, code, message: this.mensagemPadrao(status) }
-      if (status >= 500) {
-        return { statusCode: status, code: 'ERRO_INTERNO', message: 'Servi�o indispon�vel' }
+    const status = this.statusHttp(excecao)
+    if (status !== null && status < 500) {
+      return {
+        statusCode: status,
+        code: CODIGO_POR_STATUS[status] ?? 'VALIDACAO',
+        message: this.mensagemPadrao(status),
+      }
+    }
+    if (excecao instanceof HttpException && excecao.getStatus() >= 500) {
+      return {
+        statusCode: excecao.getStatus(),
+        code: 'ERRO_INTERNO',
+        message: 'Serviço indisponível',
       }
     }
     this.logger.error(
@@ -57,6 +67,16 @@ export class ErroFilter implements ExceptionFilter {
     }
   }
 
+  /** Status de HttpException ou de erros no formato http-errors (body-parser). */
+  private statusHttp(excecao: unknown): number | null {
+    if (excecao instanceof HttpException) return excecao.getStatus()
+    if (typeof excecao === 'object' && excecao !== null && 'status' in excecao) {
+      const status = (excecao as { status: unknown }).status
+      if (typeof status === 'number' && status >= 400 && status < 500) return status
+    }
+    return null
+  }
+
   private mensagemPadrao(status: number): string {
     switch (status) {
       case 400:
@@ -67,10 +87,18 @@ export class ErroFilter implements ExceptionFilter {
         return 'Você não tem permissão para esta ação'
       case 404:
         return 'Recurso não encontrado'
+      case 405:
+        return 'Método não permitido'
       case 409:
         return 'Conflito com o estado atual'
-      default:
+      case 413:
+        return 'Corpo da requisição grande demais'
+      case 415:
+        return 'Tipo de conteúdo não suportado'
+      case 429:
         return 'Muitas tentativas. Aguarde um instante e tente de novo.'
+      default:
+        return 'Requisição inválida'
     }
   }
 }

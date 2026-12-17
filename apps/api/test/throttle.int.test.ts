@@ -8,7 +8,7 @@ describe('limite de tentativas de login', () => {
 
   beforeAll(async () => {
     // fora do ambiente de teste o ThrottlerGuard fica ativo
-    // a config do AppModule � lida na importa��o, ent�o o import vem depois de trocar o ambiente
+    // a config do AppModule é lida na importação, então o import vem depois de trocar o ambiente
     process.env.NODE_ENV = 'development'
     const { criarApp } = await import('./helpers.js')
     app = await criarApp()
