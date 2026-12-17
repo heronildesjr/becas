@@ -1,6 +1,18 @@
 {
   "name": "@becas/api",
   "private": true,
+  "scripts": {
+    "postinstall": "prisma generate",
+    "dev": "nest start --watch",
+    "build": "nest build",
+    "start": "node dist/main.js",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint . --max-warnings 0",
+    "test": "vitest run",
+    "prisma:migrate": "prisma migrate dev",
+    "prisma:deploy": "prisma migrate deploy",
+    "prisma:seed": "tsx prisma/seed.ts"
+  },
   "dependencies": {
     "@becas/shared": "workspace:*",
     "@node-rs/argon2": "^2.2.2",
