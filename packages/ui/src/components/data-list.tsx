@@ -259,34 +259,36 @@ export function DataList<T>({
 
       {meta && (
         <div className="flex items-center justify-between text-sm text-muted-foreground">
-          <span>
+          <span aria-live="polite">
             {meta.total} resultado{meta.total === 1 ? '' : 's'}
           </span>
-          <div className="flex items-center gap-2">
-            <span>
-              Página {meta.page} de {meta.totalPages}
-            </span>
-            <Button
-              variant="outline"
-              size="icon"
-              className="size-8"
-              disabled={meta.page <= 1}
-              onClick={() => setPage(meta.page - 1)}
-              aria-label="Página anterior"
-            >
-              <ChevronLeft className="size-4" />
-            </Button>
-            <Button
-              variant="outline"
-              size="icon"
-              className="size-8"
-              disabled={meta.page >= meta.totalPages}
-              onClick={() => setPage(meta.page + 1)}
-              aria-label="Próxima página"
-            >
-              <ChevronRight className="size-4" />
-            </Button>
-          </div>
+          {meta.totalPages > 1 && (
+            <div className="flex items-center gap-2">
+              <span>
+                Página {meta.page} de {meta.totalPages}
+              </span>
+              <Button
+                variant="outline"
+                size="icon"
+                className="size-8"
+                disabled={meta.page <= 1}
+                onClick={() => setPage(meta.page - 1)}
+                aria-label="Página anterior"
+              >
+                <ChevronLeft className="size-4" />
+              </Button>
+              <Button
+                variant="outline"
+                size="icon"
+                className="size-8"
+                disabled={meta.page >= meta.totalPages}
+                onClick={() => setPage(meta.page + 1)}
+                aria-label="Próxima página"
+              >
+                <ChevronRight className="size-4" />
+              </Button>
+            </div>
+          )}
         </div>
       )}
     </div>

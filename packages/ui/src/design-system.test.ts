@@ -38,7 +38,7 @@ describe('regras do design system (autoteste)', () => {
 
 describe('design system do @becas/ui', () => {
   it('lê as fontes do pacote', () => {
-    expect(Object.keys(fontes).length).toBeGreaterThanOrEqual(25)
+    expect(Object.keys(fontes).length).toBeGreaterThanOrEqual(45)
   })
 
   it('cumpre as regras', () => {

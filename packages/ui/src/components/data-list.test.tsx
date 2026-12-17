@@ -106,6 +106,30 @@ describe('DataList', () => {
   })
 })
 
+describe('contagem e paginação', () => {
+  it('com uma página só mostra a contagem e não mostra a paginação', () => {
+    const html = renderizar({ result: resultado([{ id: '1', nome: 'Maria' }]) })
+    expect(html).toContain('1 resultado')
+    expect(html).not.toContain('Página 1 de')
+    expect(html).not.toContain('Página anterior')
+    expect(html).not.toContain('Próxima página')
+  })
+
+  it('com várias páginas mostra o texto e as setas', () => {
+    const html = renderizar({ result: resultado([{ id: '1', nome: 'Maria' }], 41) })
+    expect(html).toContain('Página 1 de 3')
+    expect(html).toContain('Página anterior')
+    expect(html).toContain('Próxima página')
+  })
+
+  it('anuncia a contagem com aria-live', () => {
+    const html = renderizar({ result: resultado([{ id: '1', nome: 'Maria' }], 41) })
+    expect(html).toMatch(
+      /<span aria-live="polite">41\s?resultados?<\/span>|aria-live="polite"[^>]*>41/,
+    )
+  })
+})
+
 describe('cabeçalho ordenável', () => {
   it('expõe aria-sort e esconde o ícone dos leitores de tela', () => {
     const inativo = renderizar({ result: resultado([{ id: '1', nome: 'Maria' }]) })
