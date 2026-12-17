@@ -45,3 +45,9 @@ export function useOpcoesModelos() {
 }
 
 export const AVISO_LIMITE_OPCOES = `Mostrando só os ${LIMITE_OPCOES} primeiros.`
+
+/** Todos os tipos (ativos ou não), para filtros de lista. */
+export function useTodosTipos() {
+  const q = useTiposPeca(PARAMS_TODAS)
+  return useMemo(() => q.data?.data ?? [], [q.data])
+}
