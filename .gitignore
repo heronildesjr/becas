@@ -9,3 +9,6 @@ coverage
 docs/criticas/capturas
 test-results
 .claude/settings.local.json
+
+# snapshots locais da skill de crítica (o registro oficial fica em docs/criticas)
+.impeccable/
