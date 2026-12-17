@@ -14,7 +14,7 @@ import {
   AlertDialogTitle,
 } from './alert-dialog'
 import { DescarteContext, useDescarteProtegido } from '../../hooks/use-descarte-protegido'
-import { useDevolverFoco } from '../../hooks/use-devolver-foco'
+import { GuardaFoco, useDevolverFoco } from '../../hooks/use-devolver-foco'
 import { XIcon } from 'lucide-react'
 
 /**
@@ -125,7 +125,7 @@ function DialogContent({
   /** Padrão do projeto: modal só fecha pelo X, Cancelar, Fechar ou Esc. */
   closeOnOutsideClick?: boolean
 }) {
-  const aoFechar = useDevolverFoco(onCloseAutoFocus)
+  const { anterior, aoFechar } = useDevolverFoco(onCloseAutoFocus)
   return (
     <DialogPortal>
       <DialogOverlay />
@@ -142,6 +142,7 @@ function DialogContent({
         }}
         {...props}
       >
+        <GuardaFoco anterior={anterior} />
         {children}
         {showCloseButton && (
           <DialogPrimitive.Close data-slot="dialog-close" asChild>

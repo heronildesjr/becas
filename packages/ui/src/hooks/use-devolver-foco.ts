@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef } from 'react'
+import { useCallback, useLayoutEffect, useRef, type RefObject } from 'react'
 
 type AoFechar = (evento: Event) => void
 
@@ -27,19 +27,26 @@ export function devolverFocoAoFechar(
 /**
  * Devolve o foco ao elemento que o tinha quando o diálogo abriu. O Radix só
  * foca o `Trigger`; diálogos abertos por atalho, por botão de linha ou por
- * estado deixavam o foco no `body`.
+ * estado deixavam o foco no `body`. Use `<GuardaFoco anterior={anterior} />` dentro
+ * do conteúdo (ele só monta com o diálogo aberto) e `aoFechar` em `onCloseAutoFocus`.
  */
-export function useDevolverFoco(consumidor?: AoFechar): AoFechar {
+export function useDevolverFoco(consumidor?: AoFechar) {
   const anterior = useRef<HTMLElement | null>(null)
-
-  // Roda antes do efeito do FocusScope, que leva o foco para dentro do diálogo.
-  useLayoutEffect(() => {
-    const ativo = document.activeElement
-    anterior.current = ativo instanceof HTMLElement && ativo !== document.body ? ativo : null
-  }, [])
-
-  return useCallback(
+  const aoFechar = useCallback(
     (evento: Event) => devolverFocoAoFechar(evento, anterior.current, consumidor),
     [consumidor],
   )
+  return { anterior, aoFechar }
+}
+
+/**
+ * Guarda o elemento focado no momento em que o conteúdo do diálogo monta, isto é, ao abrir.
+ * O efeito roda antes do do FocusScope, que leva o foco para dentro do diálogo.
+ */
+export function GuardaFoco({ anterior }: { anterior: RefObject<HTMLElement | null> }): null {
+  useLayoutEffect(() => {
+    const ativo = document.activeElement
+    anterior.current = ativo instanceof HTMLElement && ativo !== document.body ? ativo : null
+  }, [anterior])
+  return null
 }

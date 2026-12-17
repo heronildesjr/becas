@@ -1,7 +1,7 @@
 import type * as React from 'react'
 import { AlertDialog as AlertDialogPrimitive } from 'radix-ui'
 
-import { useDevolverFoco } from '../../hooks/use-devolver-foco'
+import { GuardaFoco, useDevolverFoco } from '../../hooks/use-devolver-foco'
 import { cn } from '../../lib/utils'
 import { Button } from './button'
 
@@ -39,11 +39,12 @@ function AlertDialogContent({
   className,
   size = 'default',
   onCloseAutoFocus,
+  children,
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Content> & {
   size?: 'default' | 'sm'
 }) {
-  const aoFechar = useDevolverFoco(onCloseAutoFocus)
+  const { anterior, aoFechar } = useDevolverFoco(onCloseAutoFocus)
   return (
     <AlertDialogPortal>
       <AlertDialogOverlay />
@@ -56,7 +57,10 @@ function AlertDialogContent({
           className,
         )}
         {...props}
-      />
+      >
+        <GuardaFoco anterior={anterior} />
+        {children}
+      </AlertDialogPrimitive.Content>
     </AlertDialogPortal>
   )
 }
