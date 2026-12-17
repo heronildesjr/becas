@@ -11,3 +11,33 @@ a fase em que surgiu ou o ID da crítica de UI que o gerou.
 - Subir majors: Nest 12, Vite 8, TypeScript 6/7, Prisma 8, React Router 8. Origem: F0-plano.
 - Padrões ou rótulos diretos para gráficos monocromáticos (F3). Origem: F0-plano.
 - Tela de sessões ativas. Origem: F0-plano.
+- Painel esquerdo em split de template (barra decorativa, três frases com `divide-y`, muito vazio); a 390 o domínio some. Ideia: Usar o vocabulário do produto em tipografia pura (anatomia da beca ou exemplo de "becas montáveis e peça-gargalo"); no celular, uma linha curta do domínio sob "Entrar". Origem: F0-LOGIN-01.
+- Senha sem "mostrar senha". Ideia: Botão de olho com `aria-label="Mostrar senha"` e `aria-pressed` no `TextField` de senha. Origem: F0-LOGIN-02.
+- Asteriscos vermelhos num formulário em que tudo é obrigatório. Ideia: Omitir o asterisco quando todos são obrigatórios ou marcar só os opcionais. Origem: F0-LOGIN-03.
+- Botão "Recolher o menu" com `aria-expanded` herda `aria-expanded:bg-muted` da variante ghost e parece sempre pressionado. Ideia: Anular o fundo nesse botão ou trocar o atributo. Origem: F0-SHELL-01.
+- Conta só com iniciais; em máquina compartilhada não se vê quem está logado. Ideia: Primeiro nome ao lado do avatar a partir de `lg`; `aria-label` "Menu da conta de {nome}". Origem: F0-SHELL-03.
+- Grupos do Ctrl+K seguem as seções do menu, não o mapa de IA ("Ir para" com todas as páginas, depois "Ações"). Ideia: Um único grupo "Ir para" e depois "Ações". Origem: F0-SHELL-04.
+- `kbd` fixo "Ctrl K" em fonte mono; no Mac o atalho é Cmd. Ideia: Detectar a plataforma; `font-sans` no `kbd`. Origem: F0-SHELL-05.
+- Ctrl+K abre por cima de modal aberto; "Sair" fica a um Enter de um formulário alterado. Ideia: Ignorar o atalho com diálogo aberto; "Sair" com confirmação ou proteção de descarte. Origem: F0-SHELL-06.
+- Paleta sem "Novo usuário" (ADMIN) e sem "Alterar senha". Ideia: Acrescentar as duas em "Ações". Origem: F0-SHELL-07.
+- API fora na carga da página manda ao login sem aviso, como se a sessão tivesse caído. Ideia: Status `sem-conexao` com `ErroCarga` de tela cheia e "Tentar de novo". Origem: F0-SHELL-08.
+- Card vazio de largura total; ALMOXARIFE e ATENDENTE não têm nenhuma ação na tela mais aberta do sistema. Ideia: Checklist de implantação com dados reais e sem "em breve": para ADMIN, equipe ativa e próximos passos em texto; para os outros, "Seu acesso" com o que o papel permite; coluna `max-w-2xl`. Origem: F0-INICIO-01.
+- Descrição "Resumo do almoxarifado" promete o que ainda não existe. Ideia: Na F0, "Primeiros passos do almoxarifado"; voltar ao resumo na F3. Origem: F0-INICIO-02.
+- ADMIN digita às cegas a senha de outra pessoa; erro de digitação tranca a conta. Ideia: "Gerar senha" legível, campo visível nesses diálogos e "Copiar". Origem: F0-USUARIOS-01.
+- Na linha "(você)", ocultar "Desativar" desalinha as outras ações. Ideia: `disabled` com tooltip, ou reservar o espaço. Origem: F0-USUARIOS-02.
+- Select de papel sem dizer o que cada papel pode fazer. Ideia: Descrição dinâmica por papel, com o texto num mapa do `@becas/shared`. Origem: F0-USUARIOS-03.
+- Durante a recarga por busca ou filtro nada indica que a lista vai mudar. Ideia: `isFetching` no `DataList` com `aria-busy` e esmaecimento. Origem: F0-USUARIOS-04.
+- Desativar sem "Desfazer" no toast (o §1.8 pede para exclusão lógica). Ideia: Ação "Desfazer" no toast. Origem: F0-USUARIOS-05.
+- Placeholder da busca cortado a 390. Ideia: "Nome ou e-mail" no celular, ou busca em linha própria. Origem: F0-USUARIOS-06.
+- `aria-label="Buscar"` esconde o nome mais específico do placeholder. Ideia: Usar o placeholder ou um `searchLabel`. Origem: F0-USUARIOS-07.
+- Edição não corrige e-mail; erro obriga a recriar a conta. Ideia: Liberar e-mail na edição com checagem de conflito (precisa da API). Origem: F0-USUARIOS-08.
+- Vazio filtrado repete o texto e não mostra o termo. Ideia: "Nenhum usuário para \"{q}\"". Origem: F0-USUARIOS-10.
+- Paginação aparece com uma página só. Ideia: Mostrar só com `totalPages > 1`. Origem: F0-UI-05.
+- Contagem de resultados muda sem ser anunciada. Ideia: `aria-live="polite"` na contagem. Origem: F0-UI-06.
+- Rótulo não diz o tema atual nem o destino. Ideia: "Usar tema claro" / "Usar tema escuro". Origem: F0-UI-07.
+- Tamanho `lg` sem alvo de toque maior (36 px no celular). Ideia: `pointer-coarse:h-11` no `lg`. Origem: F0-UI-08.
+- F0-REV-09: coluna `credenciaisAlteradasEm` comparada ao `iat` do access token, para invalidar tokens após logout, troca ou redefinição de senha (hoje valem até 15 min). Origem: F0-REV-09.
+- F0-REV-12: revogação de família de refresh durante a rotação (corrida entre requisições simultâneas). Origem: F0-REV-12.
+- F0-REV-13: teto absoluto da duração da sessão e limpeza periódica de linhas velhas de refresh. Origem: F0-REV-13.
+- F0-REV-14: throttler sem `skipIf` por ambiente no código de produção (hoje o ambiente de teste desliga o guard). Origem: F0-REV-14.
+- F4: o Caddy deve preservar `Host` e `X-Forwarded-Host` e a API roda com `TRUST_PROXY=1`, pois a checagem de Origin compara com o host da requisição. Origem: F0-REV-02.
