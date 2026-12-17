@@ -12,3 +12,5 @@ export {
   type ComboboxFieldProps,
   type OpcaoCombobox,
 } from './combobox-field'
+export { DateField } from './date-field'
+export { MoneyField, textoDeCentavos } from './money-field'
