@@ -86,10 +86,10 @@ export function KitItensEditor({ control, errors, setValue, tipos, modelos, trun
             const nomeItem = tipo?.nome ?? 'sem tipo'
 
             const opcoesTipo: SelectOption[] = tipos
-              .filter((t) => (t.ativo && t.grade.ativo) || t.id === tipoId)
+              .filter((t) => t.ativo || t.id === tipoId)
               .map((t) => ({
                 value: t.id,
-                label: t.ativo && t.grade.ativo ? t.nome : `${t.nome} (inativo)`,
+                label: t.ativo ? t.nome : `${t.nome} (inativo)`,
               }))
             const opcoesModelo: SelectOption[] = [
               { value: QUALQUER_MODELO, label: 'Qualquer modelo' },

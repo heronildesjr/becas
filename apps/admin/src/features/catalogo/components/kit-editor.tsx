@@ -70,7 +70,7 @@ export function KitEditor({ kit, inicial }: Props) {
       if (!tipo) continue
       const modelo =
         item.modeloId === QUALQUER_MODELO ? null : modelos.find((m) => m.id === item.modeloId)
-      if (!tipo.ativo || !tipo.grade.ativo) inativos.add(tipo.nome)
+      if (!tipo.ativo) inativos.add(tipo.nome)
       if (modelo && (!modelo.ativo || !modelo.tipoPeca.ativo)) inativos.add(modelo.nome)
       itensComposicao.push({
         tipoNome: tipo.nome,

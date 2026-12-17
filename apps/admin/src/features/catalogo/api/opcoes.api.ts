@@ -24,13 +24,10 @@ export function useTodasGrades() {
   return { itens, isLoading: q.isLoading }
 }
 
-/** Tipos ativos cuja grade também está ativa ("ativo efetivo"). */
+/** Tipos ativos. A grade inativa não tira o tipo das escolhas (ativo efetivo não a inclui). */
 export function useOpcoesTipos() {
   const q = useTiposPeca(PARAMS_OPCOES)
-  const itens = useMemo(
-    () => (q.data?.data ?? []).filter((t) => t.ativo && t.grade.ativo),
-    [q.data],
-  )
+  const itens = useMemo(() => (q.data?.data ?? []).filter((t) => t.ativo), [q.data])
   return { itens, truncado: (q.data?.meta.total ?? 0) > LIMITE_OPCOES, isLoading: q.isLoading }
 }
 

@@ -106,7 +106,7 @@ export function TiposPage() {
     {
       key: 'situacao',
       header: 'Situação',
-      render: (t) => <SituacaoBadge ativo={t.ativo} inativoPor={t.grade.ativo ? [] : ['grade']} />,
+      render: (t) => <SituacaoBadge ativo={t.ativo} />,
     },
   ]
   if (pode) {
