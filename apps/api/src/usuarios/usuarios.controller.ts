@@ -22,13 +22,11 @@ import {
   type Usuario,
   type UsuarioSessao,
 } from '@becas/shared'
-import { z } from 'zod'
 import { Papeis } from '../auth/decorators/papeis.decorator'
 import { UsuarioAtual } from '../auth/decorators/usuario-atual.decorator'
+import { IdPipe } from '../comum/id.pipe'
 import { ZodPipe } from '../comum/zod.pipe'
 import { UsuariosService } from './usuarios.service'
-
-const idSchema = z.uuid({ error: 'Identificador inválido' })
 
 @Papeis('ADMIN')
 @Controller('usuarios')
@@ -49,7 +47,7 @@ export class UsuariosController {
 
   @Patch(':id')
   atualizar(
-    @Param('id', new ZodPipe(idSchema)) id: string,
+    @Param('id', IdPipe) id: string,
     @Body(new ZodPipe(atualizarUsuarioSchema)) entrada: AtualizarUsuarioInput,
     @UsuarioAtual() atual: UsuarioSessao,
   ): Promise<Usuario> {
@@ -59,7 +57,7 @@ export class UsuariosController {
   @HttpCode(HttpStatus.NO_CONTENT)
   @Post(':id/senha')
   redefinirSenha(
-    @Param('id', new ZodPipe(idSchema)) id: string,
+    @Param('id', IdPipe) id: string,
     @Body(new ZodPipe(redefinirSenhaSchema)) entrada: RedefinirSenhaInput,
     @UsuarioAtual() atual: UsuarioSessao,
   ): Promise<void> {

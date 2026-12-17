@@ -10,7 +10,10 @@ import type {
 import { SenhaService } from '../auth/senha.service'
 import { SessaoService } from '../auth/sessao.service'
 import { conflito, naoEncontrado } from '../comum/erro-api'
-import { Prisma } from '../generated/prisma/client'
+import { montarPaginado, saltar } from '../comum/paginacao'
+import { ehUnicidade } from '../comum/prisma-erros'
+import { transacionarSerializavel } from '../comum/transacao'
+import type { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
 
 // Seleção explícita: senhaHash nunca sai do service.
@@ -64,19 +67,11 @@ export class UsuariosService {
         select: SELECAO,
         // id como desempate mantém a paginação estável
         orderBy: [{ [campo]: query.order }, { id: 'asc' }],
-        skip: (query.page - 1) * query.pageSize,
+        skip: saltar(query),
         take: query.pageSize,
       }),
     ])
-    return {
-      data: linhas.map(paraApi),
-      meta: {
-        page: query.page,
-        pageSize: query.pageSize,
-        total,
-        totalPages: Math.max(1, Math.ceil(total / query.pageSize)),
-      },
-    }
+    return montarPaginado(query, total, linhas.map(paraApi))
   }
 
   async criar(entrada: CriarUsuarioInput): Promise<Usuario> {
@@ -88,7 +83,7 @@ export class UsuariosService {
       })
       return paraApi(criado)
     } catch (erro) {
-      if (erro instanceof Prisma.PrismaClientKnownRequestError && erro.code === 'P2002') {
+      if (ehUnicidade(erro)) {
         throw emailJaCadastrado()
       }
       throw erro
@@ -100,7 +95,7 @@ export class UsuariosService {
     entrada: AtualizarUsuarioInput,
     atual: UsuarioSessao,
   ): Promise<Usuario> {
-    const atualizado = await this.transacionarSerializavel(async (tx) => {
+    const atualizado = await transacionarSerializavel(this.prisma, async (tx) => {
       const alvo = await tx.usuario.findUnique({ where: { id }, select: SELECAO })
       if (!alvo) throw naoEncontrado('Usuário não encontrado')
 
@@ -136,25 +131,6 @@ export class UsuariosService {
     })
     if (!atualizado.ativo) await this.sessoes.revogarDoUsuario(id)
     return paraApi(atualizado)
-  }
-
-  /**
-   * Serializable: dois administradores se desativando ao mesmo tempo não podem zerar os ativos.
-   * O perdedor da corrida (P2034) recebe 409 e tenta de novo.
-   */
-  private async transacionarSerializavel<T>(
-    operacao: (tx: Prisma.TransactionClient) => Promise<T>,
-  ): Promise<T> {
-    try {
-      return await this.prisma.$transaction(operacao, {
-        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
-      })
-    } catch (erro) {
-      if (erro instanceof Prisma.PrismaClientKnownRequestError && erro.code === 'P2034') {
-        throw conflito('Outra alteração aconteceu ao mesmo tempo. Tente de novo.')
-      }
-      throw erro
-    }
   }
 
   async redefinirSenha(id: string, novaSenha: string, atual: UsuarioSessao): Promise<void> {

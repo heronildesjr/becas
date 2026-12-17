@@ -21,7 +21,8 @@ export const semPermissao = (mensagem = 'Você não tem permissão para esta aç
 export const naoEncontrado = (mensagem = 'Registro não encontrado') =>
   new ErroApi(HttpStatus.NOT_FOUND, 'NAO_ENCONTRADO', mensagem)
 
-export const conflito = (mensagem: string) => new ErroApi(HttpStatus.CONFLICT, 'CONFLITO', mensagem)
+export const conflito = (mensagem: string, detalhes?: DetalheErro[]) =>
+  new ErroApi(HttpStatus.CONFLICT, 'CONFLITO', mensagem, detalhes)
 
 export const validacao = (mensagem: string, detalhes?: DetalheErro[]) =>
   new ErroApi(HttpStatus.BAD_REQUEST, 'VALIDACAO', mensagem, detalhes)
