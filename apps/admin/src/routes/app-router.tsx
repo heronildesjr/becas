@@ -5,6 +5,7 @@ import { InicioPage } from '@/pages/inicio-page'
 import { LoginPage } from '@/pages/login-page'
 import { NaoEncontradaPage } from '@/pages/nao-encontrada-page'
 import { ProtectedRoute } from './protected-route'
+import { RequerPapel } from './requer-papel'
 
 const router = createBrowserRouter([
   { path: '/login', element: <LoginPage />, errorElement: <ErroPage /> },
@@ -19,6 +20,18 @@ const router = createBrowserRouter([
             errorElement: <ErroPage />,
             children: [
               { index: true, element: <InicioPage /> },
+              {
+                element: <RequerPapel papeis={['ADMIN']} />,
+                children: [
+                  {
+                    path: 'usuarios',
+                    lazy: async () => {
+                      const { UsuariosPage } = await import('@/pages/usuarios-page')
+                      return { Component: UsuariosPage }
+                    },
+                  },
+                ],
+              },
               { path: '*', element: <NaoEncontradaPage /> },
             ],
           },
