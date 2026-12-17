@@ -1,10 +1,14 @@
 import { Module } from '@nestjs/common'
-import { APP_FILTER } from '@nestjs/core'
-import { ConfigModule } from '@nestjs/config'
-import { validarEnv } from './config/env'
+import { ConfigModule, ConfigService } from '@nestjs/config'
+import { APP_FILTER, APP_GUARD } from '@nestjs/core'
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler'
+import { AuthModule } from './auth/auth.module'
+import { EquipeAuthGuard } from './auth/equipe-auth.guard'
+import { PapeisGuard } from './auth/papeis.guard'
 import { ErroFilter } from './comum/erro.filter'
-import { PrismaModule } from './prisma/prisma.module'
+import { type Env, validarEnv } from './config/env'
 import { HealthModule } from './health/health.module'
+import { PrismaModule } from './prisma/prisma.module'
 
 @Module({
   imports: [
@@ -13,9 +17,25 @@ import { HealthModule } from './health/health.module'
       envFilePath: ['../../.env'],
       validate: validarEnv,
     }),
+    // limite geral generoso; login e refresh têm limites próprios (@Throttle)
+    ThrottlerModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Env, true>) => ({
+        throttlers: [{ ttl: 60_000, limit: 300 }],
+        // nos testes de integração o limite atrapalharia; o teste de limite liga de novo
+        skipIf: () => config.get('NODE_ENV', { infer: true }) === 'test',
+      }),
+    }),
     PrismaModule,
     HealthModule,
+    AuthModule,
   ],
-  providers: [{ provide: APP_FILTER, useClass: ErroFilter }],
+  providers: [
+    { provide: APP_FILTER, useClass: ErroFilter },
+    // ordem importa: limite, autenticação, papéis
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: EquipeAuthGuard },
+    { provide: APP_GUARD, useClass: PapeisGuard },
+  ],
 })
 export class AppModule {}

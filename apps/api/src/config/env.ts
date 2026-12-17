@@ -10,7 +10,12 @@ const envBaseSchema = z.object({
   JWT_EQUIPE_SECRET: z
     .string()
     .min(32, { error: 'JWT_EQUIPE_SECRET deve ter pelo menos 32 caracteres' }),
-  JWT_EQUIPE_ACCESS_TTL: z.string().min(2).default('15m'),
+  JWT_EQUIPE_ACCESS_TTL: z
+    .string()
+    .regex(/^\d+[smhd]$/, {
+      error: 'JWT_EQUIPE_ACCESS_TTL deve ser um número seguido de s, m, h ou d (ex.: 15m)',
+    })
+    .default('15m'),
   REFRESH_TTL_DIAS: z.coerce.number().int().min(1).max(90).default(14),
   COOKIE_SECURE: booleanoTexto.optional(),
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
