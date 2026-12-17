@@ -1,0 +1,346 @@
+/*
+ * Tema monocromático do Becas. Neutros e primária em cinza puro (chroma 0); cor só nos
+ * quatro semânticos (destructive, success, warning, info), com chroma baixo e sempre junto
+ * de ícone ou texto. Escada de superfícies no escuro: fundo < sidebar < card < popover <
+ * muted < secondary < accent; a elevação vem do degrau, não de sombra.
+ *
+ * Semânticos: o token é a cor de texto e de ícone. Fundo suave = bg-success/12, sólido =
+ * bg-success text-success-foreground. O destructive suave usa 12% e 20% (hover) nos dois
+ * temas; a tabela cobre exatamente esses alfas.
+ *
+ * Sombras: só shadow-card (parado), shadow-raised (hover e arrasto) e shadow-overlay
+ * (popover, menu, dialog). Raios (shape lock): botões, inputs, badges e itens de menu
+ * rounded-md; cards, dialogs e popovers rounded-lg; avatares e switches redondos.
+ *
+ * Contraste WCAG (pior caso por par, saída de src/styles/contraste.test.ts):
+ *
+ *   par                                                       mín.   claro   escuro
+ *   foreground sobre 8 superfícies                            7      13.64   12.14
+ *   muted-foreground sobre 8 superfícies                      4.5     5.37    5.91
+ *   primary-foreground sobre primary                          4.5    16.58   14.73
+ *   primary-foreground sobre hover do primário                4.5    11.16    9.97
+ *   secondary-foreground sobre secondary                      4.5    12.06   12.61
+ *   destructive (texto) sobre 8 superfícies                   4.5     4.83    6.10
+ *   success (texto) sobre 8 superfícies                       4.5     4.96    7.02
+ *   warning (texto) sobre 8 superfícies                       4.5     4.63    7.22
+ *   info (texto) sobre 8 superfícies                          4.5     4.89    6.86
+ *   semântico sobre o próprio fundo suave de 12%              4.5     4.98    5.91
+ *   destructive sobre fundo suave de 20% (botão e hover)      4.5     4.53    5.00
+ *   *-foreground sobre o semântico sólido                     4.5     5.88    8.13
+ *   borda de input sobre 5 superfícies                        3       3.34    3.43
+ *   anel de foco ring/50 sobre 5 superfícies                  3       3.24    4.26
+ *   chart-1 a chart-5 sobre background, card e popover        3       3.10    3.12
+ *   tooltip (background sobre foreground)                     7      17.34   17.02
+ *
+ * Margens apertadas que não devem ser arredondadas: destructive 20% no claro (4.53),
+ * warning texto no claro (4.63) e chart-5 (3.10). Qualquer ajuste de token precisa passar
+ * de novo no teste.
+ *
+ * theme-color: #fafafa (claro) e #0f0f0f (escuro).
+ */
+@import 'tailwindcss';
+@import '@fontsource-variable/geist';
+
+/* Tailwind não varre pacotes de node_modules: o app que consome o tema precisa gerar as classes dos componentes. */
+@source '../';
+
+@custom-variant dark (&:is(.dark *));
+@custom-variant data-open {
+  &:where([data-state='open']),
+  &:where([data-open]:not([data-open='false'])) {
+    @slot;
+  }
+}
+@custom-variant data-closed {
+  &:where([data-state='closed']),
+  &:where([data-closed]:not([data-closed='false'])) {
+    @slot;
+  }
+}
+@custom-variant data-checked {
+  &:where([data-state='checked']),
+  &:where([data-checked]:not([data-checked='false'])) {
+    @slot;
+  }
+}
+@custom-variant data-unchecked {
+  &:where([data-state='unchecked']),
+  &:where([data-unchecked]:not([data-unchecked='false'])) {
+    @slot;
+  }
+}
+@custom-variant data-active {
+  &:where([data-state='active']),
+  &:where([data-active]:not([data-active='false'])) {
+    @slot;
+  }
+}
+@custom-variant data-disabled {
+  &:where([data-disabled='true']),
+  &:where([data-disabled]:not([data-disabled='false'])) {
+    @slot;
+  }
+}
+@custom-variant data-selected {
+  &:where([data-selected='true']) {
+    @slot;
+  }
+}
+@custom-variant data-horizontal {
+  &:where([data-orientation='horizontal']) {
+    @slot;
+  }
+}
+@custom-variant data-vertical {
+  &:where([data-orientation='vertical']) {
+    @slot;
+  }
+}
+
+@theme inline {
+  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-sans);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-scrim: var(--scrim);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --shadow-card: 0 1px 2px var(--shadow-tint), 0 1px 3px var(--shadow-tint);
+  --shadow-raised: 0 2px 4px var(--shadow-tint), 0 6px 12px var(--shadow-tint);
+  --shadow-overlay:
+    0 4px 8px var(--shadow-tint), 0 12px 32px var(--shadow-tint), 0 0 0 1px var(--shadow-tint);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+
+  --animate-overlay-in: overlay-in 100ms ease-out;
+  --animate-overlay-out: overlay-out 100ms ease-in forwards;
+  --animate-pop-in: pop-in 100ms ease-out;
+  --animate-pop-out: pop-out 100ms ease-in forwards;
+  --animate-sheet-in: sheet-in 200ms ease-out;
+  --animate-sheet-out: sheet-out 200ms ease-in forwards;
+
+  @keyframes overlay-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes overlay-out {
+    to {
+      opacity: 0;
+    }
+  }
+  /* scale (propriedade própria), não transform nem translate: o dialog é centralizado com translate. */
+  @keyframes pop-in {
+    from {
+      opacity: 0;
+      scale: 0.95;
+    }
+  }
+  @keyframes pop-out {
+    to {
+      opacity: 0;
+      scale: 0.95;
+    }
+  }
+  @keyframes sheet-in {
+    from {
+      opacity: 0;
+      translate: var(--sheet-dx, 0) var(--sheet-dy, 0);
+    }
+  }
+  @keyframes sheet-out {
+    to {
+      opacity: 0;
+      translate: var(--sheet-dx, 0) var(--sheet-dy, 0);
+    }
+  }
+}
+
+:root {
+  --background: oklch(0.985 0 0);
+  --foreground: oklch(0.2 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.2 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.2 0 0);
+  --primary: oklch(0.22 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.905 0 0);
+  --secondary-foreground: oklch(0.25 0 0);
+  --muted: oklch(0.96 0 0);
+  --muted-foreground: oklch(0.46 0 0);
+  --accent: oklch(0.94 0 0);
+  --accent-foreground: oklch(0.2 0 0);
+  --destructive: oklch(0.5 0.13 27);
+  --destructive-foreground: oklch(0.985 0 0);
+  --success: oklch(0.47 0.07 160);
+  --success-foreground: oklch(0.985 0 0);
+  --warning: oklch(0.5 0.09 65);
+  --warning-foreground: oklch(0.985 0 0);
+  --info: oklch(0.48 0.07 245);
+  --info-foreground: oklch(0.985 0 0);
+  --border: oklch(0.2 0 0 / 12%);
+  --input: oklch(0.2 0 0 / 50%);
+  --ring: oklch(0.22 0 0);
+  --chart-1: oklch(0.22 0 0);
+  --chart-2: oklch(0.35 0 0);
+  --chart-3: oklch(0.46 0 0);
+  --chart-4: oklch(0.56 0 0);
+  --chart-5: oklch(0.65 0 0);
+  --shadow-tint: oklch(0.2 0 0 / 6%);
+  --scrim: oklch(0.2 0 0 / 30%);
+  --sidebar: oklch(0.968 0 0);
+  --sidebar-foreground: oklch(0.2 0 0);
+  --sidebar-primary: oklch(0.22 0 0);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.93 0 0);
+  --sidebar-accent-foreground: oklch(0.2 0 0);
+  --sidebar-border: oklch(0.2 0 0 / 10%);
+  --sidebar-ring: oklch(0.22 0 0);
+  --radius: 0.5rem;
+}
+
+.dark {
+  /* Escada de superfícies: fundo < sidebar < card < popover < muted < secondary < accent.
+     A elevação vem do degrau, não de sombra. */
+  --background: oklch(0.17 0 0);
+  --foreground: oklch(0.96 0 0);
+  --card: oklch(0.21 0 0);
+  --card-foreground: oklch(0.96 0 0);
+  --popover: oklch(0.24 0 0);
+  --popover-foreground: oklch(0.96 0 0);
+  --primary: oklch(0.93 0 0);
+  --primary-foreground: oklch(0.2 0 0);
+  --secondary: oklch(0.28 0 0);
+  --secondary-foreground: oklch(0.95 0 0);
+  --muted: oklch(0.26 0 0);
+  --muted-foreground: oklch(0.74 0 0);
+  --accent: oklch(0.3 0 0);
+  --accent-foreground: oklch(0.96 0 0);
+  --destructive: oklch(0.76 0.1 25);
+  --destructive-foreground: oklch(0.2 0.02 25);
+  --success: oklch(0.78 0.07 160);
+  --success-foreground: oklch(0.2 0.02 160);
+  --warning: oklch(0.8 0.08 70);
+  --warning-foreground: oklch(0.22 0.02 70);
+  --info: oklch(0.78 0.06 245);
+  --info-foreground: oklch(0.2 0.02 245);
+  --border: oklch(0.96 0 0 / 12%);
+  --input: oklch(0.96 0 0 / 40%);
+  --ring: oklch(0.93 0 0);
+  --chart-1: oklch(0.93 0 0);
+  --chart-2: oklch(0.82 0 0);
+  --chart-3: oklch(0.71 0 0);
+  --chart-4: oklch(0.62 0 0);
+  --chart-5: oklch(0.53 0 0);
+  --shadow-tint: oklch(0 0 0 / 0%);
+  --scrim: oklch(0.1 0 0 / 60%);
+  --sidebar: oklch(0.19 0 0);
+  --sidebar-foreground: oklch(0.96 0 0);
+  --sidebar-primary: oklch(0.93 0 0);
+  --sidebar-primary-foreground: oklch(0.2 0 0);
+  --sidebar-accent: oklch(0.28 0 0);
+  --sidebar-accent-foreground: oklch(0.96 0 0);
+  --sidebar-border: oklch(0.96 0 0 / 10%);
+  --sidebar-ring: oklch(0.93 0 0);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  html {
+    @apply font-sans;
+  }
+}
+
+/* Barra de rolagem no tema (claro e escuro), sem as setas nativas. */
+@utility scrollbar-themed {
+  /* Firefox. No Chrome as propriedades padrão anulam o ::-webkit-scrollbar,
+     então só valem onde ele não existe. */
+  @supports not selector(::-webkit-scrollbar) {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklch, var(--muted-foreground) 45%, transparent) transparent;
+  }
+  &::-webkit-scrollbar {
+    height: 10px;
+    width: 10px;
+  }
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  &::-webkit-scrollbar-thumb {
+    border-radius: 9999px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+    background-color: color-mix(in oklch, var(--muted-foreground) 45%, transparent);
+  }
+  &::-webkit-scrollbar-thumb:hover {
+    background-color: color-mix(in oklch, var(--muted-foreground) 70%, transparent);
+  }
+  &::-webkit-scrollbar-button {
+    display: none;
+  }
+}
+
+/*
+ * Menos movimento: quem pede no sistema não vê zoom de modal nem deslizes.
+ * O giro dos carregamentos fica, porque é o sinal de que algo está acontecendo.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .animate-spin {
+    animation-duration: 1s !important;
+    animation-iteration-count: infinite !important;
+  }
+}
