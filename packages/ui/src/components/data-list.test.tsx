@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import type { Paginado } from '@becas/shared'
 import type { ListControls } from '../hooks/use-list-query'
+import { valorAposMudancaDeInitial } from '../lib/busca'
 import { DataList, type Column } from './data-list'
 
 type Linha = { id: string; nome: string }
@@ -102,5 +103,36 @@ describe('DataList', () => {
     expect(html).toMatch(
       /aria-label="Página anterior"[^>]*disabled|disabled[^>]*aria-label="Página anterior"/,
     )
+  })
+})
+
+describe('cabeçalho ordenável', () => {
+  it('expõe aria-sort e esconde o ícone dos leitores de tela', () => {
+    const inativo = renderizar({ result: resultado([{ id: '1', nome: 'Maria' }]) })
+    expect(inativo).toContain('aria-sort="none"')
+    expect(inativo).toContain('aria-hidden="true"')
+    expect(inativo).toContain('min-h-6')
+    expect(inativo).toContain('focus-visible:ring-3')
+    const asc = renderizar({
+      controls: controles({ query: { page: 1, pageSize: 20, q: '', sort: 'nome', order: 'asc' } }),
+      result: resultado([{ id: '1', nome: 'Maria' }]),
+    })
+    expect(asc).toContain('aria-sort="ascending"')
+    const desc = renderizar({
+      controls: controles({ query: { page: 1, pageSize: 20, q: '', sort: 'nome', order: 'desc' } }),
+      result: resultado([{ id: '1', nome: 'Maria' }]),
+    })
+    expect(desc).toContain('aria-sort="descending"')
+  })
+})
+
+describe('valor do campo de busca', () => {
+  it('segue um initial vindo de fora', () => {
+    expect(valorAposMudancaDeInitial('maria', 'joao', 'maria')).toBe('joao')
+    expect(valorAposMudancaDeInitial('maria', '', 'maria')).toBe('')
+  })
+
+  it('mantém o que foi digitado quando o initial é o valor que o campo emitiu', () => {
+    expect(valorAposMudancaDeInitial('mariana', 'maria', 'maria')).toBe('mariana')
   })
 })

@@ -11,6 +11,7 @@ import {
 import { Fragment, useEffect, useState, type ReactNode } from 'react'
 import type { Paginado } from '@becas/shared'
 import type { ListControls } from '../hooks/use-list-query'
+import { valorAposMudancaDeInitial } from '../lib/busca'
 import { EmptyState } from './empty-state'
 import { ErroCarga } from './erro-carga'
 import { Button } from './ui/button'
@@ -139,12 +140,18 @@ export function DataList<T>({
               <TableHeader>
                 <TableRow className="bg-muted/40">
                   {columns.map((col) => (
-                    <TableHead key={col.key} className={col.className}>
+                    <TableHead
+                      key={col.key}
+                      className={col.className}
+                      aria-sort={
+                        col.sortable ? ariaSort(query.sort === col.key, query.order) : undefined
+                      }
+                    >
                       {col.sortable ? (
                         <button
                           type="button"
                           onClick={() => toggleSort(col.key)}
-                          className="-ml-1 inline-flex items-center gap-1 rounded-md px-1 hover:text-foreground"
+                          className="-ml-1 inline-flex min-h-6 items-center gap-1 rounded-md px-1 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
                         >
                           {col.header}
                           <SortIcon active={query.sort === col.key} order={query.order} />
@@ -330,9 +337,18 @@ function MobileSort<T>({ columns, controls }: { columns: Column<T>[]; controls: 
   )
 }
 
+function ariaSort(active: boolean, order: 'asc' | 'desc'): 'ascending' | 'descending' | 'none' {
+  if (!active) return 'none'
+  return order === 'asc' ? 'ascending' : 'descending'
+}
+
 function SortIcon({ active, order }: { active: boolean; order: 'asc' | 'desc' }) {
-  if (!active) return <ArrowUpDown className="size-3.5 opacity-50" />
-  return order === 'asc' ? <ArrowUp className="size-3.5" /> : <ArrowDown className="size-3.5" />
+  if (!active) return <ArrowUpDown aria-hidden="true" className="size-3.5 opacity-50" />
+  return order === 'asc' ? (
+    <ArrowUp aria-hidden="true" className="size-3.5" />
+  ) : (
+    <ArrowDown aria-hidden="true" className="size-3.5" />
+  )
 }
 
 /**
@@ -373,8 +389,8 @@ const ATRASO_BUSCA_MS = 350
 
 /**
  * Campo de busca com debounce. O valor digitado é estado local; o `onChange`
- * só é agendado por um efeito, e quando a busca é limpa por fora ("Limpar busca
- * e filtros") o campo acompanha ajustando o estado durante o render.
+ * só é agendado por um efeito, e quando a busca muda por fora ("Limpar busca e
+ * filtros", histórico do navegador) o campo acompanha ajustando o estado durante o render.
  */
 function SearchInput({
   initial,
@@ -387,15 +403,20 @@ function SearchInput({
 }) {
   const [value, setValue] = useState(initial)
   const [initialAnterior, setInitialAnterior] = useState(initial)
+  // último valor que este campo enviou; um `initial` diferente dele veio de fora
+  const [ultimoEmitido, setUltimoEmitido] = useState(initial)
 
   if (initial !== initialAnterior) {
     setInitialAnterior(initial)
-    if (initial === '') setValue('')
+    setValue(valorAposMudancaDeInitial(value, initial, ultimoEmitido))
   }
 
   useEffect(() => {
     if (value === initial) return
-    const id = setTimeout(() => onChange(value), ATRASO_BUSCA_MS)
+    const id = setTimeout(() => {
+      setUltimoEmitido(value)
+      onChange(value)
+    }, ATRASO_BUSCA_MS)
     return () => clearTimeout(id)
   }, [value, initial, onChange])
 
