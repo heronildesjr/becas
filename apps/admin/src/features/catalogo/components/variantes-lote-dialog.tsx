@@ -168,8 +168,9 @@ function Formulario({
         control={control}
         name="tamanhoIds"
         render={({ field }) => (
-          <fieldset className="relative flex flex-col gap-2" aria-describedby="tamanhos-ajuda">
-            <legend className="mb-2 p-0 text-sm leading-none font-medium">
+          <fieldset className="block" aria-describedby="tamanhos-ajuda">
+            {/* legend e botões flutuam lado a lado; o resto limpa a flutuação */}
+            <legend className="float-left flex min-h-7 items-center p-0 text-sm leading-none font-medium pointer-coarse:min-h-10">
               Tamanhos
               <span aria-hidden="true" className="text-destructive">
                 {' '}
@@ -177,7 +178,7 @@ function Formulario({
               </span>
             </legend>
             {grade && grade.tamanhos.length > 1 && (
-              <div className="absolute -top-1.5 right-0 flex gap-1">
+              <div className="float-right flex gap-1">
                 <Button
                   type="button"
                   variant="ghost"
@@ -191,45 +192,47 @@ function Formulario({
                 </Button>
               </div>
             )}
-            {grade ? (
-              <ul className="grid grid-cols-3 gap-x-3 gap-y-2 rounded-md border p-3 sm:grid-cols-5">
-                {grade.tamanhos.map((t) => {
-                  const marcado = field.value.includes(t.id)
-                  const idCaixa = `tamanho-${t.id}`
-                  return (
-                    <li key={t.id} className="flex items-center gap-2">
-                      <Checkbox
-                        id={idCaixa}
-                        checked={marcado}
-                        aria-invalid={!!mensagemTamanhos}
-                        onCheckedChange={(valor) =>
-                          field.onChange(
-                            valor === true
-                              ? [...field.value, t.id]
-                              : field.value.filter((id) => id !== t.id),
-                          )
-                        }
-                      />
-                      <Label htmlFor={idCaixa} className="font-normal">
-                        {t.rotulo}
-                      </Label>
-                    </li>
-                  )
-                })}
-              </ul>
-            ) : (
-              <p className="rounded-md border p-3 text-sm text-muted-foreground">
-                Escolha o modelo para ver os tamanhos da grade dele.
+            <div className="clear-both flex flex-col gap-2 pt-2">
+              {grade ? (
+                <ul className="grid grid-cols-3 gap-x-3 gap-y-2 rounded-md border p-3 sm:grid-cols-5">
+                  {grade.tamanhos.map((t) => {
+                    const marcado = field.value.includes(t.id)
+                    const idCaixa = `tamanho-${t.id}`
+                    return (
+                      <li key={t.id} className="flex items-center gap-2">
+                        <Checkbox
+                          id={idCaixa}
+                          checked={marcado}
+                          aria-invalid={!!mensagemTamanhos}
+                          onCheckedChange={(valor) =>
+                            field.onChange(
+                              valor === true
+                                ? [...field.value, t.id]
+                                : field.value.filter((id) => id !== t.id),
+                            )
+                          }
+                        />
+                        <Label htmlFor={idCaixa} className="font-normal">
+                          {t.rotulo}
+                        </Label>
+                      </li>
+                    )
+                  })}
+                </ul>
+              ) : (
+                <p className="rounded-md border p-3 text-sm text-muted-foreground">
+                  Escolha o modelo para ver os tamanhos da grade dele.
+                </p>
+              )}
+              <p id="tamanhos-ajuda" className="text-xs text-muted-foreground">
+                Só aparecem os tamanhos da grade do tipo de peça do modelo.
               </p>
-            )}
-            <p id="tamanhos-ajuda" className="text-xs text-muted-foreground">
-              Só aparecem os tamanhos da grade do tipo de peça do modelo.
-            </p>
-            {mensagemTamanhos && (
-              <p role="alert" className="text-sm text-destructive">
-                {mensagemTamanhos}
-              </p>
-            )}
+              {mensagemTamanhos && (
+                <p role="alert" className="text-sm text-destructive">
+                  {mensagemTamanhos}
+                </p>
+              )}
+            </div>
           </fieldset>
         )}
       />
