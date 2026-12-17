@@ -41,3 +41,16 @@ a fase em que surgiu ou o ID da crítica de UI que o gerou.
 - F0-REV-13: teto absoluto da duração da sessão e limpeza periódica de linhas velhas de refresh. Origem: F0-REV-13.
 - F0-REV-14: throttler sem `skipIf` por ambiente no código de produção (hoje o ambiente de teste desliga o guard). Origem: F0-REV-14.
 - F4: o Caddy deve preservar `Host` e `X-Forwarded-Host` e a API roda com `TRUST_PROXY=1`, pois a checagem de Origin compara com o host da requisição. Origem: F0-REV-02.
+- Cadastro de cores com nome padronizado e amostra. Origem: F1-plano.
+- Seletor com busca remota (combobox) quando houver mais de 100 tipos, modelos ou grades ativos; hoje o seletor corta em 100 e avisa. Origem: F1-plano.
+- Triggers no banco para as invariantes entre tabelas do catálogo (tamanho da grade do tipo, modelo do tipo no item de kit). Origem: F1-plano (D-052).
+- Importação do catálogo por CSV. Origem: F1-plano.
+- Histórico de alterações do catálogo (quem mudou o quê). Origem: F1-plano.
+- Exclusão física de registro nunca usado (criado por engano). Origem: F1-plano.
+- Código legível da variante (SKU em texto). Origem: F1-plano.
+- Reordenar tamanhos e itens de kit arrastando, além dos botões de subir e descer. Origem: F1-plano.
+- Campo "medida de referência" na grade (altura, cabeça) para o guia de medidas do portal. Origem: F1-plano (D-050).
+- Cor fixa por item de kit (`corFixa`), se o cálculo de montáveis da F3 precisar. Origem: F1-plano (D-047).
+- `ThemeProvider` do `next-themes` 0.4.6 renderiza um `<script>` e o React 19 avisa no console em desenvolvimento ("Encountered a script tag while rendering React component"). Ideia: trocar por um provedor de tema próprio e pequeno (classe `dark` no `html` com script no `index.html`) ou subir o `next-themes` quando houver versão sem o aviso; o `ThemeToggle` e a busca global usam `useTheme`. Origem: F1-lote-E.
+- Limite de login e de renovação de sessão (30 por minuto) atrapalha scripts de captura que recarregam a página muitas vezes; o `scripts/capturas.mjs` já espera a janela. Ideia: limite separado por ambiente de desenvolvimento. Origem: F1-lote-E.
+- Feito na F1 (linha nova, sem editar as antigas): F0-UI-05, F0-UI-06, F0-USUARIOS-03, F0-USUARIOS-05, F0-INICIO-02 e F0-SHELL-04. F0-INICIO-01 em parte (o painel de verdade é da F3). Origem: F1-plano (D-056).

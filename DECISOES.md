@@ -323,3 +323,147 @@ D-001 a D-016 vêm da semente em `CONTEXT.md` §5.
 - Alternativa descartada: Mandar todos os P2 e P3 para EVOLUCOES
 - Fase: F0
 - Marca: -
+
+## D-040: Papéis do catálogo: todos leem; `ADMIN` escreve grades, tipos de peça e kits; `ADMIN` e `ALMOXARIFE` escrevem modelos e variantes; `ATENDENTE` só lê. Substitui o "editar:…
+
+- Decisão: Papéis do catálogo: todos leem; `ADMIN` escreve grades, tipos de peça e kits; `ADMIN` e `ALMOXARIFE` escrevem modelos e variantes; `ATENDENTE` só lê. Substitui o "editar: A" do mapa de IA da F0
+- Motivo: Estrutura (grades, tipos, kits) muda o que o sistema entende por peça e merece um dono só; quem recebe peça nova precisa cadastrar modelo e cor
+- Alternativa descartada: Só `ADMIN` escreve tudo
+- Fase: F1
+- Marca: [REVISAR]
+
+## D-041: `Condicao` com os cinco níveis do CONTEXT §2.3, declarada da melhor para a pior no shared e no Postgres; `INSERVIVEL` nunca é condição mínima; padrão do tipo `USADA`…
+
+- Decisão: `Condicao` com os cinco níveis do CONTEXT §2.3, declarada da melhor para a pior no shared e no Postgres; `INSERVIVEL` nunca é condição mínima; padrão do tipo `USADA` (perguntas 2 e 5 do CONTEXT §6)
+- Motivo: O enum do Postgres compara pela ordem de declaração, então "condição <= mínima" funciona em SQL na F2 e na F3
+- Alternativa descartada: Tabela de condições editável pelo usuário
+- Fase: F1
+- Marca: [REVISAR]
+
+## D-042: Toda variante tem tamanho: `TipoPeca.gradeId` é obrigatório; peça sem tamanho usa a grade "Tamanho único"
+
+- Decisão: Toda variante tem tamanho: `TipoPeca.gradeId` é obrigatório; peça sem tamanho usa a grade "Tamanho único"
+- Motivo: Mantém a unicidade da variante, pois NULL não colide em índice único
+- Alternativa descartada: `gradeId` e `tamanhoId` nulos
+- Fase: F1
+- Marca: [REVISAR]
+
+## D-043: Unicidade de texto por coluna de chave normalizada (`chaveTexto`: sem acento, minúscula, espaços colapsados), modelada no Prisma
+
+- Decisão: Unicidade de texto por coluna de chave normalizada (`chaveTexto`: sem acento, minúscula, espaços colapsados), modelada no Prisma
+- Motivo: "Azul royal", "azul  Royal" e "AZUL ROYAL" são o mesmo registro, com o Prisma enxergando a restrição
+- Alternativa descartada: Índice de expressão ou `citext` em SQL manual
+- Fase: F1
+- Marca: [REVISAR]
+
+## D-044: Cor da variante é texto livre normalizado, com sugestão das cores já usadas; sem cadastro de cores
+
+- Decisão: Cor da variante é texto livre normalizado, com sugestão das cores já usadas; sem cadastro de cores
+- Motivo: Segue o CONTEXT §4.3 (`cor` é campo) e evita uma tela a mais sem ganho agora
+- Alternativa descartada: Tabela de cores com nome padronizado (vai para EVOLUCOES)
+- Fase: F1
+- Marca: [REVISAR]
+
+## D-045: Catálogo sem exclusão física; `ativo` sem cascata; "ativo efetivo" considera os ancestrais; tipo ou modelo usado em kit ativo não pode ser desativado
+
+- Decisão: Catálogo sem exclusão física; `ativo` sem cascata; "ativo efetivo" considera os ancestrais; tipo ou modelo usado em kit ativo não pode ser desativado
+- Motivo: Desativar o tipo esconde modelos e variantes dos seletores e reativar restaura tudo como estava; o bloqueio impede kit ativo com peça desativada
+- Alternativa descartada: Cascata de desativação
+- Fase: F1
+- Marca: [REVISAR]
+
+## D-046: Grade e Kit são agregados: tamanhos e itens são salvos com o pai; tamanho com variante não é removido; itens do kit são substituídos e o `id` do item não é referência estável
+
+- Decisão: Grade e Kit são agregados: tamanhos e itens são salvos com o pai; tamanho com variante não é removido; itens do kit são substituídos e o `id` do item não é referência estável
+- Motivo: Uma gravação só mantém o agregado consistente e simplifica o editor
+- Alternativa descartada: Endpoints por tamanho e por item
+- Fase: F1
+- Marca: [REVISAR]
+
+## D-047: Regras do item de kit: tipo obrigatório, modelo opcional do mesmo tipo, sem par repetido, sem genérico junto de específico do mesmo tipo, pelo menos um obrigatório;…
+
+- Decisão: Regras do item de kit: tipo obrigatório, modelo opcional do mesmo tipo, sem par repetido, sem genérico junto de específico do mesmo tipo, pelo menos um obrigatório; condição mínima do item só igual ou mais exigente que a do tipo e a efetiva é a mais exigente; `regraCor` `FIXA` sem campo de cor, como no CONTEXT (rever na F3 se o cálculo de montáveis precisar de `corFixa`)
+- Motivo: Conjuntos de peças disjuntos são pré-requisito do cálculo de montáveis da F3; endurecer o tipo depois não invalida kits
+- Alternativa descartada: Permitir itens sobrepostos e resolver no cálculo
+- Fase: F1
+- Marca: [REVISAR]
+
+## D-048: Diferenças em relação ao CONTEXT §4.3: adiados `Modelo.fotos` (F2), `Variante.estoqueMinimo` (F3) e `Kit.precoBase` (F6); acrescentados `ativo`, colunas de chave,…
+
+- Decisão: Diferenças em relação ao CONTEXT §4.3: adiados `Modelo.fotos` (F2), `Variante.estoqueMinimo` (F3) e `Kit.precoBase` (F6); acrescentados `ativo`, colunas de chave, `Kit.descricao`, `KitItem.id` e `KitItem.ordem`
+- Motivo: Cada campo adiado depende de módulo de fase posterior; os acrescentados sustentam unicidade, desativação e ordem dos itens
+- Alternativa descartada: Criar os campos adiados já agora, sem uso
+- Fase: F1
+- Marca: [REVISAR]
+
+## D-049: Limiares de reavaliação: até 5 inteiros estritamente crescentes, só em tipo `UNITARIO`, padrão sugerido 10 e 25, garantidos por função SQL em CHECK; buffers padrão 1 e 2…
+
+- Decisão: Limiares de reavaliação: até 5 inteiros estritamente crescentes, só em tipo `UNITARIO`, padrão sugerido 10 e 25, garantidos por função SQL em CHECK; buffers padrão 1 e 2 dias (ponto 8 do INSTRUCTIONS §5)
+- Motivo: Tipo por quantidade não tem contador de usos por peça; o CHECK é a rede de segurança além do Zod
+- Alternativa descartada: Validar só na aplicação
+- Fase: F1
+- Marca: [REVISAR]
+
+## D-050: Medidas do tamanho em centímetros inteiros, opcionais, sem campo dizendo qual medida do corpo é
+
+- Decisão: Medidas do tamanho em centímetros inteiros, opcionais, sem campo dizendo qual medida do corpo é
+- Motivo: A grade já diz a referência (altura ou cabeça) pelo nome; menos campos no cadastro
+- Alternativa descartada: Campo "medida de referência" por grade (vai para EVOLUCOES)
+- Fase: F1
+- Marca: [REVISAR]
+
+## D-051: Contrato do catálogo: `/api/catalogo/*`, só GET, POST e PATCH; referência inválida no corpo é 400 com `details`, conflito de estado é 409 (com `details` quando há campo);…
+
+- Decisão: Contrato do catálogo: `/api/catalogo/*`, só GET, POST e PATCH; referência inválida no corpo é 400 com `details`, conflito de estado é 409 (com `details` quando há campo); geração de variantes em lote idempotente; nenhum código de erro novo
+- Motivo: Mantém o cliente HTTP simples e o formulário capaz de apontar o campo responsável
+- Alternativa descartada: Rotas DELETE e PUT
+- Fase: F1
+- Marca: [REVISAR]
+
+## D-052: Invariantes entre tabelas (tamanho da grade do tipo, modelo do tipo no item de kit) ficam no service, em transação serializável; no banco só CHECK e unicidade; sem trigger
+
+- Decisão: Invariantes entre tabelas (tamanho da grade do tipo, modelo do tipo no item de kit) ficam no service, em transação serializável; no banco só CHECK e unicidade; sem trigger
+- Motivo: Triggers escondem regra de negócio e dificultam teste; a corrida é coberta pela transação serializável
+- Alternativa descartada: Triggers em SQL manual (vai para EVOLUCOES)
+- Fase: F1
+- Marca: [REVISAR]
+
+## D-053: Contagem de campos para "modal ou wizard": campos distintos da entidade, linha repetida conta uma vez. O editor de kit é página própria com formulário único e prévia ao…
+
+- Decisão: Contagem de campos para "modal ou wizard": campos distintos da entidade, linha repetida conta uma vez. O editor de kit é página própria com formulário único e prévia ao vivo, não wizard
+- Motivo: Pela contagem todos os cadastros da F1 têm menos de 10 campos; a prévia ao lado do formulário atende melhor que passos
+- Alternativa descartada: Wizard para o kit
+- Fase: F1
+- Marca: -
+
+## D-054: Componentes da F1: `Checkbox`, `Textarea`, `NumberField`, `TextareaField`, `CheckboxField`, `DetailPage`, `DetailHeader`. `DetailTabs`, `Tabs`, `Switch`, `Popover` e…
+
+- Decisão: Componentes da F1: `Checkbox`, `Textarea`, `NumberField`, `TextareaField`, `CheckboxField`, `DetailPage`, `DetailHeader`. `DetailTabs`, `Tabs`, `Switch`, `Popover` e combobox ficam para o primeiro consumidor (ficha da unidade, F2). Ajusta a D-028
+- Motivo: Nenhuma tela da F1 tem duas seções com conteúdo real; componente sem consumidor é peso morto
+- Alternativa descartada: Trazer as abas já, em uma página de detalhe do modelo
+- Fase: F1
+- Marca: -
+
+## D-055: Seed do catálogo é de exemplo, ligado por `SEED_CATALOGO_EXEMPLO`, cria o que falta e nunca altera registro existente (ponto 2 do INSTRUCTIONS §5)
+
+- Decisão: Seed do catálogo é de exemplo, ligado por `SEED_CATALOGO_EXEMPLO`, cria o que falta e nunca altera registro existente (ponto 2 do INSTRUCTIONS §5)
+- Motivo: Edição do usuário sobrevive a um novo seed; em produção dá para cadastrar o acervo real do zero
+- Alternativa descartada: Seed que sobrescreve ou completa registros
+- Fase: F1
+- Marca: [REVISAR]
+
+## D-056: Achados da F0 resolvidos na F1 por caírem no mesmo código: F0-UI-05, F0-UI-06, F0-USUARIOS-03, F0-USUARIOS-05, F0-INICIO-02, F0-SHELL-04 e F0-INICIO-01 em parte
+
+- Decisão: Achados da F0 resolvidos na F1 por caírem no mesmo código: F0-UI-05, F0-UI-06, F0-USUARIOS-03, F0-USUARIOS-05, F0-INICIO-02, F0-SHELL-04 e F0-INICIO-01 em parte
+- Motivo: Corrigir junto do código que a fase já tocava custa menos que reabrir depois
+- Alternativa descartada: Deixar todos em EVOLUCOES
+- Fase: F1
+- Marca: -
+
+## D-057: `rastreio` pode mudar livremente na F1 (não há estoque); a F2 deve bloquear a troca quando houver unidade ou saldo
+
+- Decisão: `rastreio` pode mudar livremente na F1 (não há estoque); a F2 deve bloquear a troca quando houver unidade ou saldo
+- Motivo: Sem unidade nem saldo não há o que migrar; o bloqueio só faz sentido quando houver estoque
+- Alternativa descartada: Bloquear desde já
+- Fase: F1
+- Marca: [REVISAR]
