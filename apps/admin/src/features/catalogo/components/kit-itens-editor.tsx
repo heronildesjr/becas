@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react'
-import { useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   useFieldArray,
   useWatch,
@@ -17,8 +17,16 @@ import {
   type Modelo,
   type TipoPeca,
 } from '@becas/shared'
-import { Button, CheckboxField, NumberField, SelectField, type SelectOption } from '@becas/ui'
+import {
+  Badge,
+  Button,
+  CheckboxField,
+  NumberField,
+  SelectField,
+  type SelectOption,
+} from '@becas/ui'
 import { AVISO_LIMITE_OPCOES } from '../api/opcoes.api'
+import { acoesAposMover, useFocoEmLista } from '../lib/use-foco-em-lista'
 import { CONDICAO_PADRAO, QUALQUER_MODELO, itemVazio, type KitFormInput } from '../lib/kit-form'
 
 const MAXIMO_ITENS = 20
@@ -38,6 +46,8 @@ interface Props {
   modelos: readonly Modelo[]
   /** Há mais registros do que o seletor mostra. */
   truncado: boolean
+  /** Tentativas de envio: um erro da lista, sem campo a focar, leva o foco ao alerta. */
+  submitCount: number
 }
 
 function mensagemDaLista(errors: FieldErrors<KitFormInput>): string | undefined {
@@ -45,11 +55,39 @@ function mensagemDaLista(errors: FieldErrors<KitFormInput>): string | undefined 
   return lista?.root?.message ?? lista?.message
 }
 
-export function KitItensEditor({ control, errors, setValue, tipos, modelos, truncado }: Props) {
+export function KitItensEditor({
+  control,
+  errors,
+  setValue,
+  tipos,
+  modelos,
+  truncado,
+  submitCount,
+}: Props) {
   const { fields, append, remove, move } = useFieldArray({ control, name: 'itens' })
   const itens = useWatch({ control, name: 'itens' })
   const botaoAdicionar = useRef<HTMLButtonElement>(null)
   const erroLista = mensagemDaLista(errors)
+  const alerta = useRef<HTMLParagraphElement>(null)
+  const ultimoEnvio = useRef(0)
+  const [anuncio, setAnuncio] = useState('')
+  const { lista, focar } = useFocoEmLista()
+  const itensComErro = Object.keys(errors.itens ?? {}).filter((k) => /^\d+$/.test(k)).length
+
+  // Envio recusado só por erro da lista: não há campo para o foco ir, então vai ao alerta.
+  useEffect(() => {
+    if (submitCount === ultimoEnvio.current) return
+    ultimoEnvio.current = submitCount
+    if (erroLista && itensComErro === 0) alerta.current?.focus()
+  }, [submitCount, erroLista, itensComErro])
+
+  function mover(indice: number, acao: 'subir' | 'descer', nomeItem: string) {
+    const destino = acao === 'subir' ? indice - 1 : indice + 1
+    const id = fields[indice]?.id
+    move(indice, destino)
+    setAnuncio(`${nomeItem} na posição ${destino + 1} de ${fields.length}`)
+    if (id) focar(id, acoesAposMover(acao))
+  }
 
   function removerItem(indice: number) {
     remove(indice)
@@ -61,29 +99,39 @@ export function KitItensEditor({ control, errors, setValue, tipos, modelos, trun
     <div className="space-y-3">
       <div className="space-y-1">
         <h2 className="text-base font-semibold">Composição</h2>
-        <p className="text-sm text-muted-foreground">
+        <p className="text-sm text-pretty text-muted-foreground">
           As peças que formam uma beca completa deste kit.
         </p>
       </div>
+      <p role="status" className="sr-only">
+        {anuncio}
+      </p>
 
       {erroLista && (
-        <p role="alert" className="text-sm text-destructive">
+        <p
+          ref={alerta}
+          id="kit-itens-erro"
+          role="alert"
+          tabIndex={-1}
+          className="scroll-mt-20 text-sm text-destructive outline-none"
+        >
           {erroLista}
         </p>
       )}
       {truncado && <p className="text-xs text-muted-foreground">{AVISO_LIMITE_OPCOES}</p>}
 
       {fields.length === 0 ? (
-        <p className="rounded-lg border p-3 text-sm text-muted-foreground">
+        <p className="text-sm text-pretty text-muted-foreground">
           Nenhum item. Adicione as peças que formam a beca completa.
         </p>
       ) : (
-        <ul className="space-y-3">
+        <ul ref={lista} className="space-y-3">
           {fields.map((field, i) => {
             const atual = itens[i]
             const tipoId = atual?.tipoPecaId ?? ''
             const tipo = tipos.find((t) => t.id === tipoId)
             const nomeItem = tipo?.nome ?? 'sem tipo'
+            const nomeCompleto = `Item ${i + 1}: ${nomeItem}`
 
             const opcoesTipo: SelectOption[] = tipos
               .filter((t) => t.ativo || t.id === tipoId)
@@ -121,11 +169,54 @@ export function KitItensEditor({ control, errors, setValue, tipos, modelos, trun
             const regra = atual?.regraCor
 
             return (
-              <li
-                key={field.id}
-                className="flex flex-col gap-3 rounded-lg border p-3 sm:flex-row sm:items-start"
-              >
-                <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-2">
+              <li key={field.id} className="space-y-3 rounded-lg border p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                    <h3 className="min-w-0 text-sm font-medium">{nomeCompleto}</h3>
+                    <Badge variant="outline">
+                      {atual?.obrigatorio ? 'Obrigatório' : 'Opcional'}
+                    </Badge>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-0.5">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="size-8 pointer-coarse:size-10"
+                      aria-label={`Mover o item ${i + 1}: ${nomeItem} para cima`}
+                      disabled={i === 0}
+                      data-item-id={field.id}
+                      data-acao="subir"
+                      onClick={() => mover(i, 'subir', nomeItem)}
+                    >
+                      <ArrowUp aria-hidden />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="size-8 pointer-coarse:size-10"
+                      aria-label={`Mover o item ${i + 1}: ${nomeItem} para baixo`}
+                      disabled={i === fields.length - 1}
+                      data-item-id={field.id}
+                      data-acao="descer"
+                      onClick={() => mover(i, 'descer', nomeItem)}
+                    >
+                      <ArrowDown aria-hidden />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="size-8 text-destructive hover:bg-destructive/12 hover:text-destructive pointer-coarse:size-10"
+                      aria-label={`Remover item ${i + 1}: ${nomeItem}`}
+                      onClick={() => removerItem(i)}
+                    >
+                      <X aria-hidden />
+                    </Button>
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <SelectField
                     control={control}
                     name={`itens.${i}.tipoPecaId`}
@@ -176,40 +267,6 @@ export function KitItensEditor({ control, errors, setValue, tipos, modelos, trun
                       description="Sem ele, a beca completa não fecha."
                     />
                   </div>
-                </div>
-                <div className="flex items-center justify-end gap-0.5 sm:pt-6">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="size-8 pointer-coarse:size-10"
-                    aria-label={`Mover o item ${i + 1}: ${nomeItem} para cima`}
-                    disabled={i === 0}
-                    onClick={() => move(i, i - 1)}
-                  >
-                    <ArrowUp aria-hidden />
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="size-8 pointer-coarse:size-10"
-                    aria-label={`Mover o item ${i + 1}: ${nomeItem} para baixo`}
-                    disabled={i === fields.length - 1}
-                    onClick={() => move(i, i + 1)}
-                  >
-                    <ArrowDown aria-hidden />
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="size-8 text-destructive hover:bg-destructive/12 hover:text-destructive pointer-coarse:size-10"
-                    aria-label={`Remover item ${i + 1}: ${nomeItem}`}
-                    onClick={() => removerItem(i)}
-                  >
-                    <X aria-hidden />
-                  </Button>
                 </div>
               </li>
             )

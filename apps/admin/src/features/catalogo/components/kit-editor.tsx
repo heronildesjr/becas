@@ -164,7 +164,12 @@ export function KitEditor({ kit, inicial }: Props) {
       />
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
-        <form onSubmit={(e) => void enviar(e)} noValidate className="space-y-4">
+        <form
+          id="kit-form"
+          onSubmit={(e) => void enviar(e)}
+          noValidate
+          className="space-y-4 lg:col-start-1"
+        >
           <section className="space-y-4 rounded-lg border bg-card p-4 shadow-card">
             <h2 className="text-base font-semibold">Dados</h2>
             <TextField control={control} name="nome" label="Nome" autoComplete="off" required />
@@ -185,23 +190,15 @@ export function KitEditor({ kit, inicial }: Props) {
               tipos={tipos}
               modelos={modelos}
               truncado={opcoesTipos.truncado}
+              submitCount={formState.submitCount}
             />
           </section>
-
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" onClick={() => void navegar('/catalogo/kits')}>
-              Cancelar
-            </Button>
-            <Button type="submit" disabled={formState.isSubmitting}>
-              {formState.isSubmitting && <LoaderCircle className="animate-spin" aria-hidden />}
-              {kit ? 'Salvar kit' : 'Criar kit'}
-            </Button>
-          </div>
         </form>
 
+        {/* Abaixo de lg a prévia vem antes dos botões; os botões ficam fora do <form> e o ligam por `form`. */}
         <aside
           aria-label="Prévia da composição"
-          className="space-y-4 rounded-lg border bg-card p-4 shadow-card lg:sticky lg:top-[4.5rem]"
+          className="space-y-4 rounded-lg border bg-card p-4 shadow-card lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:sticky lg:top-[4.5rem]"
         >
           <h2 className="text-base font-semibold">Prévia da composição</h2>
           <ComposicaoKit
@@ -210,6 +207,16 @@ export function KitEditor({ kit, inicial }: Props) {
             inativos={previa.inativos}
           />
         </aside>
+
+        <div className="flex justify-end gap-2 lg:col-start-1">
+          <Button type="button" variant="outline" onClick={() => void navegar('/catalogo/kits')}>
+            Cancelar
+          </Button>
+          <Button type="submit" form="kit-form" disabled={formState.isSubmitting}>
+            {formState.isSubmitting && <LoaderCircle className="animate-spin" aria-hidden />}
+            {kit ? 'Salvar kit' : 'Criar kit'}
+          </Button>
+        </div>
       </div>
 
       <ConfirmarDesativacao
