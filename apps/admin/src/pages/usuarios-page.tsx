@@ -29,6 +29,7 @@ import {
 } from '@/features/usuarios'
 import { formatarData, formatarDataHora } from '@/lib/formato'
 import { mensagemDeErro } from '@/lib/http-error'
+import { avisarComDesfazer } from '@/lib/toast-desfazer'
 
 const FILTROS = ['papel', 'ativo'] as const
 const TODOS = 'todos'
@@ -61,14 +62,20 @@ export function UsuariosPage() {
     setFormAberto(true)
   }
 
-  function alterarSituacao(usuario: Usuario, ativo: boolean) {
-    atualizar.mutate(
-      { id: usuario.id, dados: { ativo } },
-      {
-        onSuccess: () => toast.success(ativo ? 'Usuário ativado.' : 'Usuário desativado.'),
-        onError: (e) => toast.error(mensagemDeErro(e, 'Não foi possível alterar a situação.')),
-      },
-    )
+  async function alterarSituacao(usuario: Usuario, ativo: boolean): Promise<void> {
+    try {
+      await atualizar.mutateAsync({ id: usuario.id, dados: { ativo } })
+    } catch (e) {
+      toast.error(mensagemDeErro(e, 'Não foi possível alterar a situação.'))
+      return
+    }
+    if (ativo) {
+      toast.success('Usuário ativado.')
+      return
+    }
+    avisarComDesfazer('Usuário desativado.', () => {
+      void alterarSituacao(usuario, true)
+    })
   }
 
   const colunas: Column<Usuario>[] = [
@@ -141,7 +148,7 @@ export function UsuariosPage() {
                   tipo: 'alternar',
                   label: 'Ativar',
                   icon: UserCheck,
-                  onClick: () => alterarSituacao(u, true),
+                  onClick: () => void alterarSituacao(u, true),
                 },
           ]}
         />
@@ -232,7 +239,7 @@ export function UsuariosPage() {
             <AlertDialogAction
               variant="destructive"
               onClick={() => {
-                if (desativando) alterarSituacao(desativando, false)
+                if (desativando) void alterarSituacao(desativando, false)
               }}
             >
               Desativar

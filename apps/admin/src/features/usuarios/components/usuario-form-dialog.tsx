@@ -1,9 +1,10 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { LoaderCircle } from 'lucide-react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { toast } from 'sonner'
 import type { z } from 'zod'
 import {
+  DESCRICAO_PAPEL,
   PAPEIS_EQUIPE,
   ROTULO_PAPEL,
   criarUsuarioSchema,
@@ -60,6 +61,7 @@ function FormularioCriar({ onFechar }: { onFechar: () => void }) {
     defaultValues: { nome: '', email: '', papel: 'ATENDENTE', senha: '' },
   })
   const cancelar = useDescarteProtegido(formState.isDirty, onFechar)
+  const papel = useWatch({ control, name: 'papel' })
 
   const enviar = handleSubmit(async (dados) => {
     try {
@@ -93,7 +95,14 @@ function FormularioCriar({ onFechar }: { onFechar: () => void }) {
         autoComplete="off"
         required
       />
-      <SelectField control={control} name="papel" label="Papel" options={OPCOES_PAPEL} required />
+      <SelectField
+        control={control}
+        name="papel"
+        label="Papel"
+        options={OPCOES_PAPEL}
+        description={DESCRICAO_PAPEL[papel]}
+        required
+      />
       <TextField
         control={control}
         name="senha"
@@ -123,6 +132,7 @@ function FormularioEditar({
     defaultValues: { nome: usuario.nome, papel: usuario.papel },
   })
   const cancelar = useDescarteProtegido(formState.isDirty, onFechar)
+  const papel = useWatch({ control, name: 'papel' })
 
   const enviar = handleSubmit(async (dados) => {
     try {
@@ -152,7 +162,9 @@ function FormularioEditar({
         label="Papel"
         options={OPCOES_PAPEL}
         disabled={propriaConta}
-        description={propriaConta ? 'Você não pode alterar o próprio papel.' : undefined}
+        description={
+          propriaConta ? 'Você não pode alterar o próprio papel.' : DESCRICAO_PAPEL[papel]
+        }
         required
       />
       <Rodape enviando={formState.isSubmitting} rotulo="Salvar" onCancelar={cancelar} />
