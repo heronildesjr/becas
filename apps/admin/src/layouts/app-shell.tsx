@@ -81,7 +81,7 @@ export function AppShell() {
         Pular para o conteúdo
       </a>
 
-      <aside className="sticky top-0 hidden h-svh flex-col border-r bg-sidebar md:flex">
+      <div className="sticky top-0 hidden h-svh flex-col border-r bg-sidebar md:flex">
         <div className="flex h-14 shrink-0 items-center justify-between gap-2 border-b px-3">
           {!recolhida && <Marca className="truncate" />}
           <Tooltip>
@@ -105,7 +105,7 @@ export function AppShell() {
         <div className="scrollbar-themed min-h-0 flex-1 overflow-y-auto">
           <SidebarNav secoes={secoes} recolhida={recolhida} />
         </div>
-      </aside>
+      </div>
 
       <div className="flex min-w-0 flex-col">
         <header className="sticky top-0 z-30 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center gap-2 border-b bg-background px-4 pt-[env(safe-area-inset-top)]">
