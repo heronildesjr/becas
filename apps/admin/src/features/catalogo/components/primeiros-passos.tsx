@@ -7,7 +7,7 @@ import { usePodeEscrever } from '../lib/use-pode-escrever'
 
 function PassoLinha({ passo }: { passo: Passo }) {
   const pode = usePodeEscrever(passo.recurso)
-  const acao = pode ? 'Cadastrar' : 'Ver'
+  const acao = pode ? (passo.feito ? 'Abrir' : 'Cadastrar') : 'Ver'
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
       <span
@@ -37,7 +37,7 @@ function PassoLinha({ passo }: { passo: Passo }) {
       <Link
         to={passo.para}
         aria-label={`${acao}: ${passo.nome}`}
-        className="text-sm font-medium underline underline-offset-4"
+        className="inline-flex min-h-6 items-center text-sm font-medium underline underline-offset-4"
       >
         {acao}
       </Link>
@@ -49,7 +49,10 @@ function PassoLinha({ passo }: { passo: Passo }) {
 export function PrimeirosPassos() {
   const { data, isLoading, isError } = useResumoCatalogo()
 
-  if (isError) return <ErroCarga mensagem="Não foi possível carregar o resumo do catálogo." />
+  if (isError)
+    return (
+      <ErroCarga className="max-w-2xl" mensagem="Não foi possível carregar o resumo do catálogo." />
+    )
   if (isLoading || !data) {
     return (
       <div
