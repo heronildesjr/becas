@@ -53,5 +53,8 @@ describe('centavosSchema', () => {
     expect(centavosSchema.safeParse(-1).success).toBe(false)
     expect(centavosSchema.safeParse(1.5).success).toBe(false)
     expect(centavosSchema.safeParse(100_000_000).success).toBe(false)
+    const naoNumero = centavosSchema.safeParse(Number.NaN)
+    expect(naoNumero.success).toBe(false)
+    expect(naoNumero.error?.issues[0]?.message).toBe('Informe um valor')
   })
 })

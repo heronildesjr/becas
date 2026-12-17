@@ -821,3 +821,142 @@ describe('mensagemTransicaoInvalida', () => {
     })
   })
 })
+
+/** Cópia independente do §2.3 do plano: de qual condição para quais, em cada movimento. */
+const MUDANCA_ESPERADA: Record<Condicao, Condicao[]> = {
+  NOVA: ['SEMINOVA', 'USADA', 'DESGASTADA', 'INSERVIVEL'],
+  SEMINOVA: ['USADA', 'DESGASTADA', 'INSERVIVEL'],
+  USADA: ['DESGASTADA', 'INSERVIVEL'],
+  DESGASTADA: ['INSERVIVEL'],
+  INSERVIVEL: [],
+}
+
+const RESTAURACAO_ESPERADA: Record<Condicao, Condicao[]> = {
+  NOVA: [],
+  SEMINOVA: [],
+  USADA: ['SEMINOVA'],
+  DESGASTADA: ['SEMINOVA', 'USADA'],
+  INSERVIVEL: ['SEMINOVA', 'USADA', 'DESGASTADA'],
+}
+
+describe('tabela de transições de condição (§2.3) inteira', () => {
+  const STATUS_COM_ORIGEM = STATUS_UNIDADE.filter((s) => s !== 'BAIXADA')
+  const CONDICOES_PARA: (Condicao | undefined)[] = [undefined, ...CONDICOES]
+
+  it('entrada aceita qualquer uma das cinco condições, nos dois rastreios', () => {
+    for (const tipo of ['ENTRADA_COMPRA', 'ENTRADA_LEGADO'] as const) {
+      for (const rastreio of RASTREIOS) {
+        for (const condicao of CONDICOES) {
+          const r = calcularTransicao(
+            tipo,
+            null,
+            { condicaoPara: condicao, localParaId: L1 },
+            rastreio,
+          )
+          expect(r.ok && r.para.condicao, `${tipo} ${rastreio} ${condicao}`).toBe(condicao)
+        }
+      }
+    }
+  })
+
+  it('MUDANCA_CONDICAO: as piores sempre, a mesma só em peça unitária, em qualquer status válido', () => {
+    for (const status of ['DISPONIVEL', 'HIGIENIZACAO', 'MANUTENCAO'] as const) {
+      for (const de of CONDICOES) {
+        for (const rastreio of RASTREIOS) {
+          for (const para of CONDICOES) {
+            const r = calcularTransicao(
+              'MUDANCA_CONDICAO',
+              estadoDe(status, de),
+              { condicaoPara: para },
+              rastreio,
+            )
+            const mantida = para === de
+            const esperado =
+              MUDANCA_ESPERADA[de].includes(para) || (mantida && rastreio === 'UNITARIO')
+            expect(r.ok, `${status} ${de} para ${para} (${rastreio})`).toBe(esperado)
+            if (r.ok) expect(r.para.condicao).toBe(para)
+          }
+        }
+      }
+    }
+  })
+
+  it('RESTAURACAO: só as melhores listadas, nunca NOVA', () => {
+    for (const status of ['DISPONIVEL', 'MANUTENCAO'] as const) {
+      for (const de of CONDICOES) {
+        for (const rastreio of RASTREIOS) {
+          for (const para of CONDICOES) {
+            const r = calcularTransicao(
+              'RESTAURACAO',
+              estadoDe(status, de),
+              { condicaoPara: para },
+              rastreio,
+            )
+            expect(r.ok, `${status} ${de} para ${para} (${rastreio})`).toBe(
+              RESTAURACAO_ESPERADA[de].includes(para),
+            )
+            if (r.ok) expect(r.para.condicao).toBe(para)
+          }
+        }
+      }
+    }
+  })
+
+  it('RETORNO a partir de EM_USO: NOVA vira SEMINOVA, as outras ficam iguais, seja qual for o parâmetro', () => {
+    for (const de of CONDICOES) {
+      for (const rastreio of RASTREIOS) {
+        for (const destino of ['HIGIENIZACAO', 'DISPONIVEL'] as const) {
+          for (const pedida of CONDICOES_PARA) {
+            const r = calcularTransicao(
+              'RETORNO',
+              estadoDe('EM_USO', de),
+              { destino, localParaId: L2, condicaoPara: pedida },
+              rastreio,
+            )
+            expect(r.ok && r.para.condicao).toBe(de === 'NOVA' ? 'SEMINOVA' : de)
+          }
+        }
+      }
+    }
+  })
+
+  it('qualquer outro tipo não toca a condição, mesmo com condicaoPara na mão', () => {
+    const tratados = ['MUDANCA_CONDICAO', 'RESTAURACAO', 'ENTRADA_COMPRA', 'ENTRADA_LEGADO']
+    for (const tipo of TIPOS_MOVIMENTO) {
+      if (tratados.includes(tipo)) continue
+      for (const status of STATUS_COM_ORIGEM) {
+        for (const de of CONDICOES) {
+          for (const rastreio of RASTREIOS) {
+            for (const pedida of CONDICOES_PARA) {
+              for (const destino of [undefined, ...STATUS_UNIDADE]) {
+                for (const motivoBaixa of [undefined, ...MOTIVOS_BAIXA]) {
+                  const parametros: ParametrosMovimento = { localParaId: L2, condicaoPara: pedida }
+                  if (destino !== undefined) parametros.destino = destino
+                  if (motivoBaixa !== undefined) parametros.motivoBaixa = motivoBaixa
+                  const r = calcularTransicao(tipo, estadoDe(status, de), parametros, rastreio)
+                  if (!r.ok) continue
+                  const retornoDeUso = tipo === 'RETORNO' && status === 'EM_USO' && de === 'NOVA'
+                  expect(r.para.condicao, `${tipo} ${status} ${de}`).toBe(
+                    retornoDeUso ? 'SEMINOVA' : de,
+                  )
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  })
+
+  it('a sobra de inventário em quantidade usa a condição informada', () => {
+    for (const condicao of CONDICOES) {
+      const r = calcularTransicao(
+        'AJUSTE_INVENTARIO',
+        null,
+        { condicaoPara: condicao, localParaId: L1 },
+        'QUANTIDADE',
+      )
+      expect(r.ok && r.para.condicao).toBe(condicao)
+    }
+  })
+})
