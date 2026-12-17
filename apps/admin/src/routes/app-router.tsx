@@ -1,3 +1,4 @@
+import { ESCRITA_CATALOGO } from '@becas/shared'
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router'
 import { AppShell } from '@/layouts/app-shell'
 import { ErroPage } from '@/pages/erro-page'
@@ -50,6 +51,25 @@ const router = createBrowserRouter([
                     lazy: async () => {
                       const { KitsPage } = await import('@/pages/catalogo/kits-page')
                       return { Component: KitsPage }
+                    },
+                  },
+                  {
+                    element: <RequerPapel papeis={ESCRITA_CATALOGO.kits} />,
+                    children: [
+                      {
+                        path: 'kits/novo',
+                        lazy: async () => {
+                          const { KitPage } = await import('@/pages/catalogo/kit-page')
+                          return { Component: KitPage }
+                        },
+                      },
+                    ],
+                  },
+                  {
+                    path: 'kits/:id',
+                    lazy: async () => {
+                      const { KitPage } = await import('@/pages/catalogo/kit-page')
+                      return { Component: KitPage }
                     },
                   },
                   {

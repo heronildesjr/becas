@@ -18,10 +18,11 @@ export function useKits(params: ParamsLista) {
   })
 }
 
-export function useKit(id: string) {
+export function useKit(id: string | undefined) {
   return useQuery({
     queryKey: ['catalogo', 'kits', 'detalhe', id],
-    queryFn: () => http.get(`/catalogo/kits/${id}`, kitSchema),
+    queryFn: () => http.get(`/catalogo/kits/${id ?? ''}`, kitSchema),
+    enabled: id !== undefined,
   })
 }
 
