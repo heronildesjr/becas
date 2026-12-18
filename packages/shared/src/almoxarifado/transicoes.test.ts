@@ -817,6 +817,7 @@ describe('mensagemTransicaoInvalida', () => {
     expect(r).toEqual({
       ok: false,
       campo: 'status',
+      faltando: false,
       mensagem: 'A peça está Em uso: só pode retornar ou ser dada como extraviada.',
     })
   })
