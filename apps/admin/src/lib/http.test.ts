@@ -129,4 +129,92 @@ describe('cliente http', () => {
     })
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
+
+  describe('corpo bruto', () => {
+    it('postBinario manda o blob com o tipo da imagem e repete igual depois do 401', async () => {
+      const schema = await schemaSimples()
+      const chamadas: { url: string; tipo: string | null; auth: string | null; corpo: unknown }[] =
+        []
+      vi.stubGlobal(
+        'fetch',
+        vi.fn((entrada: string | URL | Request, init?: RequestInit) => {
+          const url = urlDe(entrada)
+          if (url.endsWith('/auth/refresh')) {
+            return Promise.resolve(json({ accessToken: 'novo', usuario: USUARIO }))
+          }
+          const headers = new Headers(init?.headers)
+          chamadas.push({
+            url,
+            tipo: headers.get('Content-Type'),
+            auth: headers.get('Authorization'),
+            corpo: init?.body,
+          })
+          return Promise.resolve(
+            headers.get('Authorization') === 'Bearer novo'
+              ? json({ ok: true }, 201)
+              : erro(401, 'NAO_AUTENTICADO'),
+          )
+        }),
+      )
+      const foto = new Blob(['jpeg'], { type: 'image/jpeg' })
+
+      await expect(
+        http.postBinario('/arquivos/fotos', schema, foto, 'image/jpeg'),
+      ).resolves.toEqual({ ok: true })
+
+      expect(chamadas).toHaveLength(2)
+      for (const chamada of chamadas) {
+        expect(chamada.url).toBe('/api/arquivos/fotos')
+        expect(chamada.tipo).toBe('image/jpeg')
+        expect(chamada.corpo).toBe(foto)
+      }
+      expect(chamadas[1]?.auth).toBe('Bearer novo')
+    })
+
+    it('postTexto manda o texto como text/csv com a query', async () => {
+      const schema = await schemaSimples()
+      const fetchMock = vi.fn((_entrada: string | URL | Request, _init?: RequestInit) =>
+        Promise.resolve(json({ ok: true })),
+      )
+      vi.stubGlobal('fetch', fetchMock)
+
+      await http.postTexto('/almoxarifado/lotes/importacao/previa', schema, 'a;b', 'text/csv', {
+        tipo: 'LEGADO',
+        data: '2026-12-01',
+        fornecedorId: undefined,
+      })
+
+      const [url, init] = fetchMock.mock.calls[0] ?? []
+      expect(url).toBe('/api/almoxarifado/lotes/importacao/previa?tipo=LEGADO&data=2026-12-01')
+      expect(init?.body).toBe('a;b')
+      expect(new Headers(init?.headers).get('Content-Type')).toBe('text/csv')
+    })
+
+    it('erro do servidor no envio bruto vira ErroApi com os detalhes', async () => {
+      const schema = await schemaSimples()
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(() =>
+          Promise.resolve(
+            json(
+              {
+                statusCode: 400,
+                code: 'VALIDACAO',
+                message: 'Arquivo inválido',
+                details: [{ path: 'arquivo', message: 'Arquivo vazio' }],
+              },
+              400,
+            ),
+          ),
+        ),
+      )
+
+      const falha = await http
+        .postBinario('/arquivos/fotos', schema, new Blob(['x']), 'image/png')
+        .catch((e: unknown) => e)
+
+      expect(falha).toBeInstanceOf(ErroApi)
+      expect((falha as ErroApi).details).toEqual([{ path: 'arquivo', message: 'Arquivo vazio' }])
+    })
+  })
 })

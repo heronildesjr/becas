@@ -1,4 +1,4 @@
-import { ESCRITA_CATALOGO } from '@becas/shared'
+import { ESCRITA_CATALOGO, PERMISSOES_ALMOXARIFADO } from '@becas/shared'
 import { FullscreenLoader } from '@becas/ui'
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router'
 import { AppShell } from '@/layouts/app-shell'
@@ -85,6 +85,115 @@ const router = createBrowserRouter([
                       const { GradesPage } = await import('@/pages/catalogo/grades-page')
                       return { Component: GradesPage }
                     },
+                  },
+                ],
+              },
+              {
+                path: 'almoxarifado',
+                children: [
+                  { index: true, element: <Navigate to="/almoxarifado/unidades" replace /> },
+                  {
+                    path: 'unidades',
+                    lazy: async () => {
+                      const { UnidadesPage } = await import('@/pages/almoxarifado/unidades-page')
+                      return { Component: UnidadesPage }
+                    },
+                  },
+                  {
+                    path: 'unidades/:id',
+                    lazy: async () => {
+                      const { UnidadePage } = await import('@/pages/almoxarifado/unidade-page')
+                      return { Component: UnidadePage }
+                    },
+                  },
+                  {
+                    path: 'saldos',
+                    lazy: async () => {
+                      const { SaldosPage } = await import('@/pages/almoxarifado/saldos-page')
+                      return { Component: SaldosPage }
+                    },
+                  },
+                  {
+                    path: 'saldos/:varianteId',
+                    lazy: async () => {
+                      const { SaldoPage } = await import('@/pages/almoxarifado/saldo-page')
+                      return { Component: SaldoPage }
+                    },
+                  },
+                  {
+                    path: 'locais',
+                    lazy: async () => {
+                      const { LocaisPage } = await import('@/pages/almoxarifado/locais-page')
+                      return { Component: LocaisPage }
+                    },
+                  },
+                  {
+                    element: <RequerPapel papeis={PERMISSOES_ALMOXARIFADO.operar} />,
+                    children: [
+                      {
+                        path: 'movimentacao',
+                        lazy: async () => {
+                          const { MovimentacaoPage } =
+                            await import('@/pages/almoxarifado/movimentacao-page')
+                          return { Component: MovimentacaoPage }
+                        },
+                      },
+                      {
+                        path: 'entradas',
+                        lazy: async () => {
+                          const { EntradasPage } =
+                            await import('@/pages/almoxarifado/entradas-page')
+                          return { Component: EntradasPage }
+                        },
+                      },
+                      {
+                        path: 'entradas/nova',
+                        lazy: async () => {
+                          const { EntradaNovaPage } =
+                            await import('@/pages/almoxarifado/entrada-nova-page')
+                          return { Component: EntradaNovaPage }
+                        },
+                      },
+                      {
+                        path: 'entradas/importar',
+                        lazy: async () => {
+                          const { EntradaImportarPage } =
+                            await import('@/pages/almoxarifado/entrada-importar-page')
+                          return { Component: EntradaImportarPage }
+                        },
+                      },
+                      {
+                        path: 'entradas/:id',
+                        lazy: async () => {
+                          const { EntradaPage } = await import('@/pages/almoxarifado/entrada-page')
+                          return { Component: EntradaPage }
+                        },
+                      },
+                      {
+                        path: 'fornecedores',
+                        lazy: async () => {
+                          const { FornecedoresPage } =
+                            await import('@/pages/almoxarifado/fornecedores-page')
+                          return { Component: FornecedoresPage }
+                        },
+                      },
+                      {
+                        path: 'reavaliacao',
+                        lazy: async () => {
+                          const { ReavaliacaoPage } =
+                            await import('@/pages/almoxarifado/reavaliacao-page')
+                          return { Component: ReavaliacaoPage }
+                        },
+                      },
+                      {
+                        path: 'etiquetas',
+                        lazy: async () => {
+                          const { EtiquetasPage } =
+                            await import('@/pages/almoxarifado/etiquetas-page')
+                          return { Component: EtiquetasPage }
+                        },
+                      },
+                    ],
                   },
                 ],
               },

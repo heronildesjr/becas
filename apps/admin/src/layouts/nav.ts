@@ -1,14 +1,22 @@
 import {
+  ClipboardCheck,
   House,
+  Layers,
   PackageCheck,
+  PackagePlus,
+  QrCode,
   Ruler,
+  ScanBarcode,
   Shapes,
   Shirt,
   SwatchBook,
+  Tags,
+  Truck,
   UsersRound,
+  Warehouse,
   type LucideIcon,
 } from 'lucide-react'
-import type { PapelEquipe } from '@becas/shared'
+import { PERMISSOES_ALMOXARIFADO, type PapelEquipe } from '@becas/shared'
 
 export interface ItemNav {
   to: string
@@ -40,11 +48,65 @@ export const SECOES_NAV: readonly SecaoNav[] = [
     key: 'catalogo',
     label: 'Catálogo',
     itens: [
-      { to: '/catalogo/tipos', label: 'Tipos de peça', icon: Shapes },
       { to: '/catalogo/grades', label: 'Grades', icon: Ruler },
+      { to: '/catalogo/tipos', label: 'Tipos de peça', icon: Shapes },
       { to: '/catalogo/modelos', label: 'Modelos', icon: Shirt },
       { to: '/catalogo/variantes', label: 'Variantes', icon: SwatchBook },
       { to: '/catalogo/kits', label: 'Kits', icon: PackageCheck },
+    ],
+  },
+  {
+    key: 'almoxarifado',
+    label: 'Almoxarifado',
+    itens: [
+      {
+        to: '/almoxarifado/unidades',
+        label: 'Unidades',
+        icon: Tags,
+        papeis: PERMISSOES_ALMOXARIFADO.lerEstoque,
+      },
+      {
+        to: '/almoxarifado/saldos',
+        label: 'Saldos',
+        icon: Layers,
+        papeis: PERMISSOES_ALMOXARIFADO.lerEstoque,
+      },
+      {
+        to: '/almoxarifado/movimentacao',
+        label: 'Movimentação',
+        icon: ScanBarcode,
+        papeis: PERMISSOES_ALMOXARIFADO.operar,
+      },
+      {
+        to: '/almoxarifado/entradas',
+        label: 'Entradas',
+        icon: PackagePlus,
+        papeis: PERMISSOES_ALMOXARIFADO.operar,
+      },
+      {
+        to: '/almoxarifado/locais',
+        label: 'Locais',
+        icon: Warehouse,
+        papeis: PERMISSOES_ALMOXARIFADO.lerEstoque,
+      },
+      {
+        to: '/almoxarifado/fornecedores',
+        label: 'Fornecedores',
+        icon: Truck,
+        papeis: PERMISSOES_ALMOXARIFADO.lerEntradas,
+      },
+      {
+        to: '/almoxarifado/reavaliacao',
+        label: 'Reavaliação',
+        icon: ClipboardCheck,
+        papeis: PERMISSOES_ALMOXARIFADO.operar,
+      },
+      {
+        to: '/almoxarifado/etiquetas',
+        label: 'Etiquetas',
+        icon: QrCode,
+        papeis: PERMISSOES_ALMOXARIFADO.operar,
+      },
     ],
   },
   {

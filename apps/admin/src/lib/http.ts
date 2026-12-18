@@ -89,8 +89,15 @@ export function encerrarSessaoLocal(): void {
   queryClient.clear()
 }
 
+/** Corpo que não é JSON (imagem, CSV): vai como veio, com o próprio `Content-Type`. */
+interface CorpoBruto {
+  conteudo: Blob | string
+  tipoMime: string
+}
+
 interface Opcoes {
   corpo?: unknown
+  bruto?: CorpoBruto
   query?: Record<string, string | number | boolean | undefined>
 }
 
@@ -110,12 +117,15 @@ async function enviar(metodo: string, caminho: string, opcoes: Opcoes): Promise<
     const headers: Record<string, string> = {}
     const token = useSessaoStore.getState().accessToken
     if (token) headers.Authorization = `Bearer ${token}`
-    if (opcoes.corpo !== undefined) headers['Content-Type'] = 'application/json'
-    return buscar(alvo, {
-      method: metodo,
-      headers,
-      body: opcoes.corpo === undefined ? undefined : JSON.stringify(opcoes.corpo),
-    })
+    let body: BodyInit | undefined
+    if (opcoes.bruto) {
+      headers['Content-Type'] = opcoes.bruto.tipoMime
+      body = opcoes.bruto.conteudo
+    } else if (opcoes.corpo !== undefined) {
+      headers['Content-Type'] = 'application/json'
+      body = JSON.stringify(opcoes.corpo)
+    }
+    return buscar(alvo, { method: metodo, headers, body })
   }
 
   let resposta = await executar()
@@ -148,6 +158,17 @@ export const http = {
     comSchema('POST', caminho, schema, { corpo }),
   patch: <T>(caminho: string, schema: z.ZodType<T>, corpo?: unknown) =>
     comSchema('PATCH', caminho, schema, { corpo }),
+  /** Envia o corpo bruto (a foto reduzida) e lê a resposta com o schema. */
+  postBinario: <T>(caminho: string, schema: z.ZodType<T>, blob: Blob, tipoMime: string) =>
+    comSchema('POST', caminho, schema, { bruto: { conteudo: blob, tipoMime } }),
+  /** Envia texto puro (o CSV) com query opcional. */
+  postTexto: <T>(
+    caminho: string,
+    schema: z.ZodType<T>,
+    texto: string,
+    tipoMime: string,
+    query?: Opcoes['query'],
+  ) => comSchema('POST', caminho, schema, { bruto: { conteudo: texto, tipoMime }, query }),
   async postVazio(caminho: string, corpo?: unknown): Promise<void> {
     await enviar('POST', caminho, { corpo })
   },
