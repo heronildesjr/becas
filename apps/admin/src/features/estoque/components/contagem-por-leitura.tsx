@@ -2,7 +2,7 @@ import { Camera, LoaderCircle, Undo2, Volume2, VolumeOff } from 'lucide-react'
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { toast } from 'sonner'
-import { ROTULO_SITUACAO_ITEM, type Contagem } from '@becas/shared'
+import type { Contagem } from '@becas/shared'
 import { Badge, Button, ComboboxField, EmptyState } from '@becas/ui'
 import {
   LeitorCamera,
@@ -20,8 +20,10 @@ import { useLerCodigos, useRemoverLeituras } from '../api/contagens.api'
 import { estaCega, locaisDaContagem } from '../lib/contagens'
 import {
   acrescentarLeitura,
+  SITUACAO_NA_LEITURA,
   anunciarLeituraDaContagem,
   erroDoCodigo,
+  fraseNova,
   marcarDesfeita,
   motivoDaRecusa,
   type LeituraDaSessao,
@@ -40,6 +42,11 @@ interface Props {
   /** Leituras desta sessão, guardadas pela página para sobreviver à troca de aba. */
   leituras: LeituraDaSessao[]
   setLeituras: Dispatch<SetStateAction<LeituraDaSessao[]>>
+  /**
+   * Quantas leituras ainda esperam o servidor (na fila ou em envio). A página usa para segurar o
+   * encerramento enquanto houver leitura no caminho (F3-REV-14).
+   */
+  aoMudarFila?: (pendentes: number) => void
 }
 
 function TextoDaLinha({ leitura }: { leitura: LeituraDaSessao }) {
@@ -54,7 +61,7 @@ function TextoDaLinha({ leitura }: { leitura: LeituraDaSessao }) {
       Registrada
       {leitura.situacao !== undefined && (
         <Badge variant={leitura.situacao === 'OK' ? 'neutral' : 'warning'}>
-          {ROTULO_SITUACAO_ITEM[leitura.situacao]}
+          {SITUACAO_NA_LEITURA[leitura.situacao]}
         </Badge>
       )}
     </span>
@@ -67,7 +74,7 @@ function TextoDaLinha({ leitura }: { leitura: LeituraDaSessao }) {
  * derruba as outras e leituras rápidas não disputam a mesma contagem. Na contagem cega a resposta
  * é só "registrada".
  */
-export function ContagemPorLeitura({ contagem, ativa, leituras, setLeituras }: Props) {
+export function ContagemPorLeitura({ contagem, ativa, leituras, setLeituras, aoMudarFila }: Props) {
   const ler = useLerCodigos(contagem.id)
   const remover = useRemoverLeituras(contagem.id)
   const locais = useLocais()
@@ -82,9 +89,10 @@ export function ContagemPorLeitura({ contagem, ativa, leituras, setLeituras }: P
   const [cameraAberta, setCameraAberta] = useState(false)
   const [silenciado, setSilenciado] = useState(somSilenciado)
   const leitorRef = useRef<HTMLInputElement>(null)
+  const cameraRef = useRef<HTMLButtonElement>(null)
+  const ultimasRef = useRef<HTMLHeadingElement>(null)
   const fila = useRef<Pendente[]>([])
   const processando = useRef(false)
-  const numero = useRef(0)
   const chave = useRef(0)
   const cega = estaCega(contagem)
 
@@ -95,11 +103,17 @@ export function ContagemPorLeitura({ contagem, ativa, leituras, setLeituras }: P
     if (!ativa) setCameraAberta(false)
   }
 
+  const ponteiroFino = () => window.matchMedia('(pointer: fine)').matches
+
   /** No celular, focar o campo abre o teclado: só com ponteiro fino e sem câmera aberta. */
   function focarLeitor() {
     if (cameraAberta) return
-    if (!window.matchMedia('(pointer: fine)').matches) return
+    if (!ponteiroFino()) return
     leitorRef.current?.focus()
+  }
+
+  function avisarFila() {
+    aoMudarFila?.(fila.current.length + (processando.current ? 1 : 0))
   }
 
   useEffect(() => {
@@ -107,10 +121,13 @@ export function ContagemPorLeitura({ contagem, ativa, leituras, setLeituras }: P
     leitorRef.current?.focus()
   }, [])
 
+  function anunciar(leitura: LeituraDaSessao) {
+    setAnuncio((anterior) => fraseNova(anterior, anunciarLeituraDaContagem(leitura)))
+  }
+
   function registrar(leitura: LeituraDaSessao) {
-    numero.current += 1
     setLeituras((atuais) => acrescentarLeitura(atuais, leitura))
-    setAnuncio(anunciarLeituraDaContagem(leitura, numero.current))
+    anunciar(leitura)
     const bipe = leitura.tipo === 'recusada' ? 'erro' : 'ok'
     tocarBipe(bipe)
     if (!somSilenciado()) navigator.vibrate?.(bipe === 'ok' ? 40 : [60, 40, 60])
@@ -129,6 +146,7 @@ export function ContagemPorLeitura({ contagem, ativa, leituras, setLeituras }: P
       for (;;) {
         const atual = fila.current.shift()
         if (atual === undefined) break
+        avisarFila()
         try {
           const resposta = await ler.mutateAsync({
             localId: atual.localId,
@@ -166,6 +184,7 @@ export function ContagemPorLeitura({ contagem, ativa, leituras, setLeituras }: P
     } finally {
       processando.current = false
       setLendo(false)
+      avisarFila()
     }
   }
 
@@ -190,6 +209,7 @@ export function ContagemPorLeitura({ contagem, ativa, leituras, setLeituras }: P
     }
     setAviso(null)
     fila.current.push({ codigo: conferido.codigo, localId, localCaminho: local.label })
+    avisarFila()
     void processarFila()
   }
 
@@ -199,9 +219,11 @@ export function ContagemPorLeitura({ contagem, ativa, leituras, setLeituras }: P
       await remover.mutateAsync([leitura.unidadeId])
       const unidadeId = leitura.unidadeId
       setLeituras((atuais) => marcarDesfeita(atuais, unidadeId))
-      numero.current += 1
-      setAnuncio(anunciarLeituraDaContagem({ ...leitura, tipo: 'desfeita' }, numero.current))
-      focarLeitor()
+      anunciar({ ...leitura, tipo: 'desfeita' })
+      // o botão Desfazer some com a linha desfeita: no toque, o foco vai ao título da lista, para
+      // não abrir o teclado nem cair no body (F3-B-03)
+      if (ponteiroFino() && !cameraAberta) focarLeitor()
+      else ultimasRef.current?.focus()
     } catch (e) {
       toast.error(mensagemDeErro(e, 'Não foi possível desfazer a leitura.'))
     }
@@ -262,6 +284,7 @@ export function ContagemPorLeitura({ contagem, ativa, leituras, setLeituras }: P
             className="w-full min-w-0 sm:w-auto sm:min-w-64 sm:flex-1"
           />
           <Button
+            ref={cameraRef}
             type="button"
             variant="outline"
             aria-expanded={cameraAberta}
@@ -281,7 +304,9 @@ export function ContagemPorLeitura({ contagem, ativa, leituras, setLeituras }: P
             ultimaLeitura={anuncio}
             aoFechar={() => {
               setCameraAberta(false)
-              leitorRef.current?.focus()
+              // no toque, focar o campo abriria o teclado: o foco volta ao botão (F3-B-08)
+              if (ponteiroFino()) leitorRef.current?.focus()
+              else cameraRef.current?.focus()
             }}
           />
         )}
@@ -303,7 +328,12 @@ export function ContagemPorLeitura({ contagem, ativa, leituras, setLeituras }: P
 
       <section aria-labelledby="contar-ultimas" className="space-y-2">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="contar-ultimas" className="text-sm font-semibold">
+          <h2
+            id="contar-ultimas"
+            ref={ultimasRef}
+            tabIndex={-1}
+            className="text-sm font-semibold outline-none"
+          >
             Últimas leituras desta sessão
           </h2>
           <p className="text-xs text-muted-foreground">

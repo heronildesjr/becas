@@ -29,6 +29,8 @@ interface Props {
   onOpenChange: (aberto: boolean) => void
   /** Depois de encerrar (para levar à aba de divergências). */
   aoEncerrar?: () => void
+  /** Para a página levar o foco ao título quando o gatilho some (F3-B-01). */
+  aoFecharFoco?: (evento: Event) => void
 }
 
 function Conteudo({
@@ -52,7 +54,12 @@ function Conteudo({
   // a lista vem paginada: grupos além da primeira página também podem faltar
   const maisPaginas = (itens.data?.meta.totalPages ?? 1) > 1
   const precisaDoZero = faltando.length > 0 || maisPaginas
-  const motivo = precisaDoZero && !zero ? 'Marque a opção acima para encerrar.' : null
+  // sem a lista, não dá para saber se falta grupo: o botão espera a conferência
+  const motivo = itens.isError
+    ? 'Não foi possível conferir os grupos não contados: tente de novo.'
+    : precisaDoZero && !zero
+      ? 'Marque a opção acima para encerrar.'
+      : null
 
   async function confirmar() {
     setErro(null)
@@ -92,7 +99,12 @@ function Conteudo({
             )}
             {maisPaginas ? ' (nesta primeira página)' : ''}:
           </p>
-          <ul className="max-h-48 space-y-1 overflow-y-auto rounded-lg border p-2 text-sm">
+          {/* região focável: a lista rola e precisa ser alcançável pelo teclado (F3-B-05) */}
+          <ul
+            tabIndex={0}
+            aria-label="Grupos sem contagem"
+            className="max-h-48 space-y-1 overflow-y-auto rounded-lg border p-2 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
             {faltando.map((linha) => (
               <li key={linha.itemId} className="break-words">
                 {linha.rotulo}, {ROTULO_CONDICAO[linha.condicao].toLowerCase()},{' '}
@@ -107,18 +119,22 @@ function Conteudo({
         </p>
       )}
       {precisaDoZero && (
-        <div className="flex items-start gap-3 rounded-lg border p-3">
+        // a linha inteira é o alvo do toque, não só a caixa de 16 px (F3-B-11)
+        <Label
+          htmlFor={idZero}
+          className="flex cursor-pointer items-start gap-3 rounded-lg border p-3 leading-snug font-normal"
+        >
           <Checkbox
             id={idZero}
             checked={zero}
             onCheckedChange={(v) => setZero(v === true)}
             className="mt-0.5"
           />
-          <Label htmlFor={idZero} className="leading-snug font-normal">
+          <span>
             Considerar zero os grupos não contados (o sistema registra falta de tudo o que tinha
             neles)
-          </Label>
-        </div>
+          </span>
+        </Label>
       )}
       {erro && (
         <p role="alert" className="text-sm text-destructive">
@@ -149,10 +165,16 @@ function Conteudo({
 }
 
 /** Encerrar: lista os grupos não contados e pede a escolha explícita de considerá-los zero. */
-export function EncerrarContagemDialog({ contagem, aberto, onOpenChange, aoEncerrar }: Props) {
+export function EncerrarContagemDialog({
+  contagem,
+  aberto,
+  onOpenChange,
+  aoEncerrar,
+  aoFecharFoco,
+}: Props) {
   return (
     <Dialog open={aberto} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent onCloseAutoFocus={aoFecharFoco}>
         <DialogHeader>
           <DialogTitle>Encerrar a {tituloDaContagem(contagem.numero).toLowerCase()}?</DialogTitle>
           <DialogDescription>

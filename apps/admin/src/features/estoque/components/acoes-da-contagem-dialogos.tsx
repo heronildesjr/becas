@@ -32,13 +32,15 @@ interface Props {
   contagem: Contagem
   aberto: boolean
   onOpenChange: (aberto: boolean) => void
+  /** Para a página levar o foco ao título quando o gatilho some (F3-B-01). */
+  aoFecharFoco?: (evento: Event) => void
 }
 
 /**
  * Aprovar gera os movimentos de ajuste e não se desfaz. O foco abre no "Voltar" (o padrão do
  * AlertDialog), então um Enter distraído não aprova. O botão de confirmar espera a resposta.
  */
-export function AprovarContagemDialog({ contagem, aberto, onOpenChange }: Props) {
+export function AprovarContagemDialog({ contagem, aberto, onOpenChange, aoFecharFoco }: Props) {
   const aprovar = useAprovarContagem(contagem.id)
   const [erro, setErro] = useState<string | null>(null)
 
@@ -61,7 +63,7 @@ export function AprovarContagemDialog({ contagem, aberto, onOpenChange }: Props)
         if (!valor) setErro(null)
       }}
     >
-      <AlertDialogContent>
+      <AlertDialogContent onCloseAutoFocus={aoFecharFoco}>
         <AlertDialogHeader>
           <AlertDialogTitle>
             Aprovar a {tituloDaContagem(contagem.numero).toLowerCase()}?
@@ -90,7 +92,7 @@ export function AprovarContagemDialog({ contagem, aberto, onOpenChange }: Props)
 }
 
 /** Reabrir volta a contagem para "Aberta": os zeros do encerramento voltam a "não contado". */
-export function ReabrirContagemDialog({ contagem, aberto, onOpenChange }: Props) {
+export function ReabrirContagemDialog({ contagem, aberto, onOpenChange, aoFecharFoco }: Props) {
   const reabrir = useReabrirContagem(contagem.id)
 
   async function confirmar() {
@@ -105,7 +107,7 @@ export function ReabrirContagemDialog({ contagem, aberto, onOpenChange }: Props)
 
   return (
     <AlertDialog open={aberto} onOpenChange={(v) => !reabrir.isPending && onOpenChange(v)}>
-      <AlertDialogContent>
+      <AlertDialogContent onCloseAutoFocus={aoFecharFoco}>
         <AlertDialogHeader>
           <AlertDialogTitle>
             Reabrir a {tituloDaContagem(contagem.numero).toLowerCase()}?
@@ -171,10 +173,10 @@ function FormularioCancelar({ contagem, onFechar }: { contagem: Contagem; onFech
 }
 
 /** Cancelar pede motivo e não gera movimento. Não se desfaz: para contar de novo, abra outra. */
-export function CancelarContagemDialog({ contagem, aberto, onOpenChange }: Props) {
+export function CancelarContagemDialog({ contagem, aberto, onOpenChange, aoFecharFoco }: Props) {
   return (
     <Dialog open={aberto} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent onCloseAutoFocus={aoFecharFoco}>
         <DialogHeader>
           <DialogTitle>Cancelar a {tituloDaContagem(contagem.numero).toLowerCase()}?</DialogTitle>
           <DialogDescription>

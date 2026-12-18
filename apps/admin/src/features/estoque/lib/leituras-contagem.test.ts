@@ -5,6 +5,7 @@ import {
   acrescentarLeitura,
   anunciarLeituraDaContagem,
   erroDoCodigo,
+  fraseNova,
   marcarDesfeita,
   motivoDaRecusa,
   type LeituraDaSessao,
@@ -52,22 +53,32 @@ describe('motivoDaRecusa e erroDoCodigo', () => {
 })
 
 describe('anunciarLeituraDaContagem', () => {
-  it('na cega diz só "registrada"', () => {
-    expect(anunciarLeituraDaContagem(leitura({}), 3)).toBe('Leitura 3. BC-0007 registrada.')
+  it('na cega diz só "registrada", sem número de ordem', () => {
+    expect(anunciarLeituraDaContagem(leitura({}))).toBe('BC-0007 registrada.')
   })
 
-  it('na não cega diz a situação', () => {
-    expect(anunciarLeituraDaContagem(leitura({ situacao: 'LOCAL' }), 1)).toBe(
-      'Leitura 1. BC-0007 registrada. Local diferente.',
+  it('na não cega diz o que a situação quer dizer para a peça', () => {
+    expect(anunciarLeituraDaContagem(leitura({ situacao: 'LOCAL' }))).toBe(
+      'BC-0007 registrada. Em outro local: vira transferência.',
+    )
+    expect(anunciarLeituraDaContagem(leitura({ situacao: 'SOBRA' }))).toBe(
+      'BC-0007 registrada. Estava extraviada: volta na aprovação.',
     )
   })
 
   it('recusada e desfeita', () => {
-    expect(
-      anunciarLeituraDaContagem(leitura({ tipo: 'recusada', mensagem: 'Peça baixada' }), 2),
-    ).toBe('Leitura 2. BC-0007 recusada: Peça baixada')
-    expect(anunciarLeituraDaContagem(leitura({ tipo: 'desfeita' }), 4)).toBe(
-      'Leitura 4. BC-0007 desfeita.',
+    expect(anunciarLeituraDaContagem(leitura({ tipo: 'recusada', mensagem: 'Peça baixada' }))).toBe(
+      'BC-0007 recusada: Peça baixada',
+    )
+    expect(anunciarLeituraDaContagem(leitura({ tipo: 'desfeita' }))).toBe('BC-0007 desfeita.')
+  })
+
+  it('a mesma frase seguida muda por um espaço invisível, para ser anunciada de novo', () => {
+    expect(fraseNova('BC-0007 registrada.', 'BC-0007 registrada.')).toBe(
+      'BC-0007 registrada.\u00a0',
+    )
+    expect(fraseNova('BC-0007 registrada.\u00a0', 'BC-0007 registrada.')).toBe(
+      'BC-0007 registrada.',
     )
   })
 })

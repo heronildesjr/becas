@@ -1,5 +1,6 @@
+import { TriangleAlert } from 'lucide-react'
 import { useState, type Dispatch, type SetStateAction } from 'react'
-import { useParams } from 'react-router'
+import { useParams, useSearchParams } from 'react-router'
 import { ROTULO_STATUS_CONTAGEM, type Contagem } from '@becas/shared'
 import {
   Badge,
@@ -9,6 +10,7 @@ import {
   DetailSection,
   DetailTabs,
   ErroDetalhe,
+  abaAtual,
   ResumoRow,
   Skeleton,
   Tabs,
@@ -27,7 +29,10 @@ import {
   ReabrirContagemDialog,
   StatusContagemBadge,
   acoesDaContagem,
+  avisoDaContagem,
   descreverEscopo,
+  motivoParaNaoEncerrar,
+  progressoCurto,
   descreverProgresso,
   estaCega,
   tituloDaContagem,
@@ -88,12 +93,19 @@ function Dados({ contagem }: { contagem: Contagem }) {
 
 function Contar({
   contagem,
+  visivel,
   leituras,
   setLeituras,
+  aoMudarFila,
+  aoMudarRascunho,
 }: {
   contagem: Contagem
+  /** A aba Contar está na tela (ela fica montada nas outras abas). */
+  visivel: boolean
   leituras: LeituraDaSessao[]
   setLeituras: Dispatch<SetStateAction<LeituraDaSessao[]>>
+  aoMudarFila: (pendentes: number) => void
+  aoMudarRascunho: (pendentes: number) => void
 }) {
   const [modo, setModo] = useState('leitura')
   return (
@@ -106,34 +118,76 @@ function Contar({
       <TabsContent value="leitura" forceMount className="data-[state=inactive]:hidden">
         <ContagemPorLeitura
           contagem={contagem}
-          ativa={modo === 'leitura'}
+          ativa={visivel && modo === 'leitura'}
           leituras={leituras}
           setLeituras={setLeituras}
+          aoMudarFila={aoMudarFila}
         />
       </TabsContent>
       <TabsContent value="quantidade" forceMount className="data-[state=inactive]:hidden">
-        <ContagemPorQuantidade contagem={contagem} />
+        <ContagemPorQuantidade contagem={contagem} aoMudarRascunho={aoMudarRascunho} />
       </TabsContent>
     </Tabs>
   )
 }
 
+const ID_TITULO = 'contagem-titulo'
+
 function Conteudo({ contagem }: { contagem: Contagem }) {
   const { usuario } = useAuth()
+  const [parametros] = useSearchParams()
   const [leituras, setLeituras] = useState<LeituraDaSessao[]>([])
+  const [leiturasNaFila, setLeiturasNaFila] = useState(0)
+  const [gruposSemSalvar, setGruposSemSalvar] = useState(0)
   const [dialogo, setDialogo] = useState<AcaoContagem | null>(null)
-  const acoes = usuario ? acoesDaContagem(contagem.status, usuario.papel) : []
+  const [ultimaAcao, setUltimaAcao] = useState<AcaoContagem | null>(null)
+  // encerrar espera as leituras a caminho e os números digitados (F3-REV-14)
+  const naoEncerra =
+    contagem.status === 'ABERTA' ? motivoParaNaoEncerrar(leiturasNaFila, gruposSemSalvar) : null
+  const acoes = (usuario ? acoesDaContagem(contagem.status, usuario.papel) : []).map((a) =>
+    a.acao === 'encerrar' && naoEncerra !== null
+      ? { ...a, habilitada: false, motivo: naoEncerra }
+      : a,
+  )
+  const aviso = usuario ? avisoDaContagem(contagem.status, usuario.papel) : null
   const motivos = acoes.filter((a) => a.motivo !== null)
-  const abrirOuFechar = (acao: AcaoContagem) => (aberto: boolean) =>
+  const abrirOuFechar = (acao: AcaoContagem) => (aberto: boolean) => {
+    if (aberto) setUltimaAcao(acao)
     setDialogo(aberto ? acao : null)
+  }
+  /**
+   * Depois de encerrar, aprovar, reabrir ou cancelar, os botões do cabeçalho mudam: se o que abriu
+   * o diálogo sumiu, o foco vai ao título, e não ao body (F3-B-01).
+   */
+  const aoFecharFoco = (evento: Event) => {
+    if (ultimaAcao !== null && document.getElementById(`acao-${ultimaAcao}`) !== null) return
+    evento.preventDefault()
+    document.getElementById(ID_TITULO)?.focus()
+  }
 
+  // a primeira aba (Contar, na aberta) é a padrão: sem parâmetro na URL, é ela
+  const abaContarVisivel =
+    contagem.status === 'ABERTA' &&
+    abaAtual(parametros, [{ id: 'contar' }, { id: 'divergencias' }, { id: 'dados' }]) === 'contar'
   const abas = [
     ...(contagem.status === 'ABERTA'
       ? [
           {
             id: 'contar',
             rotulo: 'Contar',
-            conteudo: <Contar contagem={contagem} leituras={leituras} setLeituras={setLeituras} />,
+            // fica montada nas outras abas: a fila de leituras e os números digitados não se
+            // perdem na troca de aba (F3-REV-10, F3-REV-15)
+            manterMontada: true,
+            conteudo: (
+              <Contar
+                contagem={contagem}
+                visivel={abaContarVisivel}
+                leituras={leituras}
+                setLeituras={setLeituras}
+                aoMudarFila={setLeiturasNaFila}
+                aoMudarRascunho={setGruposSemSalvar}
+              />
+            ),
           },
         ]
       : []),
@@ -143,7 +197,8 @@ function Conteudo({ contagem }: { contagem: Contagem }) {
     {
       id: 'divergencias',
       rotulo: 'Divergências',
-      ...(contagem.resumo && contagem.status !== 'CANCELADA'
+      // na aberta a aba não mostra divergências: sem contador (F3-INVENTARIO-06)
+      ...(contagem.resumo && contagem.status !== 'CANCELADA' && contagem.status !== 'ABERTA'
         ? {
             contagem: Object.entries(contagem.resumo).reduce(
               (soma, [situacao, total]) => (situacao === 'OK' ? soma : soma + total),
@@ -164,12 +219,13 @@ function Conteudo({ contagem }: { contagem: Contagem }) {
         backTo="/estoque/inventarios"
         backLabel="Inventários"
         title={tituloDaContagem(contagem.numero)}
+        tituloId={ID_TITULO}
         meta={
           <>
             <StatusContagemBadge status={contagem.status} />
             {estaCega(contagem) && <Badge variant="outline">Cega</Badge>}
             <span className="break-words text-foreground">{descreverEscopo(contagem.escopo)}</span>
-            <span>{descreverProgresso(contagem.progresso)}</span>
+            <span>{progressoCurto(contagem.progresso)}</span>
           </>
         }
         actions={
@@ -179,6 +235,7 @@ function Conteudo({ contagem }: { contagem: Contagem }) {
                 {acoes.map((a) => (
                   <Button
                     key={a.acao}
+                    id={`acao-${a.acao}`}
                     type="button"
                     variant={a.destaque ? 'default' : 'outline'}
                     disabled={!a.habilitada}
@@ -194,6 +251,7 @@ function Conteudo({ contagem }: { contagem: Contagem }) {
                   {a.motivo}
                 </p>
               ))}
+              {aviso && <p className="text-xs text-muted-foreground">{aviso}</p>}
             </div>
           ) : undefined
         }
@@ -203,21 +261,25 @@ function Conteudo({ contagem }: { contagem: Contagem }) {
         contagem={contagem}
         aberto={dialogo === 'encerrar'}
         onOpenChange={abrirOuFechar('encerrar')}
+        aoFecharFoco={aoFecharFoco}
       />
       <AprovarContagemDialog
         contagem={contagem}
         aberto={dialogo === 'aprovar'}
         onOpenChange={abrirOuFechar('aprovar')}
+        aoFecharFoco={aoFecharFoco}
       />
       <ReabrirContagemDialog
         contagem={contagem}
         aberto={dialogo === 'reabrir'}
         onOpenChange={abrirOuFechar('reabrir')}
+        aoFecharFoco={aoFecharFoco}
       />
       <CancelarContagemDialog
         contagem={contagem}
         aberto={dialogo === 'cancelar'}
         onOpenChange={abrirOuFechar('cancelar')}
+        aoFecharFoco={aoFecharFoco}
       />
     </DetailPage>
   )
@@ -225,9 +287,10 @@ function Conteudo({ contagem }: { contagem: Contagem }) {
 
 export function InventarioPage() {
   const { id } = useParams()
-  const { data: contagem, isLoading, error } = useContagem(id)
+  const { data: contagem, isLoading, error, refetch, isFetching } = useContagem(id)
   if (isLoading) return <Carregando />
-  if (error || !contagem) {
+  // só é erro de tela quando não há o que mostrar: falha na recarga vira aviso (F3-REV-16)
+  if (!contagem) {
     return (
       <DetailPage>
         <DetailHeader backTo="/estoque/inventarios" backLabel="Inventários" title="Contagem" />
@@ -239,5 +302,30 @@ export function InventarioPage() {
       </DetailPage>
     )
   }
-  return <Conteudo contagem={contagem} />
+  return (
+    <>
+      {error && (
+        <div
+          role="alert"
+          className="mx-auto mb-4 flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-3 text-sm"
+        >
+          <span className="flex items-start gap-2">
+            <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
+            Não foi possível atualizar a contagem: o que está na tela pode estar antigo.
+          </span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={isFetching}
+            onClick={() => void refetch()}
+          >
+            Tentar de novo
+          </Button>
+        </div>
+      )}
+      {/* outra contagem pela mesma rota não herda leituras, rascunho nem diálogo aberto */}
+      <Conteudo key={contagem.id} contagem={contagem} />
+    </>
+  )
 }

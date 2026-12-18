@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { LoaderCircle, Plus, Save } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState, type Dispatch, type SetStateAction } from 'react'
 import { useForm, useWatch, type Control } from 'react-hook-form'
 import { toast } from 'sonner'
 import { z } from 'zod'
@@ -21,11 +21,14 @@ import { ErroApi, mensagemDeErro } from '@/lib/http-error'
 import { useGravarQuantidades, useItensContagem } from '../api/contagens.api'
 import { estaCega } from '../lib/contagens'
 import {
+  alteradasDoRascunho,
+  atualizarRascunho,
   linhasDeQuantidade,
-  quantidadesAlteradas,
-  valoresIniciais,
+  semOsSalvos,
+  valoresComRascunho,
   type LinhaDeQuantidade,
   type QuantidadesForm,
+  type Rascunho,
 } from '../lib/quantidades-form'
 import { GrupoEncontradoDialog } from './grupo-encontrado-dialog'
 
@@ -62,35 +65,54 @@ function LinhaDoGrupo({
   )
 }
 
+const ID_SALVAR = 'qtd-salvar'
+const ID_ADICIONAR = 'qtd-adicionar'
+
+/** Foca um botão pelo id depois que a tela assentar (o formulário pode ter remontado). */
+function focarDepois(id: string) {
+  requestAnimationFrame(() => document.getElementById(id)?.focus())
+}
+
 function Formulario({
   contagem,
   linhas,
+  rascunho,
+  setRascunho,
   aoAdicionar,
 }: {
   contagem: Contagem
   linhas: LinhaDeQuantidade[]
+  rascunho: Rascunho
+  setRascunho: Dispatch<SetStateAction<Rascunho>>
   aoAdicionar: () => void
 }) {
   const gravar = useGravarQuantidades(contagem.id)
-  const [anuncio, setAnuncio] = useState('')
   const [aviso, setAviso] = useState<string | null>(null)
   const { control, handleSubmit, setError } = useForm<QuantidadesForm>({
     resolver: zodResolver(formSchema),
-    defaultValues: valoresIniciais(linhas),
+    defaultValues: valoresComRascunho(linhas, rascunho),
   })
   const valores = useWatch({ control, name: 'valores' })
-  const alteradas = quantidadesAlteradas(linhas, { valores })
   const cega = estaCega(contagem)
 
-  const salvar = handleSubmit(async (dados) => {
-    const enviar = quantidadesAlteradas(linhas, dados)
-    if (enviar.length === 0) return
+  // o que é digitado vai para o rascunho da página: sobrevive à remontagem do formulário
+  useEffect(() => {
+    setRascunho((atual) => atualizarRascunho(atual, linhas, { valores }))
+  }, [valores, linhas, setRascunho])
+
+  const alteradas = alteradasDoRascunho(rascunho)
+
+  const salvar = handleSubmit(async () => {
+    // tudo o que foi digitado, inclusive em outras páginas e buscas
+    const enviar = alteradasDoRascunho(rascunho)
+    if (enviar.length === 0 || gravar.isPending) return
     setAviso(null)
     try {
       await gravar.mutateAsync(enviar)
-      const frase = `${pluralizar(enviar.length, 'grupo salvo', 'grupos salvos')}.`
-      setAnuncio(frase)
-      toast.success(frase)
+      setRascunho((atual) => semOsSalvos(atual, enviar))
+      // um só anúncio: o toast (F3-B-02)
+      toast.success(`${pluralizar(enviar.length, 'grupo salvo', 'grupos salvos')}.`)
+      focarDepois(ID_SALVAR)
     } catch (e) {
       // o índice do servidor é o da lista enviada: volta para a linha da tela
       let aplicou = false
@@ -116,11 +138,15 @@ function Formulario({
     }
   })
 
-  const motivo = alteradas.length === 0 ? 'Digite as quantidades contadas para salvar.' : null
+  const motivo = gravar.isPending
+    ? 'Salvando a contagem.'
+    : alteradas.length === 0
+      ? 'Digite as quantidades contadas para salvar.'
+      : null
+  const indisponivel = alteradas.length === 0 || gravar.isPending
 
   return (
     <form onSubmit={(e) => void salvar(e)} noValidate className="space-y-3">
-      <BloqueioDeSaida ativo={alteradas.length > 0} />
       <ul className="divide-y rounded-lg border bg-card">
         {linhas.map((linha, indice) => (
           <LinhaDoGrupo
@@ -149,18 +175,18 @@ function Formulario({
               {motivo}
             </p>
           )}
-          <p role="status" aria-live="polite" className="sr-only">
-            {anuncio}
-          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" variant="outline" onClick={aoAdicionar}>
+          <Button id={ID_ADICIONAR} type="button" variant="outline" onClick={aoAdicionar}>
             <Plus aria-hidden />
             Adicionar grupo encontrado
           </Button>
+          {/* aria-disabled, não disabled: o botão continua focável durante e depois do envio */}
           <Button
+            id={ID_SALVAR}
             type="submit"
-            disabled={alteradas.length === 0 || gravar.isPending}
+            aria-disabled={indisponivel}
+            className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
             aria-describedby={motivo ? 'qtd-porque' : undefined}
           >
             {gravar.isPending ? (
@@ -181,8 +207,20 @@ function Formulario({
  * em valor absoluto; regravar substitui. Na cega, o número do sistema não aparece. Grupo achado
  * fora do previsto entra por "Adicionar grupo encontrado".
  */
-export function ContagemPorQuantidade({ contagem }: { contagem: Contagem }) {
+export function ContagemPorQuantidade({
+  contagem,
+  aoMudarRascunho,
+}: {
+  contagem: Contagem
+  /** Quantos grupos digitados ainda não foram salvos (a página segura o encerramento). */
+  aoMudarRascunho?: (pendentes: number) => void
+}) {
   const [busca, setBusca] = useState('')
+  const [rascunho, setRascunho] = useState<Rascunho>(() => new Map())
+  const pendentes = alteradasDoRascunho(rascunho).length
+  useEffect(() => {
+    aoMudarRascunho?.(pendentes)
+  }, [pendentes, aoMudarRascunho])
   const [pagina, setPagina] = useState(1)
   const [adicionando, setAdicionando] = useState(false)
   const termo = useDebouncedValue(busca.trim(), 300)
@@ -194,11 +232,13 @@ export function ContagemPorQuantidade({ contagem }: { contagem: Contagem }) {
   })
   const linhas = itens.data ? linhasDeQuantidade(itens.data.data) : []
   const totalPaginas = itens.data?.meta.totalPages ?? 1
-  // o formulário remonta quando o servidor devolve outros números (depois de salvar ou recarregar)
+  // o formulário remonta quando o servidor devolve outros números (depois de salvar ou recarregar);
+  // o que foi digitado e não salvo volta do rascunho
   const chaveDoForm = linhas.map((l) => `${l.itemId}:${l.gravada ?? '-'}`).join('|')
 
   return (
     <div className="space-y-3">
+      <BloqueioDeSaida ativo={pendentes > 0} />
       <div className="max-w-sm space-y-1.5">
         <Label htmlFor="qtd-busca">Buscar grupo</Label>
         <Input
@@ -245,6 +285,8 @@ export function ContagemPorQuantidade({ contagem }: { contagem: Contagem }) {
           key={chaveDoForm}
           contagem={contagem}
           linhas={linhas}
+          rascunho={rascunho}
+          setRascunho={setRascunho}
           aoAdicionar={() => setAdicionando(true)}
         />
       )}
@@ -271,13 +313,19 @@ export function ContagemPorQuantidade({ contagem }: { contagem: Contagem }) {
           >
             Próxima
           </Button>
-          <span className="text-xs text-muted-foreground">Salve antes de trocar de página.</span>
+          <span className="text-xs text-muted-foreground">
+            O que você digitou fica guardado ao trocar de página.
+          </span>
         </nav>
       )}
       <GrupoEncontradoDialog
         contagem={contagem}
         aberto={adicionando}
-        onOpenChange={setAdicionando}
+        onOpenChange={(aberto) => {
+          setAdicionando(aberto)
+          // a recarga remonta o formulário e leva o gatilho junto: o foco volta pelo id
+          if (!aberto) focarDepois(ID_ADICIONAR)
+        }}
       />
     </div>
   )

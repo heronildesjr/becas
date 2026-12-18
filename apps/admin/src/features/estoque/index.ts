@@ -19,14 +19,17 @@ export {
   descreverProgresso,
   divergenciasDaLista,
   estaCega,
+  progressoCurto,
   progressoDaLista,
   tituloDaContagem,
 } from './lib/contagens'
 export { StatusContagemBadge } from './components/status-contagem-badge'
 export { NovaContagemDialog } from './components/nova-contagem-dialog'
 export {
-  MOTIVO_SO_ADMIN_APROVA,
+  MOTIVO_AGUARDANDO_APROVACAO,
   acoesDaContagem,
+  avisoDaContagem,
+  motivoParaNaoEncerrar,
   motivoSemDivergencias,
   type AcaoContagem,
   type AcaoDaContagem,

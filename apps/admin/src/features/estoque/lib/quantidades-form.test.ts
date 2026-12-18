@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { ItemContagem } from '@becas/shared'
 import {
+  alteradasDoRascunho,
+  atualizarRascunho,
   linhasDeQuantidade,
   naoContadas,
   quantidadesAlteradas,
+  semOsSalvos,
+  valoresComRascunho,
   valoresIniciais,
 } from './quantidades-form'
 
@@ -77,5 +81,35 @@ describe('quantidadesAlteradas', () => {
 
   it('naoContadas lista os grupos sem número gravado', () => {
     expect(naoContadas(linhas).map((l) => l.itemId)).toEqual(['a'])
+  })
+})
+
+describe('rascunho fora do formulário (F3-REV-10)', () => {
+  const linhas = linhasDeQuantidade([
+    item({ id: 'a' }),
+    item({ id: 'b', qtdContada: 3, condicao: 'USADA' }),
+  ])
+
+  it('guarda só o que difere do gravado e volta ao formulário remontado', () => {
+    let rascunho = atualizarRascunho(new Map(), linhas, { valores: [{ qtd: 4 }, { qtd: 3 }] })
+    expect([...rascunho.keys()]).toEqual(['a'])
+    expect(valoresComRascunho(linhas, rascunho)).toEqual({ valores: [{ qtd: 4 }, { qtd: 3 }] })
+    // voltar ao gravado tira do rascunho; nada mudou devolve o mesmo objeto
+    const igual = atualizarRascunho(rascunho, linhas, { valores: [{ qtd: 4 }, { qtd: 3 }] })
+    expect(igual).toBe(rascunho)
+    rascunho = atualizarRascunho(rascunho, linhas, { valores: [{ qtd: null }, { qtd: 3 }] })
+    expect(rascunho.size).toBe(0)
+  })
+
+  it('o que está em outra página continua no envio e sai depois de salvo', () => {
+    const outraPagina = linhasDeQuantidade([item({ id: 'z', condicao: 'SEMINOVA' })])
+    let rascunho = atualizarRascunho(new Map(), outraPagina, { valores: [{ qtd: 7 }] })
+    rascunho = atualizarRascunho(rascunho, linhas, { valores: [{ qtd: null }, { qtd: 5 }] })
+    const enviar = alteradasDoRascunho(rascunho)
+    expect(enviar).toEqual([
+      { varianteId: 'v1', condicao: 'SEMINOVA', localId: LOCAL.id, qtdContada: 7 },
+      { varianteId: 'v1', condicao: 'USADA', localId: LOCAL.id, qtdContada: 5 },
+    ])
+    expect(semOsSalvos(rascunho, enviar).size).toBe(0)
   })
 })

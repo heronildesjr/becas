@@ -72,3 +72,81 @@ export function quantidadesAlteradas(
 export function naoContadas(linhas: readonly LinhaDeQuantidade[]): LinhaDeQuantidade[] {
   return linhas.filter((l) => l.gravada === null)
 }
+
+/**
+ * O que foi digitado e ainda não foi salvo, por item da contagem. Vive fora do formulário: buscar,
+ * trocar de página, adicionar grupo encontrado ou a recarga depois de salvar remontam o formulário
+ * e não podem apagar o que foi digitado (F3-REV-10).
+ */
+export type Rascunho = ReadonlyMap<string, { linha: LinhaDeQuantidade; qtd: number | null }>
+
+/** Valores iniciais do formulário: o rascunho de cada linha, ou o gravado. */
+export function valoresComRascunho(
+  linhas: readonly LinhaDeQuantidade[],
+  rascunho: Rascunho,
+): QuantidadesForm {
+  return {
+    valores: linhas.map((l) => {
+      const digitado = rascunho.get(l.itemId)
+      return { qtd: digitado === undefined ? l.gravada : digitado.qtd }
+    }),
+  }
+}
+
+/**
+ * Junta ao rascunho os valores das linhas visíveis: o que difere do gravado fica, o que voltou ao
+ * gravado sai. Devolve o mesmo objeto quando nada mudou (a tela não renderiza de novo).
+ */
+export function atualizarRascunho(
+  rascunho: Rascunho,
+  linhas: readonly LinhaDeQuantidade[],
+  form: QuantidadesForm,
+): Rascunho {
+  const proximo = new Map(rascunho)
+  let mudou = false
+  linhas.forEach((linha, indice) => {
+    const qtd = form.valores[indice]?.qtd ?? null
+    const anterior = rascunho.get(linha.itemId)
+    if (qtd === linha.gravada) {
+      if (anterior !== undefined) {
+        proximo.delete(linha.itemId)
+        mudou = true
+      }
+      return
+    }
+    if (
+      anterior === undefined ||
+      anterior.qtd !== qtd ||
+      anterior.linha.gravada !== linha.gravada
+    ) {
+      proximo.set(linha.itemId, { linha, qtd })
+      mudou = true
+    }
+  })
+  return mudou ? proximo : rascunho
+}
+
+/** O que o rascunho manda ao servidor, em todas as páginas e buscas. */
+export function alteradasDoRascunho(rascunho: Rascunho): QuantidadeContada[] {
+  const entradas = [...rascunho.values()]
+  return quantidadesAlteradas(
+    entradas.map((e) => e.linha),
+    { valores: entradas.map((e) => ({ qtd: e.qtd })) },
+  )
+}
+
+/** Tira do rascunho o que acabou de ser salvo. */
+export function semOsSalvos(rascunho: Rascunho, salvos: readonly QuantidadeContada[]): Rascunho {
+  const proximo = new Map(rascunho)
+  for (const [itemId, { linha, qtd }] of rascunho) {
+    const salvo = salvos.some(
+      (s) =>
+        s.varianteId === linha.varianteId &&
+        s.condicao === linha.condicao &&
+        s.localId === linha.localId &&
+        s.qtdContada === qtd,
+    )
+    if (salvo) proximo.delete(itemId)
+  }
+  return proximo
+}

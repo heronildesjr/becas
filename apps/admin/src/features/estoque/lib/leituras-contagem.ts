@@ -1,4 +1,4 @@
-import { ROTULO_SITUACAO_ITEM, type SituacaoItem } from '@becas/shared'
+import type { SituacaoItem } from '@becas/shared'
 import { ErroApi } from '@/lib/http-error'
 
 /** Uma leitura desta sessão, a mais nova primeiro na tela. */
@@ -31,15 +31,35 @@ export function motivoDaRecusa(erro: unknown, codigo: string): string {
   return detalhe.startsWith(prefixo) ? detalhe.slice(prefixo.length) : detalhe
 }
 
-/** Frase da região viva para cada leitura. Na cega, nada sobre o que o sistema esperava. */
-export function anunciarLeituraDaContagem(leitura: LeituraDaSessao, numero: number): string {
-  // o número muda a cada leitura: a mesma frase seguida ainda é anunciada
-  const ordem = `Leitura ${numero}.`
-  if (leitura.tipo === 'recusada') return `${ordem} ${leitura.codigo} recusada: ${leitura.mensagem}`
-  if (leitura.tipo === 'desfeita') return `${ordem} ${leitura.codigo} desfeita.`
+/**
+ * O que a leitura de uma peça com etiqueta quer dizer, na contagem não cega, em versão curta do
+ * texto do grupo de divergência (F3-INVENTARIO-18).
+ */
+export const SITUACAO_NA_LEITURA: Record<SituacaoItem, string> = {
+  OK: 'Confere',
+  LOCAL: 'Em outro local: vira transferência',
+  SOBRA: 'Estava extraviada: volta na aprovação',
+  FALTA: 'Falta',
+  ALTERADO: 'Mudou durante a contagem: recontar',
+  PENDENCIA: 'Pendência: veja as divergências',
+}
+
+/**
+ * Frase da região viva para cada leitura. Na cega, nada sobre o que o sistema esperava. Sem número
+ * de ordem: ele contava também as recusadas e brigava com o total de peças lidas
+ * (F3-INVENTARIO-07). A tela garante que a mesma frase seguida ainda é anunciada.
+ */
+export function anunciarLeituraDaContagem(leitura: LeituraDaSessao): string {
+  if (leitura.tipo === 'recusada') return `${leitura.codigo} recusada: ${leitura.mensagem}`
+  if (leitura.tipo === 'desfeita') return `${leitura.codigo} desfeita.`
   const situacao =
-    leitura.situacao === undefined ? '' : ` ${ROTULO_SITUACAO_ITEM[leitura.situacao]}.`
-  return `${ordem} ${leitura.codigo} registrada.${situacao}`
+    leitura.situacao === undefined ? '' : ` ${SITUACAO_NA_LEITURA[leitura.situacao]}.`
+  return `${leitura.codigo} registrada.${situacao}`
+}
+
+/** A mesma frase seguida não é anunciada de novo: alterna um espaço invisível no fim. */
+export function fraseNova(anterior: string, proxima: string): string {
+  return anterior === proxima ? `${proxima}\u00a0` : proxima
 }
 
 /** Acrescenta no topo e corta no limite da tela. */
