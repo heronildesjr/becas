@@ -38,7 +38,11 @@ describe('descreverComposicao', () => {
   it('descreve a linha com condição herdada', () => {
     expect(r.obrigatorios[0]).toEqual({
       titulo: '1 × Beca',
-      detalhes: ['Qualquer modelo', 'Cor fixa', 'Condição mínima: Usada (padrão do tipo)'],
+      detalhes: [
+        'Qualquer modelo',
+        'Cor fixa (qualquer cor)',
+        'Condição mínima: Usada (padrão do tipo)',
+      ],
     })
     expect(r.obrigatorios[3]?.titulo).toBe('2 × Borla')
   })
@@ -60,5 +64,12 @@ describe('descreverComposicao', () => {
   it('usa a mais exigente quando a condição do item é mais frouxa', () => {
     const l = descreverComposicao([item({ condicaoMin: 'DESGASTADA' })]).obrigatorios[0]
     expect(l?.detalhes[2]).toBe('Condição mínima: Usada')
+  })
+
+  it('cita a cor fixa do item quando há uma (D-097)', () => {
+    const [comCor] = descreverComposicao([item({ corFixa: ' Preto ' })]).obrigatorios
+    expect(comCor?.detalhes).toContain('Cor fixa: Preto')
+    const [porTurma] = descreverComposicao([item({ regraCor: 'POR_TURMA' })]).obrigatorios
+    expect(porTurma?.detalhes).toContain('Cor por turma')
   })
 })

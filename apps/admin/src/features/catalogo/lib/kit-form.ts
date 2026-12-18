@@ -25,7 +25,7 @@ const itemFormSchema = z.object({
     .max(20, { error: 'A quantidade máxima é 20' }),
   obrigatorio: z.boolean(),
   regraCor: regraCorSchema,
-  /** Cor fixa do item (D-097); vazio aceita qualquer cor. Sem campo na tela ainda: só preserva. */
+  /** Cor fixa do item (D-097); vazio aceita qualquer cor. Só vale na regra `FIXA`. */
   corFixa: z.string(),
   condicaoMin: z.union([z.literal(CONDICAO_PADRAO), condicaoMinimaSchema]),
 })

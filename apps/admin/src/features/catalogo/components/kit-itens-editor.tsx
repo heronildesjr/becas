@@ -21,11 +21,14 @@ import {
   Badge,
   Button,
   CheckboxField,
+  ComboboxField,
   NumberField,
   SelectField,
+  filtrarOpcoes,
   type SelectOption,
 } from '@becas/ui'
 import { AVISO_LIMITE_OPCOES } from '../api/opcoes.api'
+import { buscarCoresDoItem } from '../api/variantes.api'
 import { acoesAposMover, useFocoEmLista } from '../lib/use-foco-em-lista'
 import { CONDICAO_PADRAO, QUALQUER_MODELO, itemVazio, type KitFormInput } from '../lib/kit-form'
 
@@ -227,6 +230,7 @@ export function KitItensEditor({
                     onValueChange={() => {
                       setValue(`itens.${i}.modeloId`, QUALQUER_MODELO)
                       setValue(`itens.${i}.condicaoMin`, CONDICAO_PADRAO)
+                      setValue(`itens.${i}.corFixa`, '')
                     }}
                   />
                   <SelectField
@@ -251,7 +255,41 @@ export function KitItensEditor({
                     options={OPCOES_COR}
                     description={regra ? DESCRICAO_REGRA_COR[regra] : undefined}
                     required
+                    onValueChange={(valor) => {
+                      if (valor !== 'FIXA') setValue(`itens.${i}.corFixa`, '')
+                    }}
                   />
+                  {regra === 'FIXA' && (
+                    <ComboboxField
+                      key={`${tipoId}|${atual?.modeloId ?? ''}`}
+                      control={control}
+                      name={`itens.${i}.corFixa`}
+                      label="Cor fixa"
+                      placeholder="Qualquer cor"
+                      description={
+                        tipoId === ''
+                          ? 'Escolha o tipo de peça para ver as cores.'
+                          : 'Vazio aceita qualquer cor. A lista traz as cores já cadastradas nas variantes deste item.'
+                      }
+                      textoVazio="Nenhuma variante deste item tem essa cor."
+                      disabled={tipoId === ''}
+                      podeLimpar
+                      selecionadaInicial={
+                        atual?.corFixa ? { value: atual.corFixa, label: atual.corFixa } : undefined
+                      }
+                      onSearch={async (texto) => {
+                        const modeloId =
+                          atual?.modeloId && atual.modeloId !== QUALQUER_MODELO
+                            ? atual.modeloId
+                            : null
+                        const cores = await buscarCoresDoItem(tipoId, modeloId)
+                        return filtrarOpcoes(
+                          cores.map((cor) => ({ value: cor, label: cor })),
+                          texto,
+                        )
+                      }}
+                    />
+                  )}
                   <SelectField
                     control={control}
                     name={`itens.${i}.condicaoMin`}

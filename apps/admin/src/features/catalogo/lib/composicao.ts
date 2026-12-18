@@ -10,6 +10,7 @@ export function descreverKit(kit: Pick<Kit, 'itens'>): Composicao {
       qtd: item.qtd,
       obrigatorio: item.obrigatorio,
       regraCor: item.regraCor,
+      corFixa: item.corFixa,
       condicaoMin: item.condicaoMin,
       condicaoMinTipo: item.tipoPeca.condicaoMinLocacao,
     })),

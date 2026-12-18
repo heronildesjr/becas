@@ -78,6 +78,7 @@ export function KitEditor({ kit, inicial }: Props) {
         qtd: Number.isFinite(item.qtd) ? item.qtd : 1,
         obrigatorio: item.obrigatorio,
         regraCor: item.regraCor,
+        corFixa: item.regraCor === 'FIXA' ? item.corFixa : null,
         condicaoMin: item.condicaoMin === CONDICAO_PADRAO ? null : item.condicaoMin,
         condicaoMinTipo: tipo.condicaoMinLocacao,
       })

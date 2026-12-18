@@ -7,6 +7,8 @@ export interface ItemComposicao {
   qtd: number
   obrigatorio: boolean
   regraCor: RegraCor
+  /** Só em `FIXA`: a cor exigida (D-097). Nula ou ausente aceita qualquer cor. */
+  corFixa?: string | null
   condicaoMin: Condicao | null
   condicaoMinTipo: Condicao
 }
@@ -23,6 +25,13 @@ export interface Composicao {
   resumo: string
 }
 
+function descreverCor(item: ItemComposicao): string {
+  const cor = item.corFixa?.trim() ?? ''
+  if (item.regraCor === 'FIXA' && cor !== '') return `Cor fixa: ${cor}`
+  if (item.regraCor === 'FIXA') return 'Cor fixa (qualquer cor)'
+  return `Cor ${ROTULO_REGRA_COR[item.regraCor].toLowerCase()}`
+}
+
 function linha(item: ItemComposicao): LinhaComposicao {
   const efetiva = condicaoMinimaEfetiva(item.condicaoMin, item.condicaoMinTipo)
   const herdada = item.condicaoMin === null ? ' (padrão do tipo)' : ''
@@ -30,7 +39,7 @@ function linha(item: ItemComposicao): LinhaComposicao {
     titulo: `${item.qtd} × ${item.tipoNome}`,
     detalhes: [
       item.modeloNome ?? 'Qualquer modelo',
-      `Cor ${ROTULO_REGRA_COR[item.regraCor].toLowerCase()}`,
+      descreverCor(item),
       `Condição mínima: ${ROTULO_CONDICAO[efetiva]}${herdada}`,
     ],
   }

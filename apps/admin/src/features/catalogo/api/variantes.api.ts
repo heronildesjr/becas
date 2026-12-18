@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   gerarVariantesSchema,
   paginadoSchema,
@@ -9,6 +9,7 @@ import {
   type GerarVariantesInput,
 } from '@becas/shared'
 import { http } from '@/lib/http'
+import { coresUnicas } from '../lib/cores'
 import { useInvalidarCatalogo, type ParamsLista } from './consulta'
 
 const listaSchema = paginadoSchema(varianteSchema)
@@ -21,13 +22,34 @@ export function useVariantes(params: ParamsLista) {
   })
 }
 
+/** Mudar a variante (o estoque mínimo, em especial) mexe nos alertas e no painel de estoque. */
 export function useAtualizarVariante() {
   const invalidar = useInvalidarCatalogo()
+  const qc = useQueryClient()
   return useMutation({
     mutationFn: ({ id, dados }: { id: string; dados: AtualizarVarianteInput }) =>
       http.patch(`/catalogo/variantes/${id}`, varianteSchema, dados),
-    onSuccess: invalidar,
+    onSuccess: async () => {
+      await Promise.all([invalidar(), qc.invalidateQueries({ queryKey: ['estoque'] })])
+    },
   })
+}
+
+/**
+ * Cores já usadas nas variantes do tipo (e do modelo, se o item do kit tem um), para a cor fixa do
+ * item. Até 100 variantes, por cor; a repetição sai pela chave de texto.
+ */
+export async function buscarCoresDoItem(
+  tipoPecaId: string,
+  modeloId: string | null,
+): Promise<string[]> {
+  const resposta = await http.get('/catalogo/variantes', listaSchema, {
+    tipoPecaId,
+    modeloId: modeloId ?? undefined,
+    pageSize: 100,
+    sort: 'cor',
+  })
+  return coresUnicas(resposta.data.map((v) => v.cor))
 }
 
 export function useGerarVariantes() {

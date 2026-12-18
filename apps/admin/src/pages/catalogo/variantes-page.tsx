@@ -86,6 +86,19 @@ export function VariantesPage() {
     { key: 'tamanho', header: 'Tamanho', sortable: true, render: (v) => v.tamanho.rotulo },
     { key: 'cor', header: 'Cor', sortable: true, render: (v) => v.cor },
     {
+      key: 'minimo',
+      header: 'Mínimo',
+      className: 'tabular-nums',
+      render: (v) =>
+        v.estoqueMinimo === null ? (
+          <span className="text-muted-foreground">
+            -<span className="sr-only">sem estoque mínimo</span>
+          </span>
+        ) : (
+          v.estoqueMinimo
+        ),
+    },
+    {
       key: 'situacao',
       header: 'Situação',
       render: (v) => <SituacaoBadge ativo={v.ativo} inativoPor={paisInativos(v)} />,

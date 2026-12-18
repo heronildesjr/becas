@@ -29,7 +29,9 @@ describe('ComposicaoKit', () => {
     expect(html).toContain('Obrigatórios (2)')
     expect(html).toContain('Opcionais (1)')
     expect(html).toContain('1 × Beca')
-    expect(html).toContain('Qualquer modelo · Cor fixa · Condição mínima: Usada (padrão do tipo)')
+    expect(html).toContain(
+      'Qualquer modelo · Cor fixa (qualquer cor) · Condição mínima: Usada (padrão do tipo)',
+    )
     expect(html).toContain('3 peças obrigatórias')
   })
 

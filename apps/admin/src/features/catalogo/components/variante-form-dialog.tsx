@@ -3,7 +3,7 @@ import { LoaderCircle } from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
 import { z } from 'zod'
-import { corSchema, type Variante } from '@becas/shared'
+import { corSchema, estoqueMinimoSchema, type Variante } from '@becas/shared'
 import {
   Button,
   Dialog,
@@ -12,6 +12,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  NumberField,
   TextField,
   useDescarteProtegido,
 } from '@becas/ui'
@@ -19,14 +20,18 @@ import { aplicarErrosDoServidor } from '@/lib/form-error'
 import { mensagemDeErro } from '@/lib/http-error'
 import { useAtualizarVariante } from '../api/variantes.api'
 
-const editarSchema = z.object({ cor: corSchema })
+const editarSchema = z.object({ cor: corSchema, estoqueMinimo: estoqueMinimoSchema })
 type EditarValues = z.infer<typeof editarSchema>
+
+/** Texto de ajuda do estoque mínimo: vazio é "sem alerta" (D-099). */
+export const AJUDA_ESTOQUE_MINIMO =
+  'Peças aptas para locação que o acervo deve ter. Abaixo disso, a variante aparece nos alertas. Vazio: sem alerta.'
 
 function Formulario({ variante, onFechar }: { variante: Variante; onFechar: () => void }) {
   const atualizar = useAtualizarVariante()
   const { control, handleSubmit, setError, formState } = useForm<EditarValues>({
     resolver: zodResolver(editarSchema),
-    defaultValues: { cor: variante.cor },
+    defaultValues: { cor: variante.cor, estoqueMinimo: variante.estoqueMinimo },
   })
   const cancelar = useDescarteProtegido(formState.isDirty, onFechar)
 
@@ -36,7 +41,7 @@ function Formulario({ variante, onFechar }: { variante: Variante; onFechar: () =
       toast.success('Variante atualizada.')
       onFechar()
     } catch (e) {
-      if (!aplicarErrosDoServidor<EditarValues>(e, setError, ['cor'])) {
+      if (!aplicarErrosDoServidor<EditarValues>(e, setError, ['cor', 'estoqueMinimo'])) {
         toast.error(mensagemDeErro(e, 'Não foi possível salvar a variante.'))
       }
     }
@@ -59,8 +64,17 @@ function Formulario({ variante, onFechar }: { variante: Variante; onFechar: () =
         name="cor"
         label="Cor"
         autoComplete="off"
-        description="Só a cor pode mudar. Modelo e tamanho definem a variante."
+        description="Modelo e tamanho definem a variante e não mudam."
         required
+      />
+      <NumberField
+        control={control}
+        name="estoqueMinimo"
+        label="Estoque mínimo"
+        min={0}
+        sufixo="peças"
+        placeholder="Sem alerta"
+        description={AJUDA_ESTOQUE_MINIMO}
       />
       <DialogFooter>
         <Button type="button" variant="outline" onClick={cancelar}>
