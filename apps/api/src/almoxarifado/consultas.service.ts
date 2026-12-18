@@ -9,7 +9,7 @@ import {
 } from '@becas/shared'
 import { PrismaService } from '../prisma/prisma.service'
 import { SELECAO_LOCAL, mapaDeNos } from './mapeadores'
-import { contarPendentesDeReavaliacao } from './reavaliacao-sql'
+import { contarPendentesDeReavaliacao } from './reavaliacao'
 
 const LIMITE_DA_BUSCA = 5
 

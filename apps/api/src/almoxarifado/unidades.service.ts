@@ -22,7 +22,7 @@ import {
   rotulosDosLocais,
   varianteDoEstoque,
 } from './mapeadores'
-import { idsPendentesDeReavaliacao } from './reavaliacao-sql'
+import { aceitaReavaliacao, filtroPendenteDeReavaliacao } from './reavaliacao'
 
 const SELECAO_UNIDADE = {
   id: true,
@@ -90,7 +90,7 @@ export class UnidadesService {
         ],
       })
     }
-    if (apenasPendentes) e.push({ id: { in: await idsPendentesDeReavaliacao(this.prisma) } })
+    if (apenasPendentes) e.push(await filtroPendenteDeReavaliacao(this.prisma))
     const where: Prisma.UnidadeWhereInput = { AND: e }
 
     const [total, linhas] = await Promise.all([
@@ -193,7 +193,7 @@ export class UnidadesService {
           ? null
           : { id: linha.localId, caminho: rotulos.get(linha.localId) ?? '' },
       variante: varianteDoEstoque(linha.variante),
-      reavaliacao: { pendente: limiar !== null && linha.status !== 'BAIXADA', limiar },
+      reavaliacao: { pendente: limiar !== null && aceitaReavaliacao(linha.status), limiar },
       adquiridaEm: dataCurta(linha.adquiridaEm),
       atualizadoEm: linha.atualizadoEm.toISOString(),
     }

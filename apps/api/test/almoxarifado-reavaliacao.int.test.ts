@@ -109,6 +109,46 @@ describe('almoxarifado: fila de reavaliação, resumo e busca', () => {
     expect(await pendentes()).toBe(2)
   }, 60_000)
 
+  it('extraviada e baixada saem da fila e da contagem', async () => {
+    const entrada = await darEntrada(app, c, { varianteId: c.unitaria, localId: c.salaA, qtd: 2 })
+    const [a, b] = entrada.unidadesCriadas
+    await usar(a?.id ?? '', 10)
+    await usar(b?.id ?? '', 10)
+    expect(await pendentes()).toBe(2)
+    // a primeira some ao ser extraviada
+    await mover(app, c.usuarioId, {
+      tipo: 'SAIDA',
+      unidades: [a?.id ?? ''],
+      saldos: [],
+      parametros: { destino: 'EM_USO' },
+      motivo: null,
+      fotoIds: [],
+    })
+    await mover(app, c.usuarioId, {
+      tipo: 'EXTRAVIO',
+      unidades: [a?.id ?? ''],
+      saldos: [],
+      parametros: {},
+      motivo: 'Não voltou do evento',
+      fotoIds: [],
+    })
+    expect((await fila()).data.map((l) => l.id)).toEqual([b?.id])
+    expect(await pendentes()).toBe(1)
+    const extraviada = await get(`/api/almoxarifado/unidades?q=${a?.codigo}&status=EXTRAVIADA`)
+    expect((extraviada.body as { data: Linha[] }).data[0]?.reavaliacao.pendente).toBe(false)
+    // a segunda some ao ser baixada
+    await mover(app, c.usuarioId, {
+      tipo: 'BAIXA',
+      unidades: [b?.id ?? ''],
+      saldos: [],
+      motivoBaixa: 'DESGASTE',
+      motivo: null,
+      fotoIds: [],
+    })
+    expect((await fila()).data).toHaveLength(0)
+    expect(await pendentes()).toBe(0)
+  }, 60_000)
+
   it('resumo e busca global', async () => {
     const vazio = await get('/api/almoxarifado/resumo')
     expect(vazio.body).toMatchObject({ locais: 2, fornecedores: 0, lotes: 0, unidades: 0 })
