@@ -724,6 +724,14 @@ D-001 a D-016 vêm da semente em `CONTEXT.md` §5.
 - Fase: F2
 - Marca: -
 
+## D-090: Contagem de inventário: escopo por local (com descendentes) e/ou tipo, congelado na abertura; retrato de unidades `DISPONIVEL` e `SEPARADA` e baldes com saldo; quatro estados
+
+- Decisão: Abre-se por um local (o ramo inteiro), por um tipo de peça, ou pelos dois; sem local vale o almoxarifado inteiro (CHECK `contagem_escopo`). Na abertura os ids do ramo vão para `contagem_local` (local criado ou movido para dentro do ramo depois não entra; o que sai continua no escopo desta contagem), grava-se `seq_abertura` e um item por peça esperada: unidade em `DISPONIVEL` ou `SEPARADA` com local no escopo e balde de `saldo` com `qtd > 0`. Retrato limitado a 5000 unidades e 2000 baldes (409 em `localId`, "divida a contagem por local"). Estados `ABERTA`, `EM_REVISAO`, `APROVADA` e `CANCELADA`; ler, contar, encerrar, reabrir e cancelar (com motivo) por `ADMIN` e `ALMOXARIFE`, aprovar só `ADMIN` (D-095); ação fora do estado é 409 `status`. Encerrar exige todos os baldes do retrato contados ou `naoContadosComoZero: true`; unidade não lida vira zero sem pergunta. Esses zeros ficam marcados em `zerado_no_encerramento` e o reabrir desfaz só eles. Nenhuma rota da contagem, salvo aprovar, chama o motor (teste obrigatório "divergência não altera o estoque antes da aprovação", com as linhas inteiras fotografadas, cega e não cega). Diferenças do modelo em relação ao CONTEXT §4.3 (como a D-075): escopo em colunas mais `contagem_local`, `seq_abertura`, origem do item (`ESPERADO`, `ENCONTRADO`), marca, local contado, situação, e o `texto` e o `caso` gravados na aprovação (D-106). Migrations `0009_estoque`, `0010_estoque_checks` e `0011_contagem_item_texto`
+- Motivo: Contar por sala ou por tipo cabe num turno; com o escopo congelado a contagem não muda de tamanho no meio; o limite mantém a abertura numa transação de até 30 s
+- Alternativa descartada: Escopo recalculado a cada leitura; contagem sempre do almoxarifado inteiro
+- Fase: F3
+- Marca: [REVISAR]
+
 ## D-091: Movimentos continuam durante a contagem; item mexido depois da sua marca fica fora do ajuste como "mudou durante a contagem"
 
 - Decisão: O almoxarifado não para durante a contagem. Cada item guarda a marca (`seq_contagem`, o `max(movimento.seq)` de quando foi contado, ou o `seq_abertura` se não foi); item tocado por movimento com `seq` maior que a marca fica `ALTERADO`, fora do ajuste, e pede recontagem. A gravação da leitura e do número trava a linha contada (`FOR SHARE` em `unidade` ou `saldo`) antes de ler a marca, porque a ordem do `seq` não é a de confirmação; `classificarItem` é total (nenhuma ação fora da tabela do §2.4 do plano da F3). Balde sem linha em `saldo` não tem o que travar: a gravação usa para ele a marca conservadora (`seq_contagem = seq_abertura`), e qualquer movimento no balde depois da abertura o deixa `ALTERADO` (F3-REV-01; sem advisory lock). Enquanto a contagem está aberta, item ainda não contado fica sem situação e fora do resumo, salvo se já mexeu depois da marca (`ALTERADO`). Unidade esperada e não encontrada que se moveu dentro do escopo depois da abertura fica `ALTERADO` e pede uma nova contagem: reabrir não resolve, porque a peça não lida continua sem leitura (F3-REV-05; nenhuma ação nova)
@@ -732,3 +740,203 @@ D-001 a D-016 vêm da semente em `CONTEXT.md` §5.
 - Alternativa descartada: Bloquear movimentos no escopo enquanto a contagem está aberta; travar por `pg_advisory_xact_lock` o balde sem linha (exigiria o motor tomar a mesma trava em todo movimento de saldo)
 - Fase: F3
 - Marca: [REVISAR]
+
+## D-092: Contagem cega por padrão, garantida no servidor: esconde os números do sistema, não a lista de baldes a contar
+
+- Decisão: `cega` vem ligada na abertura. Enquanto a contagem está `ABERTA` e cega, para todos os papéis, a API não devolve `qtdSistema`, situação, resumo, os denominadores do progresso nem os contadores de encontrados (D-109); `/itens` não traz unidade esperada não lida e, nas unidades, omite `origem` e o local do retrato (D-107); o filtro `situacao` é 400 e o filtro `localId` acha a unidade só pelo local da leitura; a lista de inventários não mostra progresso nem divergências; a leitura responde só que foi registrada; o `relatorio.csv` é 409. A lista de baldes do escopo continua, sem quantidade, porque a contagem por quantidade precisa dela. Em revisão tudo aparece
+- Motivo: Quem vê o número do sistema tende a confirmar em vez de contar; esconder só na tela deixaria o número na resposta da API e no CSV
+- Alternativa descartada: Esconder só no admin; contagem cega desligada por padrão
+- Fase: F3
+- Marca: [REVISAR]
+
+## D-093: Classificação das divergências pela tabela do §2.4 do plano da F3; aprovação numa transação com ajuste de inventário e transferências
+
+- Decisão: `classificarItem` (pura, no shared) cobre 15 casos: item alterado (D-091); unidade esperada lida no mesmo local (`OK`) ou em outro (`LOCAL`, vira `TRANSFERENCIA_LOCAL` para o local contado), também quando a unidade lida está `DISPONIVEL` ou `SEPARADA` com local fora do escopo; unidade esperada não lida que continua no escopo é `FALTA` (linha 20: vai a `EXTRAVIADA`); unidade lida que está `EXTRAVIADA` é `SOBRA` (linha 21: volta `DISPONIVEL` no local contado); unidade lida em `EM_USO`, `HIGIENIZACAO` ou `MANUTENCAO` é `PENDENCIA` fora do ajuste e não bloqueia; baixada (409), código inexistente (400) e unidade de outro tipo (409) são recusados na leitura e não viram item; balde pela diferença entre contado e atual (falta ou sobra de saldo na condição e no local do balde); sobra ou transferência para local inativo é `PENDENCIA` que bloqueia a aprovação (409 `itens.N`). A função é total: combinação fora da tabela dá `ALTERADO` ou `PENDENCIA`, nunca ação. A aprovação trava a contagem (`FOR UPDATE`), reclassifica contra o estado atual, monta o ajuste (`montarAjuste`) e chama o motor dentro da mesma transação serializável (4 tentativas, 30 s), com `origemRef = contagem:<id>` em todos os movimentos; grava `operacao_ajuste_id`, `qtd_sistema_final`, `divergencia` e situação de cada item. Falta num local e sobra noutro da mesma variante por quantidade ficam como ajuste. Nenhuma linha nova na tabela de transições; `AJUSTE_INVENTARIO` continua fora da movimentação manual
+- Motivo: O motor recusa sobra de unidade já disponível e falta de unidade extraviada; a classificação precisa separar antes, e ler o estado atual na própria transação evita ajuste com número velho
+- Alternativa descartada: Rota própria para a peça extraviada que reaparece; parear falta e sobra por quantidade como transferência (EVOLUCOES)
+- Fase: F3
+- Marca: [REVISAR]
+
+## D-094: Contagens com escopo sobreposto não convivem: abrir uma que cruza outra `ABERTA` ou `EM_REVISAO` é 409
+
+- Decisão: Cruzam quando os ramos têm local em comum e os tipos são compatíveis (tipo nulo cruza com qualquer um); a conferência roda na mesma transação serializável da abertura e a resposta cita o número da outra contagem em `localId`
+- Motivo: Duas contagens sobre a mesma peça gerariam dois ajustes para a mesma divergência
+- Alternativa descartada: Permitir e resolver na aprovação; restrição de exclusão no banco (a D-052 deixa invariante entre linhas no service)
+- Fase: F3
+- Marca: -
+
+## D-095: Papéis do estoque: painel para os três (atendente sem custo); contar, encerrar, reabrir e cancelar `ADMIN` e `ALMOXARIFE`; aprovar só `ADMIN`; alertas `ADMIN` e `ALMOXARIFE`
+
+- Decisão: `PERMISSOES_ESTOQUE` no shared: `lerPainel` (A M T), `lerCusto` (A M), `contar` (A M), `aprovarContagem` (A), `lerAlertas` (A M). Para o atendente o custo some no servidor: `GET /painel/valor` é 403, `valorAcervo` e `pecasSemCusto` saem ausentes do resumo, `custo` some das perdas e a coluna de custo e lote não existe no CSV de unidades. Papel conferido antes da validação (403 antes de 400). `DESCRICAO_PAPEL` diz que o administrador aprova e o almoxarife conta inventários
+- Motivo: Aprovar gera ajuste no patrimônio sem volta, como a baixa (D-060); quem conta não aprova a própria divergência
+- Alternativa descartada: `ALMOXARIFE` também aprova
+- Fase: F3
+- Marca: [REVISAR]
+
+## D-096: Becas completas montáveis e peça-gargalo como função pura no shared (ponto 6 do INSTRUCTIONS §5)
+
+- Decisão: `calcularMontaveis`: para cada item, `m(i) = Σ_t ⌊A(i,t)/q(i)⌋` (as peças de um kit são do mesmo tamanho); total pelo mínimo dos obrigatórios; gargalo com os empates listados na ordem do kit; sobra parada por item; opcional calculado à parte, nunca no mínimo; por tamanho (que não soma o total); próximo patamar até o segundo menor `m` (sem ele, `T + 1`), com a frase "faltam N peças para +K kits". Só ativo efetivo (D-045) e condição apta pela mínima efetiva do item e do tipo. Cada kit é calculado sozinho: kits diferentes disputam as mesmas peças e a tela diz isso. O dataset fixo do §3.4 do plano é testado no shared e pela API
+- Motivo: É o número que o negócio pergunta primeiro; função pura com dataset fixo deixa a conta conferível à mão
+- Alternativa descartada: Alocar peças entre kits concorrentes (EVOLUCOES); somar todos os tamanhos antes de dividir pela quantidade
+- Fase: F3
+- Marca: [REVISAR]
+
+## D-097: Cor no cálculo: `KitItem.corFixa` opcional (revê a D-047); `FIXA` sem cor aceita qualquer cor; `POR_TURMA` calculado por cor de turma
+
+- Decisão: `cor_fixa` e `cor_fixa_chave` só em item `FIXA` (CHECKs `kit_item_cor_fixa` e `kit_item_cor_fixa_chave`); 400 `itens.N.corFixa` em `POR_TURMA` e 409 quando nenhuma variante candidata tem a cor. O resultado vem por cor de turma (cores com peça candidata de algum item `POR_TURMA` obrigatório no acervo), ordenado pelo total do acervo, com a de maior total em destaque; sem item `POR_TURMA`, uma entrada com `cor = null`. O editor de kit avisa quando a cor fixa está vazia
+- Motivo: Ignorar a cor superestima kits quando há becas de mais de uma cor; cor obrigatória invalidaria os kits já cadastrados
+- Alternativa descartada: Ignorar a cor; `corFixa` obrigatória em `FIXA`
+- Fase: F3
+- Marca: [REVISAR]
+
+## D-098: Recorte "Acervo apto total" = `DISPONIVEL`, `SEPARADA`, `EM_USO` e `HIGIENIZACAO` (RN-03, sem manutenção); o estoque mínimo mede nesse recorte
+
+- Decisão: Dois recortes: "Em estoque agora" (`DISPONIVEL`, e `saldo` nas peças por quantidade) e "Acervo apto total" (mais `saldo_fora` de `EM_USO` e `HIGIENIZACAO`). `MANUTENCAO`, `EXTRAVIADA` e `BAIXADA` nunca contam. O alerta de mínimo usa o acervo com a condição mínima de locação do tipo; a tela mostra também o "agora"
+- Motivo: Segue a RN-03 (capacidade): peça em uso ou na higienização volta; peça em manutenção pode não voltar
+- Alternativa descartada: Mínimo medido no "agora" (troca simples se o usuário pensar o mínimo como "o que está na prateleira")
+- Fase: F3
+- Marca: [REVISAR]
+
+## D-099: Estoque mínimo em `Variante.estoqueMinimo` (nulo = sem alerta); alerta calculado na leitura, sem tabela e sem e-mail
+
+- Decisão: Inteiro de 0 a 100 000 (CHECK `variante_estoque_minimo`), editado por `ADMIN` e `ALMOXARIFE` no diálogo da variante e em "Definir mínimo" nos alertas. Alerta quando as aptas no acervo ficam abaixo do mínimo, `ZERADO` antes de `ABAIXO`; a variante sem nenhuma peça aparece zerada. Aparece na tela de alertas, nos cartões do painel e do Início e no contador do menu (D-115)
+- Motivo: Calcular na leitura evita tabela que precisa ser mantida a cada movimento
+- Alternativa descartada: Tabela de alertas atualizada pelo motor; mínimo por condição ou por local (EVOLUCOES)
+- Fase: F3
+- Marca: -
+
+## D-100: CSV para o Excel em pt-BR: `;`, BOM, CRLF, proteção contra fórmula só em texto, centavos com vírgula, data `dd/mm/aaaa`; uma função no shared
+
+- Decisão: `gerarCsv` em `packages/shared/src/comum/csv-exportacao.ts`, usada no servidor (unidades, saldos, relatório da contagem) e no navegador (blocos do painel, sem rota nova). Célula de texto que começa com `=`, `+`, `-`, `@`, tabulação ou `\r` ganha apóstrofo; número nunca (o `-2` da divergência continua número). Resposta do servidor com `text/csv; charset=utf-8`, `attachment` com nome datado no fuso do negócio e `no-store`
+- Motivo: O Excel em pt-BR abre `;` com BOM sem assistente; proteger número quebraria as contas da planilha
+- Alternativa descartada: XLSX gerado no servidor; proteção em toda célula
+- Fase: F3
+- Marca: -
+
+## D-101: Painel por SQL na hora da leitura, sem tabela de fatos; período e amostra em todo bloco; barras em CSS com rótulo direto
+
+- Decisão: Um método e uma rota por bloco (`/painel/resumo`, `condicao`, `envelhecimento`, `tamanhos`, `valor`, `paradas`, `fila`, `acuracidade`, `perdas`), `meses` de 1 a 36 onde há período. Envelhecimento pelo estado atual por lote e modelo (sem série histórica). Barras horizontais em degraus de cinza com rótulo e número escritos e a tabela com os mesmos números embaixo; nenhuma biblioteca de gráfico. Regras de cada bloco na D-111
+- Motivo: Volume pequeno; o número sai sempre do livro e das projeções atuais, sem tabela para manter
+- Alternativa descartada: Tabela de fatos atualizada por movimento; biblioteca de gráficos
+- Fase: F3
+- Marca: -
+
+## D-102: Componentes novos no `packages/ui`: `StatCard`, `BarraDeValor`, `ExportarCsvButton`; sem seleção de linhas no `DataList`
+
+- Decisão: `StatCard` com estado de atenção (ícone e texto, não só cor), de erro e de carregamento e link opcional; `BarraDeValor` com `role="img"` e rótulo completo; `ExportarCsvButton` com nome datado (`nomeComData`), estado de envio e confirmação. Na correção da crítica, `DetailTabs` ganhou aba mantida montada (`manterMontada`) e o título da página ficou focável. Contrato em `docs/planos/F3-contrato-ui.md`
+- Motivo: Só entra no pacote o que a fase usa (D-076)
+- Alternativa descartada: Biblioteca de cartões e gráficos de terceiros
+- Fase: F3
+- Marca: -
+
+## D-103: Menu: grupo Estoque com 3 itens (Painel de estoque, Inventários, Alertas); regra de recolher inalterada (D-078)
+
+- Decisão: O grupo vem depois de Almoxarifado. Itens por papel: `ADMIN` 18, `ALMOXARIFE` 17, `ATENDENTE` 10; os três seguem com os grupos recolhidos. Alertas leva contador em texto (D-115)
+- Motivo: A regra de recolher continua decisão pendente do usuário (F1-SHELL-01, F2-SHELL-01)
+- Alternativa descartada: Mudar a regra de recolhimento na própria fase
+- Fase: F3
+- Marca: [REVISAR]
+
+## D-104: Trazidos do EVOLUCOES por cair no mesmo código
+
+- Decisão: Peça `EXTRAVIADA` que reaparece (pela contagem, linha 21); `StatCard` e painel do almoxarifado; exportar CSV de unidades e saldos (o de movimentos continua no EVOLUCOES); rótulos diretos nos gráficos monocromáticos; resumo do estoque no Início (completa F0-INICIO-02 e a parte que faltava do F0-INICIO-01); `corFixa` no item de kit (D-047). Ficam no EVOLUCOES: seleção de linhas no `DataList`, export de movimentos, F1-SHELL-01 e F2-SHELL-01
+- Motivo: Corrigir junto do código que a fase já toca custa menos que reabrir depois
+- Alternativa descartada: Deixar todos no EVOLUCOES
+- Fase: F3
+- Marca: -
+
+## D-105: Seed de exemplo do estoque ligado por variável, só sem contagens, sempre pelos services; preenche `estoqueMinimo` só onde é nulo
+
+- Decisão: `SEED_ESTOQUE_EXEMPLO`, aborta em produção, roda depois dos seeds do catálogo e do almoxarifado. Cria pelo `ContagensService` e pelo `AprovacaoService` uma contagem aprovada na Arara A (falta, local trocado e faixas sobrando), uma aberta e cega na Arara B e uma cancelada; define o mínimo de 6 variantes com o campo nulo. Termina com a conferência de consistência. Conferência prévia das peças na D-113
+- Motivo: Dá dados para demonstrar o painel e a contagem sem abrir porta de escrita fora dos services. Escrever o mínimo em variante existente é exceção à D-055, restrita a campo nulo e novo
+- Alternativa descartada: SQL direto nas tabelas de contagem
+- Fase: F3
+- Marca: -
+
+## D-106: `contagem_item.texto` e `contagem_item.caso` gravados uma vez na aprovação, nunca regerados (migration `0011_contagem_item_texto`)
+
+- Decisão: A aprovação grava o texto da classificação (só em `PENDENCIA` e `ALTERADO`) e a linha da tabela do §2.4 que classificou o item (`caso`, só no banco). O relatório e a tela da contagem aprovada leem o texto gravado. A `0011` acrescenta os CHECKs `contagem_item_texto` (texto só com situação `PENDENCIA` ou `ALTERADO`), `contagem_item_caso` (1 a 15), refaz `contagem_item_contado` com os quatro campos (`qtd_contada`, `seq_contagem`, `contado_por_id`, `contado_em`) todos nulos ou todos preenchidos (F3-REV-03) e cria `contagem_item_lida_com_local` (unidade lida sempre com local contado)
+- Motivo: A contagem aprovada é registro de auditoria: mudar o texto no código não pode reescrever o que o aprovador viu; o CHECK da `0010` aceitava item contado com só um dos três campos
+- Alternativa descartada: Regerar o texto a cada leitura a partir da situação
+- Fase: F3
+- Marca: -
+
+## D-107: Contagem aberta: item ainda não contado fica sem situação e fora do resumo, salvo `ALTERADO`; na cega aberta as unidades vêm sem `origem` e sem local do retrato
+
+- Decisão: Na contagem `ABERTA` (cega ou não) só o item contado, ou o alterado depois da marca, recebe situação; os textos que mandavam "reabra a contagem" saíram. Na cega aberta a resposta das unidades omite `origem` e `local` e o progresso omite os contadores de encontrados, porque os dois diriam se a peça lida era esperada e onde o sistema a tinha (F3-REV-04). O balde mantém o local, que é parte da chave do que se conta
+- Motivo: Falta antes do encerramento é só peça ainda não lida; chamar de falta assusta quem conta e vaza o retrato
+- Alternativa descartada: Classificar tudo ao vivo enquanto a contagem está aberta
+- Fase: F3
+- Marca: [REVISAR]
+
+## D-108: Unidade encontrada (fora do retrato) guarda em `local_id` onde o sistema a tinha no momento da leitura; `qtdSistema` exibido é o da divergência
+
+- Decisão: Para item `ENCONTRADO` de unidade, `local_id` recebe o local do sistema na hora da leitura (releitura atualiza junto com a marca); é o "Local no sistema" das divergências (F3-INVENTARIO-02). A esperada mantém o local do retrato. Com o item classificado, o `qtdSistema` da resposta é o número contra o qual a divergência foi calculada (o atual, ou o gravado na aprovação); sem classificação, o do retrato. Fora da cega, o filtro `localId` acha a unidade encontrada pelo local do sistema. Linhas antigas do banco de desenvolvimento com local nulo ficaram como estão
+- Motivo: "Local diferente" sem dizer de onde a peça saía e "No sistema 0, Contadas 1, Diferença 0" eram P1 da crítica
+- Alternativa descartada: Coluna nova para o local do sistema da encontrada; migrar as linhas antigas do dev
+- Fase: F3
+- Marca: -
+
+## D-109: Progresso da contagem separa o esperado do encontrado
+
+- Decisão: Além de `unidadesLidas` e `baldesContados` (que somam os dois), o progresso traz `unidadesEsperadasLidas`, `baldesEsperadosContados`, `unidadesEncontradas` e `baldesEncontrados`, ausentes na cega aberta. A tela escreve "X de Y peças esperadas lidas", o encontrado à parte, e não escreve contador zerado
+- Motivo: Somar a peça encontrada ao esperado dava "1 de 0 grupos" (P1 da crítica)
+- Alternativa descartada: Um contador só, com o encontrado somado
+- Fase: F3
+- Marca: -
+
+## D-110: Zero posto ao encerrar sai sem "contado por" e "contado em"
+
+- Decisão: Em todo item com `zerado_no_encerramento` (unidade não lida e balde do "considerar zero") a API e o relatório devolvem `contadoPor` e `contadoEm` nulos (F3-EXPORTAR-03). No banco o item guarda quem encerrou e quando, porque o CHECK `contagem_item_contado` exige os quatro campos juntos (D-106)
+- Motivo: Quem encerrou não contou a falta; o relatório dizia o contrário
+- Alternativa descartada: Gravar nulo no banco (quebraria o CHECK de item contado)
+- Fase: F3
+- Marca: -
+
+## D-111: Regras de cálculo dos blocos do painel
+
+- Decisão: Peças no acervo contam as peças físicas (sem extraviadas e baixadas), sem olhar o `ativo` do catálogo. Paradas: só peça cujo primeiro movimento é anterior ao corte; listas até 500 linhas na API e 50 na tela, com o aviso "Mostrando 50 de N. O CSV traz todas."; peças por quantidade contam pela saída da variante desde o primeiro movimento dela, mesmo que parte das peças tenha entrado depois (limitação escrita na amostra, F3-REV-19). Valor de peça por quantidade a custo médio ponderado das entradas da variante; peça sem custo fica fora da soma e é escrita à parte, nunca como R$ 0,00 (F3-PAINEL-02). Acuracidade ignora itens `ALTERADO`. `contagensAbertas` soma `ABERTA` e `EM_REVISAO`. Fila de higienização e manutenção conta os dias desde a entrada no status: movimento que não muda o status (troca de condição lá dentro) não reinicia (F3-REV-11). Perdas: `BAIXA` de peça já `EXTRAVIADA` não conta de novo, porque já contou no extravio ou na falta de inventário (F3-REV-12); a extraviada que reaparece continua contada como perda no período. Corte de meses no fuso do negócio, com o dia limitado ao fim do mês (31/03 menos 1 mês é 28/02, F3-REV-18)
+- Motivo: Cada regra fecha um caso em que o número enganava (dupla contagem, zero que era desconhecido, dias zerados por movimento interno)
+- Alternativa descartada: Descontar a perda quando a peça reaparece; corte de meses no relógio do servidor
+- Fase: F3
+- Marca: [REVISAR]
+
+## D-112: Exportações: teto de 20 000 linhas também em saldos; colunas do CSV de saldos renomeadas; relatório da contagem com o texto gravado
+
+- Decisão: Unidades e saldos conferem o total por `COUNT` antes de gerar e acima de 20 000 linhas respondem 409 em `q` ("filtre antes de exportar"); o plano só previa o teto em unidades. O CSV de saldos tem uma linha por variante, com as colunas "Em estoque" e "Qtd. de locais" (antes "No almoxarifado" e "Locais"; planilha montada sobre o nome antigo quebra). O relatório da contagem usa o texto gravado na aprovação (D-106) e ordena por situação. O CSV de montáveis tem uma linha por item, com a célula de cor vazia quando o kit não tem cor de turma
+- Motivo: Os nomes das colunas seguem os da tela; sem teto, o saldo de um acervo grande travaria a resposta
+- Alternativa descartada: Exportar em segundo plano com aviso por e-mail
+- Fase: F3
+- Marca: -
+
+## D-113: Seed do estoque confere todas as peças que lê antes da primeira escrita (complementa a D-105)
+
+- Decisão: As variantes, unidades e locais que os exemplos usam são resolvidos e conferidos antes de abrir a primeira contagem; as contagens passam pelos services reais (abrir, ler, contar, encerrar, aprovar, cancelar) (F3-REV-17)
+- Motivo: Falha no meio do seed deixaria contagem pela metade, e a segunda execução não agiria porque já existe contagem
+- Alternativa descartada: Gravar e desfazer em caso de erro
+- Fase: F3
+- Marca: -
+
+## D-114: Admin da contagem e do painel: comportamentos técnicos
+
+- Decisão: Leitura enviada um código por POST, numa fila serial; a aba Contar fica montada nas outras abas, e Encerrar fica bloqueado, com o motivo escrito, enquanto há leitura na fila ou número sem salvar (F3-REV-14, F3-REV-15). O rascunho da contagem por quantidade vive fora do formulário, para buscar, paginar, adicionar grupo e recarregar não apagarem o que foi digitado (F3-REV-10). Um 409 de estado recarrega a contagem e mostra as ações do estado atual; falha na recarga com dados na tela vira aviso, não tela de erro (F3-REV-13, F3-REV-16). O diálogo de aprovação tem Aprovar como botão comum (não é o padrão do Enter) e foco inicial em Voltar. "Todos os tipos" na abertura é um valor sentinela no `Select`. Divergências agrupadas por situação, cada grupo paginado pelo filtro `situacao`. Kit, cor, recorte, aba e os meses de cada bloco (`mesesParadas`, `mesesPerdas`, `mesesAcuracidade`) ficam na URL. A cor fixa no editor de kit sugere as cores das variantes do item (até 100). A ficha da unidade mostra "Ajuste de inventário (contagem N)" com uma consulta extra, feita só para quem pode contar
+- Motivo: Leitura perdida ou número apagado numa contagem é retrabalho físico; um POST por código deixa a recusa de cada peça na própria linha
+- Alternativa descartada: Lote de códigos por envio; rascunho dentro do `react-hook-form`
+- Fase: F3
+- Marca: -
+
+## D-115: Admin da contagem e do painel: o que cada papel vê e o vocabulário
+
+- Decisão: Quem não aprova não vê Aprovar: vê Reabrir em destaque, Cancelar e o aviso de que a contagem aguarda aprovação do administrador. O atendente vê "Peças no acervo" no lugar de "Valor do acervo", e o bloco de valor nem é pedido à API. O contador de Alertas no menu usa `resumo.abaixoDoMinimo`, só para quem vê o item, com o texto "N abaixo do mínimo". Na tela, "grupo de peças" substitui "balde" (o termo continua no código e nesta documentação)
+- Motivo: Botão desabilitado que nunca se habilita para o papel é ruído; "balde" é jargão interno que a equipe não usa
+- Alternativa descartada: Aprovar desabilitado com motivo para o almoxarife; "balde" na tela
+- Fase: F3
+- Marca: [REVISAR]
+
+## D-116: Na F3, como nas D-039, D-058 e D-089, os achados baratos da crítica e da revisão foram corrigidos na própria fase
+
+- Decisão: Corrigidos os 2 P1, os 14 P2 e 40 P3 da crítica de UI (commits `931eb33` a `9d7dcd3`) e os achados da revisão de código citados nas D-106 a D-115. Foram para o EVOLUCOES 22 P3 da crítica (4 com parte corrigida), os achados da revisão que pedem mudança de API ou desempenho, e os achados anteriores à F3 vistos pela avaliação automática
+- Motivo: Corrigir perto do código recém-escrito custa menos; o que ficou é redesenho, decisão de glossário ou exige campo novo na API
+- Alternativa descartada: Mandar todos os P2 e P3 para EVOLUCOES
+- Fase: F3
+- Marca: -

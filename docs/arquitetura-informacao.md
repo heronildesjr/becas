@@ -22,7 +22,7 @@ Legenda de papéis: A = ADMIN, M = ALMOXARIFE, T = ATENDENTE.
 
 | Item | URL | Papéis | Fase |
 |---|---|---|---|
-| Início | `/` | A M T | F0 (vazio), F3 (painel resumido) |
+| Início | `/` | A M T | F0 (vazio), F3 (resumo do estoque em `StatCard`s acima dos primeiros passos, que recolhem quando concluídos) |
 
 ### Catálogo (F1)
 
@@ -53,15 +53,21 @@ Permissões em `PERMISSOES_ALMOXARIFADO` (shared): `lerEstoque` A M T; `lerEntra
 | Reavaliação | `/almoxarifado/reavaliacao` | A M | fila de peças que cruzaram um limiar de usos desde a última avaliação |
 | Etiquetas | `/almoxarifado/etiquetas` | A M | impressão em lote de QR e código de barras (4 modelos de folha) |
 
-`/almoxarifado` redireciona para `/almoxarifado/unidades`. Na F2 o menu tem 8 itens no grupo Almoxarifado (Saldos é novo no mapa). Com eles, todos os papéis passam a ver os grupos do menu recolhidos: a regra de recolhimento não mudou e a decisão do usuário está pendente (F2-SHELL-01, junto do F1-SHELL-01).
+`/almoxarifado` redireciona para `/almoxarifado/unidades`. Na F2 o menu tem 8 itens no grupo Almoxarifado (Saldos é novo no mapa). Com eles, todos os papéis passam a ver os grupos do menu recolhidos: a regra de recolhimento não mudou e a decisão do usuário está pendente (F2-SHELL-01, junto do F1-SHELL-01). Unidades e Saldos exportam CSV do filtro atual desde a F3.
 
-### Estoque (F3)
+### Estoque (F3, entregue)
+
+Permissões em `PERMISSOES_ESTOQUE` (shared): `lerPainel` A M T; `lerCusto`, `contar` e `lerAlertas` A M; `aprovarContagem` A. O `ATENDENTE` não vê custo: no painel vê "Peças no acervo" no lugar de "Valor do acervo" (D-095).
 
 | Item | URL | Papéis | Observação |
 |---|---|---|---|
-| Painel de estoque | `/estoque/painel` | A M T | becas completas montáveis, peça-gargalo e os insights de `CONTEXT §3.1`; exporta CSV |
-| Inventários | `/estoque/inventarios` | A M (aprovar: A) | contagens, divergências e ajuste; detalhe em `/estoque/inventarios/:id` |
-| Alertas | `/estoque/alertas` | A M | abaixo do estoque mínimo |
+| Painel de estoque | `/estoque/painel` | A M T | cartões de resumo e abas por `?aba=`: **Composição** (`composicao`: becas completas montáveis, peça-gargalo, próximo patamar e "Por tamanho", com `kit`, `cor` e `recorte` na URL), **Acervo** (`acervo`: condição, tamanhos, envelhecimento e valor, este só A M), **Movimento** (`movimento`: paradas, fila de higienização e manutenção, perdas e baixas, com `mesesParadas` e `mesesPerdas`), **Inventário** (`inventario`: acuracidade, com `mesesAcuracidade`). Cada bloco com período, amostra e CSV |
+| Inventários | `/estoque/inventarios` | A M (aprovar: A) | lista de contagens com filtro de status; "Nova contagem" em diálogo; detalhe em `/estoque/inventarios/:id` com as abas Contar (só aberta: por leitura e por quantidade), Divergências e Dados (`?aba=contar`, `divergencias`, `dados`) e as ações Encerrar, Reabrir, Aprovar (só A) e Cancelar |
+| Alertas | `/estoque/alertas` | A M | variantes abaixo do estoque mínimo, com "Definir mínimo" em diálogo; o item do menu leva o contador em texto ("N abaixo do mínimo") |
+
+`/estoque` redireciona para `/estoque/painel`. Com o grupo Estoque o menu tem 18 itens para o ADMIN, 17 para o ALMOXARIFE e 10 para o ATENDENTE (Início, Catálogo, Unidades, Saldos, Locais e Painel de estoque), conferidos em `layouts/nav.test.ts`; os três papéis seguem com os grupos recolhidos (D-103). Fora do menu, o catálogo ganhou "Estoque mínimo" no diálogo da variante e "Cor fixa" no editor de kit.
+
+Pendente: o mesmo conceito aparece como "Inventários" (menu), "Nova contagem" (botão), "Contagem N" (detalhe) e "Inventário" (aba do painel), contra o princípio 7. A escolha de um nome só é decisão de glossário e está no EVOLUCOES (F3-SHELL-01).
 
 ### Locação (F5 a F9)
 
@@ -101,6 +107,7 @@ A busca global cresce por fase, sempre com o grupo "Ir para" (páginas do menu q
 | F0 | páginas do menu; alternar tema; sair |
 | F1 | tipos de peça, modelos, variantes e kits |
 | F2 | unidades por código, locais |
+| F3 | nenhuma fonte nova (as três páginas do grupo Estoque entram pelo "Ir para", conforme o papel) |
 | F6 | pedidos por número e por cliente |
 | F8 | clientes |
 
