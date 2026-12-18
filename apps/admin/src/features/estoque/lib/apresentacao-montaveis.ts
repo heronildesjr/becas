@@ -6,7 +6,7 @@ import {
   type Recorte,
   type ResultadoRecorte,
 } from '@becas/shared'
-import { pluralizar } from '@/features/almoxarifado'
+import { pluralizar } from '@/features/almoxarifado/lib/rotulos'
 
 /** A cor pedida (pela URL) ou, sem ela ou se não existir mais, a de maior total (a primeira). */
 export function corEscolhida(
