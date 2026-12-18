@@ -51,7 +51,7 @@ export function LeitorCampo({ aoLer, inputRef, descricaoId, className }: Props) 
       <p id={dicaId} className="text-xs text-muted-foreground">
         {focado
           ? 'Pronto para ler. O leitor digita o código e aperta Enter.'
-          : 'Clique no campo para voltar a ler.'}
+          : 'Toque ou clique no campo para voltar a ler.'}
       </p>
     </div>
   )

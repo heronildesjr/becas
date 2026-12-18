@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Camera, LoaderCircle, Trash2, Volume2, VolumeOff } from 'lucide-react'
+import { Camera, LoaderCircle, Trash2, TriangleAlert, Volume2, VolumeOff } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { toast } from 'sonner'
@@ -35,11 +35,13 @@ import {
   anunciarLeitura,
   avaliarLinhas,
   errosPorUnidade,
+  motivoDoBloqueio,
   removerUnidade,
   resumirLeituras,
   textoDoBotaoAplicar,
   type EventoDeLeitura,
 } from '../lib/leituras'
+import { pluralizar } from '../lib/rotulos'
 import { guardarSilencio, somSilenciado, tocarBipe } from '../lib/som'
 import { useFotosNovas } from '../lib/use-fotos-novas'
 import { CamposDaLeitura } from './campos-da-leitura'
@@ -76,6 +78,10 @@ export function MovimentacaoPorLeitura({ ativa = true }: { ativa?: boolean }) {
   const temporizadorDoDestaque = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const leitorRef = useRef<HTMLInputElement>(null)
   const listaRef = useRef<HTMLUListElement>(null)
+  const cameraAbertaRef = useRef(false)
+  useEffect(() => {
+    cameraAbertaRef.current = cameraAberta
+  }, [cameraAberta])
 
   // a aba fica montada, mas escondida: a câmera fecha ao sair dela e não reabre sozinha ao voltar
   const [ativaAntes, setAtivaAntes] = useState(ativa)
@@ -84,8 +90,15 @@ export function MovimentacaoPorLeitura({ ativa = true }: { ativa?: boolean }) {
     if (!ativa) setCameraAberta(false)
   }
 
-  useEffect(() => {
+  /** No celular, focar o campo abre o teclado virtual: só com mouse (ponteiro fino) e sem câmera aberta. */
+  function focarLeitor() {
+    if (cameraAbertaRef.current) return
+    if (!window.matchMedia('(pointer: fine)').matches) return
     leitorRef.current?.focus()
+  }
+
+  useEffect(() => {
+    focarLeitor()
     return () => clearTimeout(temporizadorDoDestaque.current)
   }, [])
 
@@ -140,6 +153,7 @@ export function MovimentacaoPorLeitura({ ativa = true }: { ativa?: boolean }) {
     numeroDaLeitura.current += 1
     setAnuncio(anunciarLeitura(evento, numeroDaLeitura.current))
     tocarBipe(bipe)
+    if (!somSilenciado()) navigator.vibrate?.(bipe === 'ok' ? 40 : [60, 40, 60])
   }
 
   async function ler(texto: string) {
@@ -185,7 +199,11 @@ export function MovimentacaoPorLeitura({ ativa = true }: { ativa?: boolean }) {
     const exibidas = [...lista.current].reverse()
     const indice = exibidas.findIndex((u) => u.id === id)
     const vizinha = exibidas[indice + 1] ?? exibidas[indice - 1]
+    const codigo = lista.current.find((u) => u.id === id)?.codigo ?? ''
     definirLista(removerUnidade(lista.current, id))
+    setAnuncio(
+      `${codigo} removida da lista. ${pluralizar(lista.current.length, 'peça lida', 'peças lidas')}.`,
+    )
     setErrosDoServidor((atuais) =>
       Object.fromEntries(Object.entries(atuais).filter(([chave]) => chave !== id)),
     )
@@ -193,8 +211,39 @@ export function MovimentacaoPorLeitura({ ativa = true }: { ativa?: boolean }) {
       const alvo = vizinha
         ? listaRef.current?.querySelector<HTMLElement>(`[data-remover="${vizinha.id}"]`)
         : null
-      ;(alvo ?? leitorRef.current)?.focus()
+      if (alvo) alvo.focus()
+      else focarLeitor()
     })
+  }
+
+  /** Leva ao primeiro problema da lista (a mais nova primeiro, como na tela) e põe o foco na linha. */
+  function verProblema() {
+    const alvo = [...linhasMostradas]
+      .reverse()
+      .find((l) => (errosDoServidor[l.unidade.id] ?? l.problema) !== null)
+    if (!alvo) return
+    const linha = listaRef.current?.querySelector<HTMLElement>(`[data-linha="${alvo.unidade.id}"]`)
+    linha?.scrollIntoView({ block: 'center' })
+    linha?.focus()
+  }
+
+  function removerComProblema() {
+    const anteriores = lista.current
+    const comProblema = new Set(
+      linhasMostradas
+        .filter((l) => (errosDoServidor[l.unidade.id] ?? l.problema) !== null)
+        .map((l) => l.unidade.id),
+    )
+    if (comProblema.size === 0) return
+    definirLista(anteriores.filter((u) => !comProblema.has(u.id)))
+    setErrosDoServidor({})
+    setAvisos([])
+    const frase = `${pluralizar(comProblema.size, 'peça com problema removida', 'peças com problema removidas')}.`
+    setAnuncio(frase)
+    toast.success(frase, {
+      action: { label: 'Desfazer', onClick: () => definirLista([...anteriores]) },
+    })
+    focarLeitor()
   }
 
   function limpar() {
@@ -209,13 +258,20 @@ export function MovimentacaoPorLeitura({ ativa = true }: { ativa?: boolean }) {
         action: { label: 'Desfazer', onClick: () => definirLista([...anteriores]) },
       },
     )
-    leitorRef.current?.focus()
+    setAnuncio('Lista limpa. Nenhuma peça lida.')
+    focarLeitor()
   }
 
   function trocarOperacao(valor: string) {
     const escolhida = OPERACOES_DE_LEITURA.find((t) => t === valor)
     if (escolhida === undefined) return
     setTipo(escolhida)
+    const problemas = avaliarLinhas(unidades, escolhida, valoresIniciaisDaLeitura()).filter(
+      (l) => l.problema !== null,
+    ).length
+    setAnuncio(
+      `Operação: ${ROTULO_OPERACAO_DE_LEITURA[escolhida]}.${problemas > 0 ? ` ${pluralizar(problemas, 'peça não aceita', 'peças não aceitam')} esta operação.` : ''}`,
+    )
     setErrosDoServidor({})
     setAvisos([])
     reset(valoresIniciaisDaLeitura())
@@ -250,7 +306,7 @@ export function MovimentacaoPorLeitura({ ativa = true }: { ativa?: boolean }) {
       setErrosDoServidor({})
       reset(valoresIniciaisDaLeitura())
       for (const foto of fotos.fotos) fotos.remover(foto.chave)
-      leitorRef.current?.focus()
+      focarLeitor()
     } catch (e) {
       const erros = classificarErrosDoMovimento(e)
       setErrosDoServidor(errosPorUnidade(ids, erros.unidades))
@@ -282,6 +338,12 @@ export function MovimentacaoPorLeitura({ ativa = true }: { ativa?: boolean }) {
   const semOperacao = tipo === ''
   const emEnvio = movimentar.isPending
   const bloqueado = semOperacao || !resumo.podeAplicar || emEnvio || fotos.emAndamento || lendo
+  const porQueBloqueado = motivoDoBloqueio({
+    semOperacao,
+    resumo,
+    lendo,
+    fotosEmAndamento: fotos.emAndamento,
+  })
   return (
     <div className="space-y-4">
       {/* a lista só zera depois de aplicar com sucesso (ou ao limpar): aí o aviso desliga sozinho */}
@@ -351,13 +413,17 @@ export function MovimentacaoPorLeitura({ ativa = true }: { ativa?: boolean }) {
           </Button>
           <Button type="button" variant="outline" aria-pressed={!silenciado} onClick={alternarSom}>
             {silenciado ? <VolumeOff aria-hidden /> : <Volume2 aria-hidden />}
-            {silenciado ? 'Som desligado' : 'Som ligado'}
+            Som
           </Button>
         </div>
         {cameraAberta && ativa && (
           <LeitorCamera
             aoLer={(texto) => void ler(texto)}
-            aoFechar={() => setCameraAberta(false)}
+            ultimaLeitura={anuncio}
+            aoFechar={() => {
+              setCameraAberta(false)
+              leitorRef.current?.focus()
+            }}
           />
         )}
         <p role="status" aria-live="polite" className="min-h-5 text-sm">
@@ -381,6 +447,7 @@ export function MovimentacaoPorLeitura({ ativa = true }: { ativa?: boolean }) {
             destacadaId={destacadaId}
             aoRemover={remover}
             listaRef={listaRef}
+            esperaCampos={!semOperacao}
           />
         )}
         {avisos.length > 0 && (
@@ -392,13 +459,37 @@ export function MovimentacaoPorLeitura({ ativa = true }: { ativa?: boolean }) {
         )}
       </section>
 
-      <div className="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center justify-between gap-3 border-t bg-background px-4 py-3 md:-mx-6 md:px-6">
-        <p aria-live="off" className="text-sm font-medium">
-          {semOperacao
-            ? 'Escolha a operação'
-            : `${ROTULO_OPERACAO_DE_LEITURA[tipo]}: ${resumo.texto}`}
-        </p>
+      <div className="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center justify-between gap-3 border-t bg-background px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:-mx-6 md:px-6">
+        <div className="space-y-0.5">
+          <p aria-live="off" className="text-sm font-medium">
+            {semOperacao
+              ? 'Escolha a operação'
+              : `${ROTULO_OPERACAO_DE_LEITURA[tipo]}: ${resumo.texto}`}
+          </p>
+          {porQueBloqueado !== null && !semOperacao && (
+            <p id="mov-porque" className="text-xs text-muted-foreground">
+              {porQueBloqueado}
+            </p>
+          )}
+        </div>
         <div className="flex flex-wrap items-center gap-2">
+          {resumo.comProblema > 0 && (
+            <>
+              <Button type="button" variant="outline" onClick={verProblema}>
+                <TriangleAlert aria-hidden />
+                Ver o problema
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={removerComProblema}
+                disabled={emEnvio}
+              >
+                <Trash2 aria-hidden />
+                Remover as peças com problema
+              </Button>
+            </>
+          )}
           <Button
             type="button"
             variant="outline"
@@ -408,7 +499,12 @@ export function MovimentacaoPorLeitura({ ativa = true }: { ativa?: boolean }) {
             <Trash2 aria-hidden />
             Limpar a lista
           </Button>
-          <Button type="submit" form={ID_DO_FORMULARIO} disabled={bloqueado || semOperacao}>
+          <Button
+            type="submit"
+            form={ID_DO_FORMULARIO}
+            disabled={bloqueado || semOperacao}
+            aria-describedby={porQueBloqueado !== null && !semOperacao ? 'mov-porque' : undefined}
+          >
             {emEnvio && <LoaderCircle className="animate-spin" aria-hidden />}
             {textoDoBotaoAplicar(resumo.total)}
           </Button>

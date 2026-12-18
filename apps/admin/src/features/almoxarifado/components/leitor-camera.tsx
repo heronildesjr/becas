@@ -9,6 +9,8 @@ interface Props {
   /** Texto cru da etiqueta (pode ser uma URL): quem recebe normaliza. */
   aoLer: (texto: string) => void
   aoFechar: () => void
+  /** Última frase de leitura ("AC-0410 adicionada..."): aparece sobre o vídeo, onde a pessoa olha. */
+  ultimaLeitura?: string
 }
 
 const INTERVALO_DA_LEITURA_MS = 250
@@ -19,7 +21,7 @@ type Estado = { tipo: 'abrindo' } | { tipo: 'lendo' } | { tipo: 'erro'; mensagem
  * Painel da câmera: vídeo com moldura de mira e leitura contínua de QR e Code 128. Fechar o painel
  * (ou desmontar) desliga a câmera. O detector é carregado só ao abrir.
  */
-export function LeitorCamera({ aoLer, aoFechar }: Props) {
+export function LeitorCamera({ aoLer, aoFechar, ultimaLeitura = '' }: Props) {
   const video = useRef<HTMLVideoElement>(null)
   const aoLerAtual = useRef(aoLer)
   const [estado, setEstado] = useState<Estado>({ tipo: 'abrindo' })
@@ -102,7 +104,7 @@ export function LeitorCamera({ aoLer, aoFechar }: Props) {
         </p>
         <Button type="button" variant="outline" size="sm" onClick={aoFechar}>
           <X aria-hidden />
-          Fechar a câmera
+          Desligar a câmera
         </Button>
       </div>
       {estado.tipo === 'erro' ? (
@@ -111,7 +113,7 @@ export function LeitorCamera({ aoLer, aoFechar }: Props) {
           {estado.mensagem}
         </p>
       ) : (
-        <div className="relative mx-auto aspect-video w-full max-w-md overflow-hidden rounded-md bg-muted">
+        <div className="relative mx-auto aspect-4/3 w-full max-w-md sm:aspect-video overflow-hidden rounded-md bg-muted">
           <video
             ref={video}
             muted
@@ -123,6 +125,14 @@ export function LeitorCamera({ aoLer, aoFechar }: Props) {
             aria-hidden
             className="pointer-events-none absolute inset-[18%] rounded-md border-2 border-primary-foreground"
           />
+          {estado.tipo === 'lendo' && ultimaLeitura !== '' && (
+            <p
+              aria-hidden
+              className="absolute inset-x-0 bottom-0 bg-background/85 px-2 py-1.5 text-center text-sm font-medium text-pretty"
+            >
+              {ultimaLeitura}
+            </p>
+          )}
           {estado.tipo === 'abrindo' && (
             <p
               role="status"

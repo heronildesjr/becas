@@ -8,6 +8,7 @@ import {
   avaliarLinha,
   avaliarLinhas,
   errosPorUnidade,
+  motivoDoBloqueio,
   removerUnidade,
   resumirLeituras,
   textoDoBotaoAplicar,
@@ -196,5 +197,33 @@ describe('anunciarLeitura', () => {
   it('a mesma leitura rejeitada duas vezes gera frases diferentes', () => {
     const e = { tipo: 'repetida', codigo: 'B0000018', total: 1 } as const
     expect(anunciarLeitura(e, 2)).not.toBe(anunciarLeitura(e, 3))
+  })
+})
+
+describe('motivoDoBloqueio', () => {
+  const livre = {
+    semOperacao: false,
+    resumo: { total: 3, comProblema: 0 },
+    lendo: false,
+    fotosEmAndamento: false,
+  }
+
+  it('libera quando nada trava', () => {
+    expect(motivoDoBloqueio(livre)).toBeNull()
+  })
+
+  it('diz o motivo na ordem em que se resolve', () => {
+    expect(motivoDoBloqueio({ ...livre, semOperacao: true })).toBe('Escolha a operação.')
+    expect(motivoDoBloqueio({ ...livre, resumo: { total: 0, comProblema: 0 } })).toBe(
+      'Leia ao menos uma peça.',
+    )
+    expect(motivoDoBloqueio({ ...livre, resumo: { total: 3, comProblema: 1 } })).toBe(
+      'Remova 1 peça com problema.',
+    )
+    expect(motivoDoBloqueio({ ...livre, resumo: { total: 3, comProblema: 2 }, lendo: true })).toBe(
+      'Remova 2 peças com problema.',
+    )
+    expect(motivoDoBloqueio({ ...livre, lendo: true })).toBe('Esperando a leitura terminar.')
+    expect(motivoDoBloqueio({ ...livre, fotosEmAndamento: true })).toBe('Esperando a foto subir.')
   })
 })

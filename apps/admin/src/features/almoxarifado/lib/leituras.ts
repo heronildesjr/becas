@@ -139,6 +139,24 @@ export function resumirLeituras(
   return { total, comProblema, podeAplicar: comProblema === 0, texto }
 }
 
+export interface EstadoDoEnvio {
+  semOperacao: boolean
+  resumo: Pick<ResumoDaLista, 'total' | 'comProblema'>
+  lendo: boolean
+  fotosEmAndamento: boolean
+}
+
+/** Por que "Aplicar" está desabilitado, na ordem em que se resolve; `null` quando está liberado. */
+export function motivoDoBloqueio(e: EstadoDoEnvio): string | null {
+  if (e.semOperacao) return 'Escolha a operação.'
+  if (e.resumo.total === 0) return 'Leia ao menos uma peça.'
+  if (e.resumo.comProblema > 0)
+    return `Remova ${pluralizar(e.resumo.comProblema, 'peça com problema', 'peças com problema')}.`
+  if (e.lendo) return 'Esperando a leitura terminar.'
+  if (e.fotosEmAndamento) return 'Esperando a foto subir.'
+  return null
+}
+
 /** Texto do botão: "Aplicar a 12 peças". */
 export function textoDoBotaoAplicar(total: number): string {
   return total === 0 ? 'Aplicar' : `Aplicar a ${pluralizar(total, 'peça', 'peças')}`

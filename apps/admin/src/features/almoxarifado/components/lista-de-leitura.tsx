@@ -12,6 +12,8 @@ interface Props {
   destacadaId: string | null
   aoRemover: (id: string) => void
   listaRef: Ref<HTMLUListElement>
+  /** Há operação escolhida: sem previsão, os campos dela ainda estão por preencher. */
+  esperaCampos?: boolean
 }
 
 /**
@@ -24,6 +26,7 @@ export function ListaDeLeitura({
   destacadaId,
   aoRemover,
   listaRef,
+  esperaCampos = false,
 }: Props) {
   const exibidas = [...linhas].reverse()
   return (
@@ -39,8 +42,9 @@ export function ListaDeLeitura({
           <li
             key={unidade.id}
             data-linha={unidade.id}
+            tabIndex={-1}
             className={cn(
-              'flex flex-wrap items-start gap-x-4 gap-y-2 px-3 py-2.5 transition-colors',
+              'flex scroll-mb-24 flex-wrap items-start gap-x-4 gap-y-2 px-3 py-2.5 transition-colors',
               destacadaId === unidade.id && 'bg-muted',
             )}
           >
@@ -65,14 +69,18 @@ export function ListaDeLeitura({
                     {problema}
                   </span>
                 </p>
+              ) : linha.previsto !== null ? (
+                <p className="flex items-center gap-1.5 text-sm">
+                  <ArrowRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                  <span>
+                    <span className="text-muted-foreground">Depois: </span>
+                    {linha.previsto}
+                  </span>
+                </p>
               ) : (
-                linha.previsto !== null && (
-                  <p className="flex items-center gap-1.5 text-sm">
-                    <ArrowRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-                    <span>
-                      <span className="text-muted-foreground">Depois: </span>
-                      {linha.previsto}
-                    </span>
+                esperaCampos && (
+                  <p className="text-sm text-muted-foreground">
+                    Depois: preencha os campos da operação
                   </p>
                 )
               )}
