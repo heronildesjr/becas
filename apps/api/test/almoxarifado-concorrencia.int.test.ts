@@ -29,6 +29,23 @@ async function tentar(operacao: () => Promise<unknown>): Promise<Desfecho> {
   }
 }
 
+const esperar = (ms: number) => new Promise<void>((resolver) => setTimeout(resolver, ms))
+
+/** Deadlocks que o Postgres contou no banco de teste. As estatísticas sobem com um pequeno atraso. */
+async function deadlocksDoBanco(): Promise<number> {
+  await esperar(1500)
+  const cliente = new Client({ connectionString: process.env.DATABASE_URL })
+  await cliente.connect()
+  try {
+    const { rows } = await cliente.query<{ d: string }>(
+      'SELECT deadlocks::text AS d FROM pg_stat_database WHERE datname = current_database()',
+    )
+    return Number(rows[0]?.d ?? 0)
+  } finally {
+    await cliente.end()
+  }
+}
+
 const sucessos = (r: Desfecho[]) => r.filter((x) => x.ok).length
 /** Toda falha tem de ser um 409 tratado; qualquer outra coisa é defeito do motor. */
 function exigirSoConflitos(r: Desfecho[]): void {
@@ -91,6 +108,29 @@ describe('almoxarifado: concorrência', () => {
     expect(await prisma().movimento.count({ where: { tipo: 'SAIDA' } })).toBe(ok)
   })
 
+  it('saldo de 5 e 2 saídas de 1 em paralelo: exatamente 2 sucessos', async () => {
+    await darEntrada(app, c, { varianteId: c.quantidade, localId: c.salaA, qtd: 5 })
+    const r = await Promise.all(
+      Array.from({ length: 2 }, () =>
+        tentar(() =>
+          mover(app, c.usuarioId, {
+            tipo: 'SAIDA',
+            unidades: [],
+            saldos: [alvo(1)],
+            parametros: { destino: 'EM_USO' },
+            motivo: null,
+            fotoIds: [],
+          }),
+        ),
+      ),
+    )
+    expect(r.filter((x) => !x.ok)).toEqual([])
+    expect(sucessos(r)).toBe(2)
+    const { saldos, fora } = await estoqueDe(app, c.quantidade)
+    expect(saldos.reduce((soma, s) => soma + s.qtd, 0)).toBe(3)
+    expect(fora.reduce((soma, s) => soma + s.qtd, 0)).toBe(2)
+  })
+
   it('mesma unidade: 8 saídas em paralelo, uma só vence', async () => {
     await darEntrada(app, c, { varianteId: c.unitaria, localId: c.salaA, qtd: 1 })
     const unidade = await prisma().unidade.findFirstOrThrow()
@@ -138,6 +178,7 @@ describe('almoxarifado: concorrência', () => {
     ).map((u) => u.id)
     const primeiras = ids.slice(0, 20)
     const ultimas = ids.slice(10).reverse()
+    const deadlocksAntes = await deadlocksDoBanco()
     const inicio = Date.now()
     const r = await Promise.all([
       tentar(() =>
@@ -162,9 +203,12 @@ describe('almoxarifado: concorrência', () => {
       ),
     ])
     expect(Date.now() - inicio).toBeLessThan(15_000)
-    exigirSoConflitos(r)
-    expect(sucessos(r)).toBeGreaterThan(0)
-  }, 20_000)
+    // as duas passam: a que perde a corrida refaz a operação inteira e termina
+    expect(r.filter((x) => !x.ok)).toEqual([])
+    expect(sucessos(r)).toBe(2)
+    expect(await prisma().unidade.count({ where: { localId: c.salaA } })).toBe(0)
+    expect(await deadlocksDoBanco()).toBe(deadlocksAntes)
+  }, 30_000)
 
   it('rastreio do tipo contra a primeira entrada: nunca as duas vencem com estados incoerentes', async () => {
     const admin = await sessaoDe(app, 'ADMIN')
