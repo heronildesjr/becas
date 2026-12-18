@@ -51,7 +51,11 @@ export function Etiqueta({ modelo, codigo, peca, barras, imagens }: Props) {
           {codigo}
         </span>
         <span
-          className="block truncate leading-tight"
+          className={
+            modelo === 'A4_21' || modelo === 'A4_33'
+              ? 'line-clamp-2 leading-tight'
+              : 'block truncate leading-tight'
+          }
           style={{ fontSize: `${d.fontePecaPt}pt` }}
           title={peca}
         >

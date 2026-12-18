@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { Condicao, StatusUnidade } from '@becas/shared'
-import { descreverLimiar, descreverPendentes, podeReavaliar, vizinhoNaFila } from './reavaliacao'
+import {
+  descreverFila,
+  descreverLimiar,
+  descreverPendentes,
+  podeReavaliar,
+  vizinhoNaFila,
+} from './reavaliacao'
 
 describe('descreverLimiar', () => {
   it('diz quantos usos a peça passou', () => {
@@ -60,5 +66,17 @@ describe('descreverPendentes', () => {
     expect(descreverPendentes(0)).toBe('Nenhuma peça esperando reavaliação')
     expect(descreverPendentes(1)).toBe('1 peça esperando reavaliação')
     expect(descreverPendentes(3)).toBe('3 peças esperando reavaliação')
+  })
+})
+
+describe('descreverFila', () => {
+  it('sem busca é a contagem do menu', () => {
+    expect(descreverFila(2, 2, false)).toBe('2 peças esperando reavaliação')
+    expect(descreverFila(0, 0, false)).toBe('Nenhuma peça esperando reavaliação')
+  })
+
+  it('busca que zera a lista não diz que a fila está vazia', () => {
+    expect(descreverFila(1, 0, true)).toBe('1 peça esperando reavaliação. Nenhuma com esta busca.')
+    expect(descreverFila(3, 2, true)).toBe('3 peças esperando reavaliação. 2 com esta busca.')
   })
 })

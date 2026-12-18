@@ -21,7 +21,9 @@ export async function carregarGerador(): Promise<GeradorDeCodigos> {
         text: codigo,
         eclevel: 'M',
         scale: 4,
-        padding: 1,
+        // O padding do bwip-js vale `scale` px por lado e o módulo do QR tem 2 x scale px:
+        // 8 dá 4 módulos de margem de silêncio, o que a norma pede.
+        padding: 8,
         backgroundcolor: FUNDO_BRANCO,
       }
       return bwip.toSVG(opcoes)
@@ -33,7 +35,8 @@ export async function carregarGerador(): Promise<GeradorDeCodigos> {
         scale: 2,
         height: 10,
         includetext: false,
-        paddingwidth: 3,
+        // 1 unidade = 1 módulo (scale px) por lado: 10 é a margem de silêncio do Code 128.
+        paddingwidth: 10,
         paddingheight: 1,
         backgroundcolor: FUNDO_BRANCO,
       }

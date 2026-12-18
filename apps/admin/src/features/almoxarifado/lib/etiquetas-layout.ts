@@ -79,7 +79,7 @@ export const MODELOS: Readonly<Record<ModeloDeFolha, EspecDoModelo>> = {
     margemMm: { esquerda: 4.75, topo: 10.7 },
     espacoMm: { colunas: 2.5, linhas: 0 },
     barras: 'nao',
-    desenho: { paddingMm: 1, qrMm: 16, fonteCodigoPt: 8, fontePecaPt: 5.5, barrasAlturaMm: 0 },
+    desenho: { paddingMm: 1, qrMm: 18, fonteCodigoPt: 8, fontePecaPt: 5.5, barrasAlturaMm: 0 },
   },
   ROLO: {
     id: 'ROLO',

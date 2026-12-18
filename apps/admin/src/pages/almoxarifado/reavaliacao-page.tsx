@@ -9,9 +9,10 @@ import {
   StatusBadge,
   TEXTO_REAVALIAR_DEPOIS,
   descreverLimiar,
-  descreverPendentes,
+  descreverFila,
   podeReavaliar,
   useAcoesDeMovimento,
+  useResumoAlmoxarifado,
   useUnidades,
   vizinhoNaFila,
 } from '@/features/almoxarifado'
@@ -26,6 +27,7 @@ export function ReavaliacaoPage() {
     reavaliacao: true,
   })
   const fila = data?.data
+  const resumo = useResumoAlmoxarifado()
 
   // A linha reavaliada sai da fila: o botão que abriu o diálogo deixa de existir, e o foco vai para a vizinha.
   const idsDaFila = useRef<readonly string[]>([])
@@ -121,6 +123,7 @@ export function ReavaliacaoPage() {
         podeReavaliar(u, usuario?.papel) ? (
           <Button
             type="button"
+            variant="outline"
             size="sm"
             data-reavaliar={u.id}
             aria-label={`Reavaliar ${u.codigo}`}
@@ -142,7 +145,15 @@ export function ReavaliacaoPage() {
         description="Uma peça entra na fila ao passar do limite de usos do seu tipo. Reavalie o estado dela, ou mantenha a condição para tirá-la da fila."
       />
       <p role="status" className="text-sm font-medium">
-        {data ? descreverPendentes(data.meta.total) : 'Carregando a fila…'}
+        {data
+          ? descreverFila(
+              controls.filtrado
+                ? (resumo.data?.reavaliacoesPendentes ?? data.meta.total)
+                : data.meta.total,
+              data.meta.total,
+              controls.filtrado,
+            )
+          : 'Carregando a fila…'}
       </p>
       <DataList<UnidadeResumo>
         controls={controls}

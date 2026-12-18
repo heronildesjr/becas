@@ -14,6 +14,16 @@ export function descreverPendentes(total: number): string {
 }
 
 /**
+ * Cabeçalho da fila. O total vem do resumo (o mesmo número do menu); com busca, diz também
+ * quantas peças a busca achou, em vez de afirmar que a fila está vazia.
+ */
+export function descreverFila(totalGeral: number, achadas: number, comBusca: boolean): string {
+  const geral = descreverPendentes(totalGeral)
+  if (!comBusca || totalGeral === 0) return geral
+  return `${geral}. ${achadas === 0 ? 'Nenhuma com esta busca.' : `${pluralizar(achadas, 'com esta busca', 'com esta busca')}.`}`
+}
+
+/**
  * Para onde o foco vai quando a linha reavaliada sai da fila: a seguinte; no fim da lista, a
  * anterior; sem mais ninguém, `null` (a tela leva o foco ao conteúdo).
  */
