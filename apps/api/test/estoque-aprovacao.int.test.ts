@@ -20,28 +20,25 @@ import {
   type Rotas,
 } from './estoque-util'
 
-/** O estado inteiro do estoque, lido por fora do Nest: projeções e o livro. */
+/**
+ * O estado inteiro do estoque, lido por fora do Nest: as linhas inteiras (`row_to_json`, todas as
+ * colunas) das projeções e do livro de movimentos (F3-REV-06).
+ */
 async function fotografar(): Promise<string> {
   const cliente = new Client({ connectionString: process.env.DATABASE_URL })
   await cliente.connect()
   try {
-    const unidades = await cliente.query(
-      'SELECT id, condicao, status, local_id, usos FROM unidade ORDER BY id',
-    )
-    const saldos = await cliente.query(
-      'SELECT variante_id, condicao, local_id, qtd FROM saldo ORDER BY variante_id, condicao, local_id',
-    )
-    const fora = await cliente.query(
-      'SELECT variante_id, condicao, status, qtd FROM saldo_fora ORDER BY variante_id, condicao, status',
-    )
-    const livro = await cliente.query(
-      'SELECT COUNT(*)::int AS n, COALESCE(MAX(seq), 0)::int AS seq FROM movimento',
-    )
+    const linhas = async (sql: string) =>
+      (await cliente.query<{ linha: unknown }>(sql)).rows.map((r) => r.linha)
     return JSON.stringify({
-      unidades: unidades.rows,
-      saldos: saldos.rows,
-      fora: fora.rows,
-      livro: livro.rows,
+      unidades: await linhas('SELECT row_to_json(u) AS linha FROM unidade u ORDER BY u.id'),
+      saldos: await linhas(
+        'SELECT row_to_json(s) AS linha FROM saldo s ORDER BY s.variante_id, s.condicao, s.local_id',
+      ),
+      fora: await linhas(
+        'SELECT row_to_json(f) AS linha FROM saldo_fora f ORDER BY f.variante_id, f.condicao, f.status',
+      ),
+      livro: await linhas('SELECT row_to_json(m) AS linha FROM movimento m ORDER BY m.seq'),
     })
   } finally {
     await cliente.end()
@@ -101,7 +98,7 @@ describe('estoque: aprovação da contagem', () => {
    * Contagem da Sala com tudo o que a classificação trata: falta (beca não lida), local trocado
    * (beca da Arara B lida na A), extraviada lida (volta), sobra e falta de saldo.
    */
-  async function contagemComDivergencias() {
+  async function contagemComDivergencias(cega = true) {
     const [faltante, extraviada, conferida] = c.becasA
     if (faltante === undefined || extraviada === undefined || conferida === undefined) {
       throw new Error('cenário')
@@ -117,7 +114,7 @@ describe('estoque: aprovação da contagem', () => {
     })
     // o estoque antes de a contagem existir: abrir, ler, contar, encerrar e reabrir não o mudam
     const antes = await fotografar()
-    const contagem = await abrirContagem(rotas, almoxarife, { localId: c.sala })
+    const contagem = await abrirContagem(rotas, almoxarife, { localId: c.sala, cega })
     const lerEm = async (localId: string, ids: string[]) => {
       const codigos = await Promise.all(ids.map((id) => codigoDe(app, id)))
       const res = await rotas.ler(almoxarife, contagem.id, localId, codigos)
@@ -133,65 +130,76 @@ describe('estoque: aprovação da contagem', () => {
     return { contagem, faltante, extraviada, conferida, antes }
   }
 
-  it('divergência não altera o estoque antes da aprovação; a aprovação aplica tudo', async () => {
-    const { contagem, faltante, extraviada, conferida, antes } = await contagemComDivergencias()
-    // abrir, ler e contar (com falta, sobra, local trocado e extraviada lida) não mexeram em nada
-    expect(await fotografar()).toBe(antes)
+  it.each([
+    ['cega', true],
+    ['não cega', false],
+  ])(
+    'divergência não altera o estoque antes da aprovação (%s); a aprovação aplica tudo',
+    async (_, cega) => {
+      const { contagem, faltante, extraviada, conferida, antes } =
+        await contagemComDivergencias(cega)
+      // abrir, ler e contar (com falta, sobra, local trocado e extraviada lida) não mexeram em nada;
+      // na não cega, a consulta com a contagem aberta classifica ao vivo, e também não mexe
+      await rotas.buscar(admin, contagem.id)
+      await itensDe(rotas, admin, contagem.id)
+      await rotas.listar(admin)
+      expect(await fotografar()).toBe(antes)
 
-    expect((await rotas.encerrar(almoxarife, contagem.id)).status).toBe(200)
-    expect(await fotografar()).toBe(antes)
-    expect((await rotas.reabrir(almoxarife, contagem.id)).status).toBe(200)
-    expect((await rotas.encerrar(almoxarife, contagem.id)).status).toBe(200)
-    // consultas de revisão também não mexem em nada
-    await rotas.buscar(admin, contagem.id)
-    await itensDe(rotas, admin, contagem.id)
-    expect(await fotografar()).toBe(antes)
+      expect((await rotas.encerrar(almoxarife, contagem.id)).status).toBe(200)
+      expect(await fotografar()).toBe(antes)
+      expect((await rotas.reabrir(almoxarife, contagem.id)).status).toBe(200)
+      expect((await rotas.encerrar(almoxarife, contagem.id)).status).toBe(200)
+      // consultas de revisão também não mexem em nada
+      await rotas.buscar(admin, contagem.id)
+      await itensDe(rotas, admin, contagem.id)
+      expect(await fotografar()).toBe(antes)
 
-    const resultado = await aprovar(contagem.id)
-    expect(resultado.contagem.status).toBe('APROVADA')
-    expect(resultado.movimentos).toEqual({ faltas: 2, sobras: 2, transferencias: 1 })
-    expect(resultado.foraDoAjuste).toEqual({ alterados: 0, pendencias: 0 })
-    expect(resultado.contagem.resumo).toEqual({
-      OK: 2,
-      FALTA: 2,
-      SOBRA: 2,
-      LOCAL: 1,
-      PENDENCIA: 0,
-      ALTERADO: 0,
-    })
+      const resultado = await aprovar(contagem.id)
+      expect(resultado.contagem.status).toBe('APROVADA')
+      expect(resultado.movimentos).toEqual({ faltas: 2, sobras: 2, transferencias: 1 })
+      expect(resultado.foraDoAjuste).toEqual({ alterados: 0, pendencias: 0 })
+      expect(resultado.contagem.resumo).toEqual({
+        OK: 2,
+        FALTA: 2,
+        SOBRA: 2,
+        LOCAL: 1,
+        PENDENCIA: 0,
+        ALTERADO: 0,
+      })
 
-    expect(await unidade(faltante)).toEqual({ status: 'EXTRAVIADA', localId: null })
-    expect(await unidade(extraviada)).toEqual({ status: 'DISPONIVEL', localId: c.araraB })
-    expect(await unidade(c.becaB)).toEqual({ status: 'DISPONIVEL', localId: c.araraA })
-    expect(await unidade(conferida)).toEqual({ status: 'DISPONIVEL', localId: c.araraA })
-    const saldos = await prisma().saldo.findMany({
-      where: { varianteId: c.faixaAzul },
-      select: { condicao: true, localId: true, qtd: true },
-      orderBy: { condicao: 'asc' },
-    })
-    expect(saldos).toEqual([
-      { condicao: 'NOVA', localId: c.araraA, qtd: 12 },
-      { condicao: 'USADA', localId: c.araraB, qtd: 3 },
-    ])
+      expect(await unidade(faltante)).toEqual({ status: 'EXTRAVIADA', localId: null })
+      expect(await unidade(extraviada)).toEqual({ status: 'DISPONIVEL', localId: c.araraB })
+      expect(await unidade(c.becaB)).toEqual({ status: 'DISPONIVEL', localId: c.araraA })
+      expect(await unidade(conferida)).toEqual({ status: 'DISPONIVEL', localId: c.araraA })
+      const saldos = await prisma().saldo.findMany({
+        where: { varianteId: c.faixaAzul },
+        select: { condicao: true, localId: true, qtd: true },
+        orderBy: { condicao: 'asc' },
+      })
+      expect(saldos).toEqual([
+        { condicao: 'NOVA', localId: c.araraA, qtd: 12 },
+        { condicao: 'USADA', localId: c.araraB, qtd: 3 },
+      ])
 
-    const movimentos = await movimentosDa(contagem.id)
-    expect(movimentos.map((m) => m.tipo).sort()).toEqual([
-      'AJUSTE_INVENTARIO',
-      'AJUSTE_INVENTARIO',
-      'AJUSTE_INVENTARIO',
-      'AJUSTE_INVENTARIO',
-      'TRANSFERENCIA_LOCAL',
-    ])
-    const gravada = await prisma().contagem.findUniqueOrThrow({ where: { id: contagem.id } })
-    const ajuste = movimentos.filter((m) => m.tipo === 'AJUSTE_INVENTARIO')
-    expect(new Set(ajuste.map((m) => m.operacaoId))).toEqual(new Set([gravada.operacaoAjusteId]))
-    expect(gravada.aprovadaPorId).not.toBeNull()
+      const movimentos = await movimentosDa(contagem.id)
+      expect(movimentos.map((m) => m.tipo).sort()).toEqual([
+        'AJUSTE_INVENTARIO',
+        'AJUSTE_INVENTARIO',
+        'AJUSTE_INVENTARIO',
+        'AJUSTE_INVENTARIO',
+        'TRANSFERENCIA_LOCAL',
+      ])
+      const gravada = await prisma().contagem.findUniqueOrThrow({ where: { id: contagem.id } })
+      const ajuste = movimentos.filter((m) => m.tipo === 'AJUSTE_INVENTARIO')
+      expect(new Set(ajuste.map((m) => m.operacaoId))).toEqual(new Set([gravada.operacaoAjusteId]))
+      expect(gravada.aprovadaPorId).not.toBeNull()
 
-    const itens = await prisma().contagemItem.findMany({ where: { contagemId: contagem.id } })
-    expect(itens.every((i) => i.situacao !== null && i.qtdSistemaFinal !== null)).toBe(true)
-    const doBalde = itens.find((i) => i.unidadeId === null && i.condicao === 'NOVA')
-    expect(doBalde).toMatchObject({ situacao: 'SOBRA', divergencia: 2, qtdSistemaFinal: 10 })
-  })
+      const itens = await prisma().contagemItem.findMany({ where: { contagemId: contagem.id } })
+      expect(itens.every((i) => i.situacao !== null && i.qtdSistemaFinal !== null)).toBe(true)
+      const doBalde = itens.find((i) => i.unidadeId === null && i.condicao === 'NOVA')
+      expect(doBalde).toMatchObject({ situacao: 'SOBRA', divergencia: 2, qtdSistemaFinal: 10 })
+    },
+  )
 
   it('item alterado durante a contagem fica fora do ajuste como ALTERADO', async () => {
     const [lidaQueSaiu] = c.becasA
