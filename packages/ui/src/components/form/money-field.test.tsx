@@ -49,14 +49,14 @@ describe('MoneyField', () => {
     expect(html).toContain('value="85,50"')
   })
 
-  it('com valor nulo, o campo fica vazio e mostra a dica 0,00', () => {
+  it('com valor nulo, o campo fica vazio e sem dica numérica (não lê como custo zero)', () => {
     const html = renderToStaticMarkup(
       <Formulario valor={null}>
         {(control) => <MoneyField control={control} name="custo" />}
       </Formulario>,
     )
     expect(html).toContain('value=""')
-    expect(html).toContain('placeholder="0,00"')
+    expect(html).not.toContain('placeholder="0,00"')
   })
 
   it('anuncia o erro no campo', () => {

@@ -1,5 +1,6 @@
 import { Pencil, Plus, ToggleLeft, ToggleRight } from 'lucide-react'
 import { useState } from 'react'
+import { Link } from 'react-router'
 import type { Fornecedor } from '@becas/shared'
 import {
   Button,
@@ -60,7 +61,22 @@ export function FornecedoresPage() {
       render: (f) => <span className="font-medium">{f.nome}</span>,
     },
     { key: 'contato', header: 'Contato', render: (f) => f.contato ?? '-' },
-    { key: 'lotes', header: 'Lotes', render: (f) => f.totalLotes },
+    {
+      key: 'lotes',
+      header: 'Lotes',
+      render: (f) =>
+        f.totalLotes > 0 ? (
+          <Link
+            to={`/almoxarifado/entradas?fornecedorId=${f.id}`}
+            aria-label={`${f.totalLotes} ${f.totalLotes === 1 ? 'lote' : 'lotes'} de ${f.nome}`}
+            className="underline-offset-4 hover:underline"
+          >
+            {f.totalLotes}
+          </Link>
+        ) : (
+          f.totalLotes
+        ),
+    },
     { key: 'situacao', header: 'Situação', render: (f) => <SituacaoBadge ativo={f.ativo} /> },
   ]
   if (pode) {

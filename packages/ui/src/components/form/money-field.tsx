@@ -72,7 +72,7 @@ function CampoDinheiro({
         type="text"
         inputMode="decimal"
         autoComplete="off"
-        placeholder={placeholder ?? '0,00'}
+        placeholder={placeholder}
         disabled={disabled}
         className="pl-9"
         aria-required={obrigatorio || undefined}

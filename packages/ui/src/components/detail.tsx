@@ -129,6 +129,7 @@ export function DetailTabs({
             {aba.rotulo}
             {aba.contagem !== undefined && (
               <span className="rounded-md bg-muted px-1.5 text-xs text-muted-foreground tabular-nums">
+                <span className="sr-only">, </span>
                 {aba.contagem}
               </span>
             )}

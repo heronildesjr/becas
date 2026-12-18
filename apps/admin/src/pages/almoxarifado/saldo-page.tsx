@@ -118,7 +118,9 @@ function Conteudo({ detalhe }: { detalhe: SaldoDetalhe }) {
         meta={
           <>
             <span>{detalhe.variante.tipoPeca.nome}</span>
+            <span aria-hidden>·</span>
             <span>{pluralizar(totalDentro, 'peça no almoxarifado', 'peças no almoxarifado')}</span>
+            <span aria-hidden>·</span>
             <span>{pluralizar(totalFora, 'peça fora', 'peças fora')}</span>
           </>
         }
