@@ -36,7 +36,7 @@ function Linha({ passo }: { passo: PassoDoAlmoxarifado }) {
         <Link
           to={passo.para}
           aria-label={`${passo.acao}: ${passo.nome}`}
-          className="inline-flex min-h-6 items-center text-sm font-medium underline underline-offset-4"
+          className="inline-flex min-h-6 min-w-6 items-center justify-center text-sm font-medium underline underline-offset-4"
         >
           {passo.acao}
         </Link>
