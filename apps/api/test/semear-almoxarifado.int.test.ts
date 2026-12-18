@@ -28,6 +28,11 @@ describe('semearAlmoxarifado', () => {
       arquivos: app.get(ArquivosService),
     }
   })
+
+  const prepararBase = async () => {
+    await criarUsuario(app, { email: 'seed@exemplo.local' })
+    await semearCatalogo(prisma)
+  }
   afterAll(async () => {
     await app.close()
   })
@@ -41,10 +46,32 @@ describe('semearAlmoxarifado', () => {
     movimentos: await prisma.movimento.count(),
   })
 
-  it('cria o almoxarifado de exemplo, é idempotente e termina consistente', async () => {
-    await criarUsuario(app, { email: 'seed@exemplo.local' })
-    await semearCatalogo(prisma)
+  it('catálogo incompleto: falha antes de gravar qualquer coisa', async () => {
+    await prepararBase()
+    const jabo = await prisma.variante.findFirstOrThrow({
+      where: { modelo: { tipoPeca: { nome: 'Jabô' } } },
+      select: { id: true, cor: true },
+    })
+    await prisma.variante.update({ where: { id: jabo.id }, data: { cor: 'Cinza' } })
+    try {
+      await expect(semearAlmoxarifado(servicos, 'test')).rejects.toThrow(
+        'Variante do catálogo de exemplo não encontrada',
+      )
+      expect(await contagens()).toEqual({
+        locais: 0,
+        fornecedores: 0,
+        lotes: 0,
+        unidades: 0,
+        saldos: 0,
+        movimentos: 0,
+      })
+    } finally {
+      await prisma.variante.update({ where: { id: jabo.id }, data: { cor: jabo.cor } })
+    }
+  })
 
+  it('cria o almoxarifado de exemplo, é idempotente e termina consistente', async () => {
+    await prepararBase()
     const primeira = await semearAlmoxarifado(servicos, 'test')
     expect(primeira.criado).toBe(true)
     expect(primeira.locais).toBe(9)

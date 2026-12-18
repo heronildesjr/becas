@@ -159,6 +159,24 @@ export async function semearAlmoxarifado(
   const borla = (cor: string) => variante('Borla', 'Borla de seda', 'Único', cor)
   const jabo = () => variante('Jabô', 'Jabô de renda', 'Único', 'Branco')
 
+  // todas as variantes antes de qualquer escrita: catálogo incompleto não deixa meio seed no banco
+  const becaP = await beca('P')
+  const becaM = await beca('M')
+  const becaG = await beca('G')
+  const becaGG = await beca('GG')
+  const capelo56 = await capelo('56')
+  const capelo57 = await capelo('57')
+  const capelo58 = await capelo('58')
+  const capelo60 = await capelo('60')
+  const azul = await faixa('Azul royal')
+  const vermelha = await faixa('Vermelho')
+  const verde = await faixa('Verde')
+  const amarela = await faixa('Amarelo ouro')
+  const branca = await faixa('Branco')
+  const borlaPreta = await borla('Preto')
+  const borlaAzul = await borla('Azul royal')
+  const jaboBranco = await jabo()
+
   // ---- locais ----
   const local = async (nome: string, tipo: TipoLocal, paiId: string | null) =>
     (await s.locais.criar({ nome, tipo, paiId })).id
@@ -214,11 +232,11 @@ export async function semearAlmoxarifado(
     )
 
   await lote('COMPRA', 90, forn1.id, 'Compra inicial de becas e capelos', [
-    item(await beca('P'), 'UNITARIO', 'NOVA', araraA, 4, 18000),
-    item(await beca('M'), 'UNITARIO', 'NOVA', araraA, 6, 18000),
-    item(await beca('G'), 'UNITARIO', 'NOVA', araraA, 6, 18000),
-    item(await capelo('58'), 'UNITARIO', 'NOVA', caixa1, 5, 4500),
-    item(await capelo('56'), 'UNITARIO', 'NOVA', caixa1, 4, 4500),
+    item(becaP, 'UNITARIO', 'NOVA', araraA, 4, 18000),
+    item(becaM, 'UNITARIO', 'NOVA', araraA, 6, 18000),
+    item(becaG, 'UNITARIO', 'NOVA', araraA, 6, 18000),
+    item(capelo58, 'UNITARIO', 'NOVA', caixa1, 5, 4500),
+    item(capelo56, 'UNITARIO', 'NOVA', caixa1, 4, 4500),
   ])
   // as 25 peças da compra, na ordem em que receberam código
   const compra = await prisma.unidade.findMany({
@@ -228,7 +246,7 @@ export async function semearAlmoxarifado(
   const becasCompra = compra.slice(0, 16)
 
   await lote('LEGADO', 88, null, 'Acervo anterior ao sistema', [
-    item(await beca('M'), 'UNITARIO', 'USADA', araraB, 6, null, [
+    item(becaM, 'UNITARIO', 'USADA', araraB, 6, null, [
       'AC-0410',
       'AC-0411',
       'AC-0412',
@@ -236,15 +254,11 @@ export async function semearAlmoxarifado(
       'AC-0414',
       'AC-0415',
     ]),
-    item(await beca('G'), 'UNITARIO', 'DESGASTADA', araraB, 3, null, [
-      'AC-0420',
-      'AC-0421',
-      'AC-0422',
-    ]),
-    item(await beca('GG'), 'UNITARIO', 'SEMINOVA', araraB, 4, null),
-    item(await beca('P'), 'UNITARIO', 'USADA', araraB, 4, null),
-    item(await capelo('57'), 'UNITARIO', 'USADA', caixa2, 5, null),
-    item(await capelo('60'), 'UNITARIO', 'SEMINOVA', caixa2, 5, null),
+    item(becaG, 'UNITARIO', 'DESGASTADA', araraB, 3, null, ['AC-0420', 'AC-0421', 'AC-0422']),
+    item(becaGG, 'UNITARIO', 'SEMINOVA', araraB, 4, null),
+    item(becaP, 'UNITARIO', 'USADA', araraB, 4, null),
+    item(capelo57, 'UNITARIO', 'USADA', caixa2, 5, null),
+    item(capelo60, 'UNITARIO', 'SEMINOVA', caixa2, 5, null),
   ])
   const legadas = await prisma.unidade.findMany({
     where: { codigo: { startsWith: 'AC-' } },
@@ -252,18 +266,11 @@ export async function semearAlmoxarifado(
     select: { id: true, codigo: true },
   })
 
-  const azul = await faixa('Azul royal')
-  const vermelha = await faixa('Vermelho')
-  const verde = await faixa('Verde')
-  const branca = await faixa('Branco')
-  const borlaPreta = await borla('Preto')
-  const borlaAzul = await borla('Azul royal')
-  const jaboBranco = await jabo()
   await lote('COMPRA', 86, forn1.id, 'Faixas, jabôs e borlas', [
     item(azul, 'QUANTIDADE', 'NOVA', caixa2, 20, 1200),
     item(vermelha, 'QUANTIDADE', 'NOVA', caixa2, 15, 1200),
     item(verde, 'QUANTIDADE', 'NOVA', caixa2, 10, 1200),
-    item(await faixa('Amarelo ouro'), 'QUANTIDADE', 'NOVA', caixa2, 10, 1200),
+    item(amarela, 'QUANTIDADE', 'NOVA', caixa2, 10, 1200),
     item(branca, 'QUANTIDADE', 'NOVA', caixa2, 10, 1200),
     item(jaboBranco, 'QUANTIDADE', 'NOVA', caixa2, 20, 2500),
     item(borlaPreta, 'QUANTIDADE', 'NOVA', prateleira, 15, 900),
