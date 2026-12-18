@@ -1,11 +1,11 @@
-import { TriangleAlert, type LucideIcon } from 'lucide-react'
+import { ArrowUpRight, TriangleAlert, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { cn } from '../lib/utils'
 import { Card, CardContent } from './ui/card'
 import { Skeleton } from './ui/skeleton'
 
-export type EstadoStatCard = 'normal' | 'atencao'
+export type EstadoStatCard = 'normal' | 'atencao' | 'erro'
 
 export interface StatCardProps {
   titulo: string
@@ -16,7 +16,10 @@ export interface StatCardProps {
   icone?: LucideIcon
   /** Torna o cartão inteiro um link. */
   href?: string
-  /** `atencao` usa o token `warning`, sempre com ícone e texto, nunca só a cor. */
+  /**
+   * `atencao` usa o token `warning`, sempre com ícone e texto, nunca só a cor. `erro`: a consulta
+   * falhou; o número vira "-" e a legenda diz "Não carregou", sem afirmar nada sobre os dados.
+   */
   estado?: EstadoStatCard
   /** Texto escrito ao lado do ícone de atenção. */
   textoAtencao?: string
@@ -38,6 +41,7 @@ export function StatCard({
   className,
 }: StatCardProps) {
   const atencao = estado === 'atencao'
+  const erro = estado === 'erro'
   const cartao = (
     <Card
       size="sm"
@@ -51,8 +55,15 @@ export function StatCard({
     >
       <CardContent className="flex flex-col gap-1">
         <div className="flex items-center justify-between gap-2 text-muted-foreground">
-          <p className="truncate text-xs font-medium">{titulo}</p>
-          {Icone && <Icone className="size-4 shrink-0" aria-hidden />}
+          {/* duas linhas antes de cortar: o fim do título costuma ser o que distingue */}
+          <p className="line-clamp-2 text-xs font-medium" title={titulo}>
+            {titulo}
+          </p>
+          <span className="flex shrink-0 items-center gap-1">
+            {Icone && <Icone className="size-4" aria-hidden />}
+            {/* sinal estável de que o cartão leva a outra tela: hover não existe no toque */}
+            {href && <ArrowUpRight className="size-3.5" aria-hidden />}
+          </span>
         </div>
         {carregando ? (
           <>
@@ -63,15 +74,23 @@ export function StatCard({
         ) : (
           <>
             <p className="text-2xl leading-tight font-semibold tracking-tight tabular-nums">
-              {valor}
+              {erro ? '-' : valor}
             </p>
+            {erro && (
+              <p className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
+                <TriangleAlert className="size-3.5 shrink-0" aria-hidden />
+                Não carregou
+              </p>
+            )}
             {atencao && (
               <p className="flex items-center gap-1 text-xs font-medium text-warning">
                 <TriangleAlert className="size-3.5 shrink-0" aria-hidden />
                 {textoAtencao}
               </p>
             )}
-            {descricao && <p className="text-xs text-muted-foreground">{descricao}</p>}
+            {descricao && !erro && (
+              <p className="text-xs text-pretty text-muted-foreground">{descricao}</p>
+            )}
           </>
         )}
       </CardContent>

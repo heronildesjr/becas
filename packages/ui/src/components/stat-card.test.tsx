@@ -56,4 +56,13 @@ describe('StatCard', () => {
     expect(html).toContain('Carregando Peças')
     expect(html).not.toContain('>3<')
   })
+
+  it('erro: número "-" e "Não carregou" no lugar da legenda (F3-UI-03)', () => {
+    const html = renderToStaticMarkup(
+      <StatCard titulo="Abaixo do mínimo" valor={3} descricao="Variantes abaixo" estado="erro" />,
+    )
+    expect(html).toContain('Não carregou')
+    expect(html).not.toContain('Variantes abaixo')
+    expect(html).not.toContain('>3<')
+  })
 })
