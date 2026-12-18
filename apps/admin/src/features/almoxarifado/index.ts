@@ -41,3 +41,13 @@ export { AcoesDaUnidade } from './components/acoes-da-unidade'
 export { useAcoesDeMovimento } from './lib/use-acoes-de-movimento'
 export { acoesDaUnidade } from './lib/acoes-unidade'
 export { MovimentacaoPorLeitura } from './components/movimentacao-por-leitura'
+export { useMovimentosDoSaldo, useSaldo, useSaldos, buscarVariantesDeSaldo } from './api/saldos.api'
+export { BaldesDaVariante } from './components/baldes-da-variante'
+export { baldesDoDetalhe } from './lib/saldos'
+export {
+  FILTROS_SALDOS,
+  condicoesPresentes,
+  paramsDeSaldos,
+  saldosFiltrados,
+} from './lib/filtros-saldos'
+export { MovimentacaoPorQuantidade } from './components/movimentacao-por-quantidade'

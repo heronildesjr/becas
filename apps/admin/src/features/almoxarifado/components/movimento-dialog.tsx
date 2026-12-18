@@ -13,6 +13,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  NumberField,
   SelectField,
   TextareaField,
   useDescarteProtegido,
@@ -63,6 +64,20 @@ const DESCRICAO: Record<TipoDeAcao, string> = {
   BAIXA: 'Baixa não se desfaz. A peça sai do acervo e o código nunca volta a ser usado.',
 }
 
+/** "3 peças", "1 peça"; sem número válido, só "peças". */
+function textoDasPecas(qtd: number | null | undefined): string {
+  if (typeof qtd !== 'number' || Number.isNaN(qtd)) return 'peças'
+  return qtd === 1 ? '1 peça' : `${qtd} peças`
+}
+
+/** Muda quando o alvo muda (outra unidade, outro balde): o formulário recomeça do zero. */
+function chaveDoAlvo(tipo: TipoDeAcao, alvo: AlvoMovimento): string {
+  const baldes = alvo.saldos.map((b) =>
+    [b.varianteId, b.condicao, b.statusDe, b.localDeId ?? ''].join('/'),
+  )
+  return [tipo, ...alvo.unidades, ...baldes].join(':')
+}
+
 function Formulario({
   tipo,
   alvo,
@@ -85,6 +100,8 @@ function Formulario({
   })
   const destino = useWatch({ control, name: 'destino' })
   const condicaoPara = useWatch({ control, name: 'condicaoPara' })
+  const qtd = useWatch({ control, name: 'qtd' })
+  const emSaldo = alvo.maxQtd !== undefined
   const alterado = formState.isDirty || fotos.fotos.length > 0
   const cancelar = useDescarteProtegido(alterado, onFechar)
 
@@ -111,7 +128,11 @@ function Formulario({
           return
         }
         await baixar.mutateAsync(corpo)
-        toast.success(`Peça ${alvo.rotulo} baixada.`)
+        toast.success(
+          emSaldo
+            ? `${textoDasPecas(qtd)} baixada${qtd === 1 ? '' : 's'}.`
+            : `Peça ${alvo.rotulo} baixada.`,
+        )
       } else {
         const corpo = montarMovimento(tipo, alvo, dados, ids)
         if (corpo === null) {
@@ -133,7 +154,7 @@ function Formulario({
       fotos.marcarErrosDoServidor(erros.fotos)
       const linhas = [
         ...erros.unidades.map((u) => `${alvo.rotulo}: ${u.mensagem}`),
-        ...erros.saldos.map((s) => `Saldo ${s.indice + 1}: ${s.mensagem}`),
+        ...erros.saldos.map((s) => `${alvo.rotulo}: ${s.mensagem}`),
         ...erros.gerais,
       ]
       if (linhas.length > 0) setAvisos(linhas)
@@ -194,6 +215,18 @@ function Formulario({
           required
         />
       )}
+      {emSaldo && (
+        <NumberField
+          control={control}
+          name="qtd"
+          label="Quantidade"
+          min={1}
+          max={alvo.maxQtd}
+          step={1}
+          sufixo={`de ${alvo.maxQtd ?? 0}`}
+          required
+        />
+      )}
       {condicoes.length > 0 && (
         <SelectField
           control={control}
@@ -240,7 +273,7 @@ function Formulario({
           disabled={emEnvio || fotos.emAndamento}
         >
           {emEnvio && <LoaderCircle className="animate-spin" aria-hidden />}
-          {baixa ? 'Baixar 1 peça' : ROTULO_ACAO[tipo]}
+          {baixa ? `Baixar ${textoDasPecas(emSaldo ? qtd : 1)}` : ROTULO_ACAO[tipo]}
         </Button>
       </DialogFooter>
     </form>
@@ -274,7 +307,7 @@ export function MovimentoDialog({ aberto, acao, onOpenChange }: Props) {
           </DialogDescription>
         </DialogHeader>
         <Formulario
-          key={`${tipo}:${alvo.unidades.join(',')}`}
+          key={chaveDoAlvo(tipo, alvo)}
           tipo={tipo}
           alvo={alvo}
           onFechar={() => onOpenChange(false)}

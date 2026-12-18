@@ -324,3 +324,65 @@ describe('corpo enviado', () => {
     expect(montarBaixa(alvos, dados(), [])).toBeNull()
   })
 })
+
+describe('balde de saldo (quantidade)', () => {
+  const VARIANTE = '00000000-0000-4000-8000-0000000000c1'
+  const balde = (extra: Partial<AlvoMovimento> = {}): AlvoMovimento => ({
+    rotulo: 'Capelo 58 Preto',
+    rastreio: 'QUANTIDADE',
+    unidades: [],
+    saldos: [
+      {
+        varianteId: VARIANTE,
+        condicao: 'USADA',
+        statusDe: 'DISPONIVEL',
+        localDeId: LOCAL_A,
+        qtd: 1,
+      },
+    ],
+    estado: { condicao: 'USADA', status: 'DISPONIVEL', localId: LOCAL_A },
+    reavaliacaoPendente: false,
+    maxQtd: 40,
+    ...extra,
+  })
+
+  it('começa com a quantidade em 1', () => {
+    expect(valoresIniciaisDoMovimento('SAIDA', balde())).toMatchObject({ qtd: 1 })
+    expect(valoresIniciaisDoMovimento('SAIDA', alvo('USADA', 'DISPONIVEL'))).not.toHaveProperty(
+      'qtd',
+    )
+  })
+
+  it('a quantidade vai de 1 até o tamanho do balde', () => {
+    const a = balde()
+    const base = dados({ destino: 'EM_USO' })
+    expect(erros('SAIDA', a, { ...base, qtd: 40 })).toEqual([])
+    expect(erros('SAIDA', a, { ...base, qtd: 41 })).toEqual([
+      { path: 'qtd', message: 'Só há 40 peças aqui' },
+    ])
+    expect(erros('SAIDA', a, { ...base, qtd: 0 })[0]?.path).toBe('qtd')
+    expect(erros('SAIDA', a, { ...base, qtd: 2.5 })[0]?.path).toBe('qtd')
+    expect(erros('SAIDA', a, { ...base, qtd: null })).toEqual([
+      { path: 'qtd', message: 'Informe a quantidade' },
+    ])
+  })
+
+  it('o corpo leva a quantidade escolhida no balde', () => {
+    const a = balde()
+    const corpo = montarMovimento('SAIDA', a, dados({ destino: 'EM_USO', qtd: 12 }), [])
+    expect(corpo?.saldos).toEqual([
+      {
+        varianteId: VARIANTE,
+        condicao: 'USADA',
+        statusDe: 'DISPONIVEL',
+        localDeId: LOCAL_A,
+        qtd: 12,
+      },
+    ])
+  })
+
+  it('a baixa também leva a quantidade escolhida', () => {
+    const corpo = montarBaixa(balde(), dados({ motivoBaixa: 'DESGASTE', qtd: 3 }), [])
+    expect(corpo?.saldos[0]?.qtd).toBe(3)
+  })
+})

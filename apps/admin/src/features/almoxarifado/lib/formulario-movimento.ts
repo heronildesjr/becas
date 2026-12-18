@@ -59,6 +59,8 @@ export interface AlvoMovimento {
   estado: EstadoPeca
   /** A peça está na fila de reavaliação (permite "Manter a condição atual"). */
   reavaliacaoPendente: boolean
+  /** Peças por quantidade: o tamanho do balde. Com ele, o formulário pede "Quantidade" (1 até o máximo). */
+  maxQtd?: number
 }
 
 function destinosPossiveis(
@@ -153,6 +155,8 @@ export interface MovimentoFormInput {
   condicaoPara: string
   motivo: string
   motivoBaixa: string
+  /** Só em balde de saldo: quantas peças do balde entram na operação (`null` é campo vazio). */
+  qtd?: number | null
 }
 
 export function valoresIniciaisDoMovimento(
@@ -171,6 +175,7 @@ export function valoresIniciaisDoMovimento(
     condicaoPara: condicoes.length === 1 ? (condicoes[0] ?? '') : '',
     motivo: '',
     motivoBaixa: tipo === 'BAIXA' ? (motivosDeBaixa(alvo.estado.status)[0] ?? '') : '',
+    ...(alvo.maxQtd === undefined ? {} : { qtd: 1 }),
   }
 }
 
@@ -188,10 +193,21 @@ export function schemaDoMovimento(tipo: TipoDeAcao, alvo: AlvoMovimento) {
       condicaoPara: z.string(),
       motivo: z.string().max(500, { error: 'O motivo deve ter no máximo 500 caracteres' }),
       motivoBaixa: z.string(),
+      qtd: z.number().nullable().optional(),
     })
     .superRefine((dados, ctx) => {
       const adicionar = (path: keyof MovimentoFormInput, message: string) =>
         ctx.addIssue({ code: 'custom', message, path: [path] })
+      if (alvo.maxQtd !== undefined) {
+        const qtd = dados.qtd
+        if (qtd === null || qtd === undefined || Number.isNaN(qtd)) {
+          adicionar('qtd', 'Informe a quantidade')
+        } else if (!Number.isInteger(qtd) || qtd < 1) {
+          adicionar('qtd', 'A quantidade deve ser um número inteiro, de 1 para cima')
+        } else if (qtd > alvo.maxQtd) {
+          adicionar('qtd', `Só há ${alvo.maxQtd} ${alvo.maxQtd === 1 ? 'peça' : 'peças'} aqui`)
+        }
+      }
       if (tipo === 'SAIDA' || tipo === 'RETORNO') {
         const aceitos: readonly string[] =
           tipo === 'SAIDA'
@@ -229,6 +245,12 @@ export function schemaDoMovimento(tipo: TipoDeAcao, alvo: AlvoMovimento) {
 
 type Alvos = Pick<AlvoMovimento, 'unidades' | 'saldos'>
 
+/** O balde de saldo com a quantidade escolhida no formulário (a tela opera um balde por vez). */
+function saldosComQuantidade(saldos: AlvoSaldo[], qtd: number | null | undefined): AlvoSaldo[] {
+  if (qtd === null || qtd === undefined || saldos.length !== 1) return saldos
+  return saldos.map((s) => ({ ...s, qtd }))
+}
+
 /**
  * Corpo do `POST /movimentos` montado a partir do formulário e conferido pelo schema do shared.
  * Devolve `null` se o formulário não formar um movimento válido (a tela já barrou antes).
@@ -240,7 +262,11 @@ export function montarMovimento(
   fotoIds: readonly string[],
 ): MovimentarInput | null {
   const motivo = motivoNormalizado(dados.motivo)
-  const base = { tipo, unidades: alvos.unidades, saldos: alvos.saldos }
+  const base = {
+    tipo,
+    unidades: alvos.unidades,
+    saldos: saldosComQuantidade(alvos.saldos, dados.qtd),
+  }
   const comFotos = aceitaFotos(tipo) ? { fotoIds: [...fotoIds] } : {}
   const doTipo: Record<TipoMovimentoManual, object> = {
     SAIDA: { destino: dados.destino, motivo: motivo === '' ? null : motivo },
@@ -271,7 +297,7 @@ export function montarBaixa(
   const motivo = motivoNormalizado(dados.motivo)
   const resultado = baixarSchema.safeParse({
     unidades: alvos.unidades,
-    saldos: alvos.saldos,
+    saldos: saldosComQuantidade(alvos.saldos, dados.qtd),
     motivoBaixa: dados.motivoBaixa,
     motivo: motivo === '' ? null : motivo,
     fotoIds: [...fotoIds],

@@ -16,6 +16,7 @@ import {
 import { Link } from 'react-router'
 import { ROTULO_MOTIVO_BAIXA, type Movimento, type TipoMovimento } from '@becas/shared'
 import { formatarDataHora } from '@/lib/formato'
+import { pluralizar } from '../lib/rotulos'
 import {
   legendaDaFoto,
   mudancasDoMovimento,
@@ -71,6 +72,11 @@ export function LinhaDoTempo({ movimentos, podeVerLote, onAbrirFoto, onRecarrega
             <div className="min-w-0 flex-1 space-y-1">
               <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
                 <span className="font-medium">{tituloDoMovimento(m)}</span>
+                {m.unidade === null && (
+                  <span className="text-muted-foreground">
+                    {pluralizar(m.qtd, 'peça', 'peças')}
+                  </span>
+                )}
                 {m.motivoBaixa && (
                   <span className="text-muted-foreground">
                     por {ROTULO_MOTIVO_BAIXA[m.motivoBaixa].toLowerCase()}
