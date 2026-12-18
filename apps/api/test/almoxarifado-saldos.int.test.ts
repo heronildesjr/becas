@@ -10,6 +10,7 @@ import {
   sessaoDe,
   type Cenario,
 } from './almoxarifado-util'
+import { PrismaService } from '../src/prisma/prisma.service'
 import { criarApp } from './helpers'
 
 interface SaldoLinha {
@@ -102,6 +103,35 @@ describe('almoxarifado: consulta de saldos', () => {
     expect((outroLocal.body as { meta: { total: number } }).meta.total).toBe(0)
     const porBusca = await get('/api/almoxarifado/saldos?q=azul')
     expect((porBusca.body as { meta: { total: number } }).meta.total).toBe(1)
+  })
+
+  it('com localId, a condição, o total e os locais contam só o ramo escolhido', async () => {
+    await darEntrada(app, c, { varianteId: c.quantidade, localId: c.salaA, qtd: 10 })
+    await darEntrada(app, c, {
+      varianteId: c.quantidade,
+      localId: c.salaB,
+      qtd: 4,
+      condicao: 'USADA',
+    })
+    const res = await get(`/api/almoxarifado/saldos?localId=${c.salaB}`)
+    const linhas = (res.body as { data: SaldoLinha[] }).data
+    expect(linhas).toHaveLength(1)
+    expect(linhas[0]).toMatchObject({
+      emEstoque: 4,
+      porCondicao: { NOVA: 0, USADA: 4 },
+      locais: 1,
+    })
+  })
+
+  it('variante inativa com saldo continua listada; sem saldo, some', async () => {
+    await darEntrada(app, c, { varianteId: c.quantidade, localId: c.salaA, qtd: 3 })
+    await app.get(PrismaService).variante.updateMany({
+      where: { modelo: { tipoPeca: { rastreio: 'QUANTIDADE' } } },
+      data: { ativo: false },
+    })
+    const res = await get('/api/almoxarifado/saldos')
+    const ids = (res.body as { data: SaldoLinha[] }).data.map((l) => l.variante.id)
+    expect(ids).toEqual([c.quantidade])
   })
 
   it('detalhe por local e por status fora, só com quantidade; 404 para variante por unidade', async () => {

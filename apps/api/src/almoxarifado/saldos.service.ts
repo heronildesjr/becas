@@ -33,8 +33,16 @@ export class SaldosService {
   constructor(private readonly prisma: PrismaService) {}
 
   async listar(query: ListarSaldosQuery): Promise<Paginado<SaldoDaVariante>> {
+    // variante inativa com peça ainda no estoque continua na lista: some só quando zera
     const e: Prisma.VarianteWhereInput[] = [
-      { ativo: true, modelo: { ativo: true, tipoPeca: { ativo: true, rastreio: 'QUANTIDADE' } } },
+      { modelo: { tipoPeca: { rastreio: 'QUANTIDADE' } } },
+      {
+        OR: [
+          { ativo: true, modelo: { ativo: true, tipoPeca: { ativo: true } } },
+          { saldos: { some: { qtd: { gt: 0 } } } },
+          { saldosFora: { some: { qtd: { gt: 0 } } } },
+        ],
+      },
     ]
     if (query.tipoPecaId !== undefined) e.push({ modelo: { tipoPecaId: query.tipoPecaId } })
     if (query.modeloId !== undefined) e.push({ modeloId: query.modeloId })
@@ -48,9 +56,10 @@ export class SaldosService {
         ],
       })
     }
+    let ramo: string[] | null = null
     if (query.localId !== undefined) {
       const locais = await this.prisma.local.findMany({ select: SELECAO_LOCAL })
-      const ramo = descendentes(query.localId, [...mapaDeNos(locais).values()])
+      ramo = descendentes(query.localId, [...mapaDeNos(locais).values()])
       e.push({ saldos: { some: { localId: { in: ramo }, qtd: { gt: 0 } } } })
     }
     if (query.comSaldo === true) {
@@ -65,10 +74,25 @@ export class SaldosService {
     const ordem = query.order
     const orderBy: Prisma.VarianteOrderByWithRelationInput[] =
       query.sort === 'tamanho'
-        ? [{ tamanho: { ordem } }, { modelo: { nomeChave: 'asc' } }, { corChave: 'asc' }]
+        ? [
+            { tamanho: { ordem } },
+            { modelo: { nomeChave: 'asc' } },
+            { corChave: 'asc' },
+            { id: 'asc' },
+          ]
         : query.sort === 'cor'
-          ? [{ corChave: ordem }, { modelo: { nomeChave: 'asc' } }, { tamanho: { ordem: 'asc' } }]
-          : [{ modelo: { nomeChave: ordem } }, { tamanho: { ordem: 'asc' } }, { corChave: 'asc' }]
+          ? [
+              { corChave: ordem },
+              { modelo: { nomeChave: 'asc' } },
+              { tamanho: { ordem: 'asc' } },
+              { id: 'asc' },
+            ]
+          : [
+              { modelo: { nomeChave: ordem } },
+              { tamanho: { ordem: 'asc' } },
+              { corChave: 'asc' },
+              { id: 'asc' },
+            ]
 
     const [total, variantes] = await Promise.all([
       this.prisma.variante.count({ where }),
@@ -81,10 +105,12 @@ export class SaldosService {
       }),
     ])
     const ids = variantes.map((v) => v.id)
+    // com filtro de local, as contas por condição e por local olham só o ramo escolhido
+    const noRamo: Prisma.SaldoWhereInput = ramo === null ? {} : { localId: { in: ramo } }
     const [emEstoque, fora, locais] = await Promise.all([
       this.prisma.saldo.groupBy({
         by: ['varianteId', 'condicao'],
-        where: { varianteId: { in: ids }, qtd: { gt: 0 } },
+        where: { varianteId: { in: ids }, qtd: { gt: 0 }, ...noRamo },
         _sum: { qtd: true },
         _count: { _all: true },
       }),
@@ -95,7 +121,7 @@ export class SaldosService {
       }),
       this.prisma.saldo.groupBy({
         by: ['varianteId', 'localId'],
-        where: { varianteId: { in: ids }, qtd: { gt: 0 } },
+        where: { varianteId: { in: ids }, qtd: { gt: 0 }, ...noRamo },
       }),
     ])
     const linhas = variantes.map((v): SaldoDaVariante => {
