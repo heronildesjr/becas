@@ -51,15 +51,21 @@ export async function gravarMovimentos(
   // `em` é lido aqui, depois das travas: o instante acompanha a ordem em que as linhas foram tomadas
   const em = operacao.em ?? new Date()
   const ids = movimentos.map(() => uuidV7())
-  await db.movimento.createMany({
-    data: movimentos.map((m, i) => ({
-      id: ids[i] ?? uuidV7(),
-      operacaoId: operacao.operacaoId,
-      usuarioId: operacao.usuarioId,
-      em,
-      ...m,
-    })),
-  })
+  try {
+    await db.movimento.createMany({
+      data: movimentos.map((m, i) => ({
+        id: ids[i] ?? uuidV7(),
+        operacaoId: operacao.operacaoId,
+        usuarioId: operacao.usuarioId,
+        em,
+        ...m,
+      })),
+    })
+  } catch (erro) {
+    // única unicidade possível no livro além dos ids: o índice da 0008 (uma correção por baixa)
+    if (ehUnicidade(erro)) throw conflito('Esta baixa já foi corrigida por uma entrada.')
+    throw erro
+  }
   return ids
 }
 

@@ -251,6 +251,72 @@ describe('almoxarifado: concorrência', () => {
     // a consistência (no afterEach) confere que o livro bate com o rastreio final
   })
 
+  it('desativar o local contra um movimento para ele: o local inativo nunca recebe peça', async () => {
+    await darEntrada(app, c, { varianteId: c.unitaria, localId: c.salaA, qtd: 2 })
+    const alvoLocal = await criarLocal(app, { nome: 'Sala D' })
+    const admin = await sessaoDe(app, 'ADMIN')
+    const unidades = await prisma().unidade.findMany({ select: { id: true } })
+    const [desativar, mover1] = await Promise.all([
+      request(app.getHttpServer())
+        .patch(`/api/almoxarifado/locais/${alvoLocal.id}`)
+        .set('Authorization', admin)
+        .send({ ativo: false }),
+      tentar(() =>
+        mover(app, c.usuarioId, {
+          tipo: 'TRANSFERENCIA_LOCAL',
+          unidades: unidades.map((u) => u.id),
+          saldos: [],
+          parametros: { localParaId: alvoLocal.id },
+          motivo: null,
+          fotoIds: [],
+        }),
+      ),
+    ])
+    expect([200, 409]).toContain(desativar.status)
+    if (!mover1.ok) expect(mover1.status).toBe(409)
+    const local = await prisma().local.findUniqueOrThrow({ where: { id: alvoLocal.id } })
+    const dentro = await prisma().unidade.count({ where: { localId: alvoLocal.id } })
+    // nunca os dois sucessos: local inativo com peça dentro
+    expect(!local.ativo && dentro > 0).toBe(false)
+    expect(desativar.status === 200 && mover1.ok).toBe(false)
+    // o conflito resolve para um dos lados, sem meio-termo
+    expect(desativar.status === 200 || mover1.ok).toBe(true)
+  })
+
+  it('duas correções da mesma baixa: só uma vence', async () => {
+    await darEntrada(app, c, { varianteId: c.quantidade, localId: c.salaA, qtd: 5 })
+    await mover(app, c.usuarioId, {
+      tipo: 'BAIXA',
+      unidades: [],
+      saldos: [alvo(2)],
+      motivoBaixa: 'AVARIA',
+      motivo: 'Baixa por engano',
+      fotoIds: [],
+    })
+    const baixa = await prisma().movimento.findFirstOrThrow({ where: { tipo: 'BAIXA' } })
+    const r = await Promise.all(
+      Array.from({ length: 2 }, () =>
+        tentar(() =>
+          darEntrada(app, c, {
+            varianteId: c.quantidade,
+            localId: c.salaA,
+            qtd: 2,
+            condicao: 'USADA',
+            tipo: 'ENTRADA_LEGADO',
+            corrigeBaixaId: baixa.id,
+          }),
+        ),
+      ),
+    )
+    exigirSoConflitos(r)
+    expect(sucessos(r)).toBe(1)
+    expect(
+      await prisma().movimento.count({
+        where: { tipo: 'ENTRADA_LEGADO', origemRef: `baixa:${baixa.id}` },
+      }),
+    ).toBe(1)
+  })
+
   it('o banco recusa saldo negativo mesmo sem passar pelo motor', async () => {
     await darEntrada(app, c, { varianteId: c.quantidade, localId: c.salaA, qtd: 3 })
     const url = process.env.DATABASE_URL
