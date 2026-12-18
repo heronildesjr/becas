@@ -5,6 +5,9 @@
 // Uso (com api e admin no ar): pnpm capturas [urlBase]
 // A pasta de saída é docs/criticas/capturas/<fase>; a fase vem de CAPTURAS_FASE (padrão F1).
 // Papéis extras (opcional): CRITICA_ALMOXARIFE_EMAIL/SENHA e CRITICA_ATENDENTE_EMAIL/SENHA.
+// CAPTURAS_CENAS: nomes de cena separados por vírgula (padrão: todas da fase). Serve para rodar
+// por partes e respeitar o limite de renovação de sessão. Na F2, escrita (POST, PUT, PATCH e
+// DELETE) para /api/almoxarifado e /api/catalogo é abortada, exceto a prévia da importação.
 import { mkdirSync, rmSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -20,6 +23,18 @@ try {
 const base = process.argv[2] ?? `http://127.0.0.1:${process.env.ADMIN_PORT ?? '4711'}`
 const fase = process.env.CAPTURAS_FASE ?? 'F1'
 const saida = join(raiz, 'docs', 'criticas', 'capturas', fase)
+const selecionadas = (process.env.CAPTURAS_CENAS ?? '')
+  .split(',')
+  .map((nome) => nome.trim())
+  .filter((nome) => nome !== '')
+
+/** A cena roda se nenhuma lista foi pedida ou se o nome (ou o nome-base, nas variações por papel) consta. */
+function ativa(nome, base = nome) {
+  return selecionadas.length === 0 || selecionadas.includes(nome) || selecionadas.includes(base)
+}
+function algumaAtiva(nomes) {
+  return nomes.some((nome) => ativa(nome))
+}
 
 const LARGURAS = [
   { nome: '1440', largura: 1440, altura: 900 },
@@ -33,6 +48,22 @@ const PAPEIS_EXTRAS = [
 ]
 
 let total = 0
+const contagemPorCena = new Map()
+const falhas = []
+
+/** Roda uma cena sem derrubar as outras: a falha é anotada (só a primeira linha da mensagem). */
+async function tentar(nome, page, acao) {
+  try {
+    await acao()
+  } catch (erro) {
+    const mensagem = erro instanceof Error ? erro.message.split('\n')[0] : 'erro desconhecido'
+    falhas.push({ nome, mensagem })
+    console.log(`Cena ${nome} falhou: ${mensagem}`)
+    await page.keyboard.press('Escape').catch(() => undefined)
+    await page.unrouteAll({ behavior: 'ignoreErrors' }).catch(() => undefined)
+    await page.emulateMedia({ media: null }).catch(() => undefined)
+  }
+}
 
 function exigir(chave) {
   const valor = process.env[chave]
@@ -58,6 +89,7 @@ async function capturar(page, nome, largura, tema, opcoes = {}) {
   const arquivo = join(saida, `${nome}-${largura.nome}-${tema}.png`)
   await page.screenshot({ path: arquivo, ...opcoes })
   total += 1
+  contagemPorCena.set(nome, (contagemPorCena.get(nome) ?? 0) + 1)
 }
 
 async function paraCadaVariacao(page, aoCapturar) {
@@ -152,18 +184,21 @@ async function telasUsuarios(page) {
 }
 
 /** Abre o caminho, ajusta a variação e deixa `preparar` montar a cena antes de capturar. */
-async function cena(page, nome, caminho, preparar, { recarregar = false } = {}) {
-  await carregar(page, caminho)
-  for (const largura of LARGURAS) {
-    for (const tema of TEMAS) {
-      if (recarregar) await carregar(page, caminho)
-      await ajustar(page, largura, tema)
-      if (preparar) await preparar(largura)
-      await pausa(page, 400)
-      await capturar(page, nome, largura, tema)
-      await page.keyboard.press('Escape')
+async function cena(page, nome, caminho, preparar, { recarregar = false, base = nome } = {}) {
+  if (!ativa(nome, base)) return
+  await tentar(nome, page, async () => {
+    await carregar(page, caminho)
+    for (const largura of LARGURAS) {
+      for (const tema of TEMAS) {
+        if (recarregar) await carregar(page, caminho)
+        await ajustar(page, largura, tema)
+        if (preparar) await preparar(largura)
+        await pausa(page, 400)
+        await capturar(page, nome, largura, tema)
+        await page.keyboard.press('Escape')
+      }
     }
-  }
+  })
 }
 
 async function telasCatalogo(page) {
@@ -263,21 +298,660 @@ async function telasCatalogo(page) {
 }
 
 async function sessao(browser, email, senha, aoEntrar) {
-  const contexto = await browser.newContext()
+  const contexto = await browser.newContext({ permissions: ['camera'] })
+  // Rede de segurança: nenhuma cena grava dados, mesmo que um clique confirme algo por engano.
+  const bloquear = (rota) => {
+    const requisicao = rota.request()
+    const escrita = !['GET', 'HEAD', 'OPTIONS'].includes(requisicao.method())
+    return escrita && !requisicao.url().includes('/previa') ? rota.abort() : rota.fallback()
+  }
+  await contexto.route('**/api/almoxarifado/**', bloquear)
+  await contexto.route('**/api/catalogo/**', bloquear)
   const page = await contexto.newPage()
+  page.on('dialog', (dialogo) => void dialogo.accept())
   await entrar(page, email, senha)
   await aoEntrar(page)
   await contexto.close()
 }
 
-rmSync(saida, { recursive: true, force: true })
+// ---------------------------------------------------------------------------
+// Cenas da F2: almoxarifado
+// ---------------------------------------------------------------------------
+
+const GRUPOS_DO_MENU = ['Catálogo', 'Almoxarifado', 'Administração']
+
+async function hrefDoPrimeiro(page, caminho, seletor) {
+  try {
+    await carregar(page, caminho)
+    await page.waitForSelector(seletor, { state: 'attached', timeout: 10_000 })
+    return await page.locator(seletor).first().getAttribute('href')
+  } catch {
+    console.log(`Sem resultado para localizar o primeiro item em ${caminho}`)
+    return null
+  }
+}
+
+async function codigosDaLista(page, caminho, quantos) {
+  try {
+    await carregar(page, caminho)
+    await page.waitForSelector('a[href^="/almoxarifado/unidades/"]', {
+      state: 'attached',
+      timeout: 10_000,
+    })
+    const textos = await page.locator('a[href^="/almoxarifado/unidades/"]').allTextContents()
+    return [...new Set(textos.map((t) => t.trim()).filter((t) => /^[A-Z0-9-]{6,}$/.test(t)))].slice(
+      0,
+      quantos,
+    )
+  } catch {
+    console.log(`Sem códigos em ${caminho}`)
+    return []
+  }
+}
+
+/** Abre o combobox pelo nome, busca e escolhe a primeira opção que casa. */
+async function escolherNoCombobox(escopo, page, rotulo, busca, opcao) {
+  await escopo.getByRole('combobox', { name: rotulo }).first().click()
+  if (busca) {
+    await page.keyboard.type(busca, { delay: 30 })
+    await page.waitForLoadState('networkidle')
+  }
+  // Sem nome explícito, espera a opção que casa com a busca (a lista antiga ainda pode estar na tela).
+  const nome = opcao ?? (busca ? new RegExp(busca, 'i') : undefined)
+  const opcoes = page.getByRole('option', nome ? { name: nome } : {})
+  await opcoes.first().waitFor({ timeout: 8_000 })
+  await opcoes.first().click()
+}
+
+async function escolherNoSelect(escopo, page, rotulo, opcao, indice = 0) {
+  await escopo.getByRole('combobox', { name: rotulo }).first().click()
+  await page
+    .getByRole('option', opcao ? { name: opcao } : {})
+    .nth(indice)
+    .click()
+}
+
+async function abrirMenuDoShell(page, largura) {
+  if (largura.largura >= 768) {
+    for (const rotulo of GRUPOS_DO_MENU) {
+      const grupo = page.getByRole('button', { name: rotulo })
+      if ((await grupo.count()) > 0 && (await grupo.getAttribute('aria-expanded')) === 'false') {
+        await grupo.click()
+      }
+    }
+  } else {
+    await page.getByRole('button', { name: 'Abrir o menu' }).click()
+  }
+}
+
+async function shellAlmoxarifado(page, sufixo) {
+  const nome = sufixo ? `shell-almoxarifado-${sufixo}` : 'shell-almoxarifado'
+  if (!ativa(nome, 'shell-almoxarifado')) return
+  await tentar(nome, page, async () => {
+    for (const largura of LARGURAS) {
+      for (const tema of TEMAS) {
+        await carregar(page, '/')
+        await ajustar(page, largura, tema)
+        await abrirMenuDoShell(page, largura)
+        if (largura.largura >= 768) {
+          await page.getByRole('button', { name: 'Menu da conta' }).click()
+        }
+        await pausa(page)
+        await capturar(page, nome, largura, tema)
+        await page.keyboard.press('Escape')
+      }
+    }
+  })
+}
+
+/** Cena que carrega a rota sob um atraso ou uma falha de rede fabricada por page.route. */
+async function cenaDeRede(page, nome, caminho, padrao, modo) {
+  if (!ativa(nome)) return
+  await tentar(nome, page, async () => {
+    await page.route(padrao, async (rota) => {
+      if (modo === 'erro') return rota.abort()
+      await new Promise((resolver) => setTimeout(resolver, 2500))
+      return rota.fallback()
+    })
+    for (const largura of LARGURAS) {
+      for (const tema of TEMAS) {
+        await ajustar(page, largura, tema)
+        await respeitarLimite(page)
+        if (modo === 'erro') {
+          await page.goto(`${base}${caminho}`)
+          await page.waitForSelector('main#conteudo')
+          await page.waitForLoadState('networkidle')
+          await pausa(page, 600)
+        } else {
+          await page.goto(`${base}${caminho}`, { waitUntil: 'domcontentloaded' })
+          await page.waitForSelector('main#conteudo')
+        }
+        await capturar(page, nome, largura, tema)
+        if (modo !== 'erro') await page.waitForLoadState('networkidle')
+      }
+    }
+    await page.unroute(padrao)
+  })
+}
+
+async function abrirAba(page, aba) {
+  await page.getByRole('tab', { name: aba }).click()
+  await pausa(page, 400)
+}
+
+async function telasUnidades(page, papel) {
+  if (papel === 'atendente') {
+    if (ativa('unidade-atendente')) {
+      const ficha = await hrefDoPrimeiro(
+        page,
+        '/almoxarifado/unidades?reavaliacao=true',
+        'a[href^="/almoxarifado/unidades/"]',
+      )
+      await cena(page, 'unidade-atendente', ficha ?? '/almoxarifado/unidades')
+    }
+    return
+  }
+  await cena(page, 'unidades', '/almoxarifado/unidades')
+  await cena(
+    page,
+    'unidades-filtros',
+    '/almoxarifado/unidades',
+    async () => {
+      await page.getByRole('button', { name: /Mais filtros/ }).click()
+      const pop = page.locator('[data-slot="popover-content"]').first()
+      await pop.waitFor()
+      await escolherNoSelect(pop, page, 'Local', undefined, 1)
+      await pop.getByRole('switch').click()
+      await pausa(page, 500)
+    },
+    { recarregar: true },
+  )
+  await cena(page, 'unidades-vazio-filtrado', '/almoxarifado/unidades?q=zzzz')
+  await cenaDeRede(
+    page,
+    'unidades-erro',
+    '/almoxarifado/unidades',
+    '**/api/almoxarifado/unidades?*',
+    'erro',
+  )
+  await cenaDeRede(
+    page,
+    'unidades-carregando',
+    '/almoxarifado/unidades',
+    '**/api/almoxarifado/unidades?*',
+    'lento',
+  )
+
+  const precisaFicha = [
+    'unidade-linha-do-tempo',
+    'unidade-dados',
+    'unidade-fotos',
+    'mudar-condicao',
+  ].some((nome) => ativa(nome))
+  if (precisaFicha) {
+    const ficha = await hrefDoPrimeiro(
+      page,
+      '/almoxarifado/reavaliacao',
+      'a[href^="/almoxarifado/unidades/"]',
+    )
+    const caminho = ficha ?? '/almoxarifado/unidades'
+    await cena(page, 'unidade-linha-do-tempo', caminho)
+    await cena(page, 'unidade-dados', `${caminho}?aba=dados`)
+    await cena(page, 'unidade-fotos', `${caminho}?aba=fotos`)
+    await cena(
+      page,
+      'mudar-condicao',
+      caminho,
+      async () => {
+        await page.getByRole('button', { name: 'Mudar condição', exact: true }).first().click()
+        const dialogo = page.getByRole('dialog')
+        await dialogo.waitFor()
+        await escolherNoSelect(dialogo, page, 'Condição agora', undefined, -1)
+        await dialogo.getByRole('button', { name: 'Mudar condição', exact: true }).click()
+        await dialogo
+          .getByRole('alert')
+          .first()
+          .waitFor({ timeout: 4_000 })
+          .catch(() => undefined)
+        await pausa(page, 400)
+      },
+      { recarregar: true },
+    )
+  }
+  if (ativa('unidade-baixada')) {
+    const baixada = await hrefDoPrimeiro(
+      page,
+      '/almoxarifado/unidades?status=BAIXADA',
+      'a[href^="/almoxarifado/unidades/"]',
+    )
+    await cena(page, 'unidade-baixada', baixada ?? '/almoxarifado/unidades?status=BAIXADA')
+  }
+  if (ativa('restaurar') || ativa('baixa')) {
+    const livre = await hrefDoPrimeiro(
+      page,
+      '/almoxarifado/unidades?status=DISPONIVEL&condicao=USADA',
+      'a[href^="/almoxarifado/unidades/"]',
+    )
+    const caminho = livre ?? '/almoxarifado/unidades'
+    await cena(
+      page,
+      'restaurar',
+      caminho,
+      async () => {
+        await page.getByRole('button', { name: 'Restaurar', exact: true }).first().click()
+        await page.getByRole('dialog').waitFor()
+      },
+      { recarregar: true },
+    )
+    await cena(
+      page,
+      'baixa',
+      caminho,
+      async () => {
+        await page.getByRole('button', { name: 'Mais ações' }).click()
+        await page.getByRole('menuitem', { name: 'Baixar' }).click()
+        await page.getByRole('dialog').waitFor()
+      },
+      { recarregar: true },
+    )
+  }
+}
+
+async function telasMovimentacao(page) {
+  const nomes = [
+    'movimentacao-vazia',
+    'movimentacao-leitura',
+    'movimentacao-quantidade',
+    'movimentacao-camera',
+  ]
+  if (!algumaAtiva(nomes)) return
+  await cena(page, 'movimentacao-vazia', '/almoxarifado/movimentacao', async () => {
+    await page.getByLabel('Leia ou digite o código').waitFor()
+  })
+  if (ativa('movimentacao-leitura')) {
+    const validos = await codigosDaLista(page, '/almoxarifado/unidades?status=DISPONIVEL', 4)
+    const baixados = await codigosDaLista(page, '/almoxarifado/unidades?status=BAIXADA', 1)
+    const leituras = [...validos, ...baixados, ...validos.slice(0, 1)]
+    await cena(
+      page,
+      'movimentacao-leitura',
+      '/almoxarifado/movimentacao',
+      async () => {
+        await escolherNoSelect(page, page, 'Operação', 'Saída')
+        const campo = page.getByLabel('Leia ou digite o código')
+        for (const codigo of leituras) {
+          await campo.fill(codigo)
+          await campo.press('Enter')
+          await page.waitForLoadState('networkidle')
+          await pausa(page, 200)
+        }
+        await pausa(page, 1800)
+      },
+      { recarregar: true },
+    )
+  }
+  await cena(
+    page,
+    'movimentacao-quantidade',
+    '/almoxarifado/movimentacao',
+    async () => {
+      await abrirAba(page, 'Por quantidade')
+      await escolherNoCombobox(page, page, 'Peça por quantidade', 'Faixa')
+      await page.waitForLoadState('networkidle')
+      await pausa(page, 600)
+    },
+    { recarregar: true },
+  )
+  await cena(
+    page,
+    'movimentacao-camera',
+    '/almoxarifado/movimentacao',
+    async () => {
+      await page.getByRole('button', { name: 'Ler com a câmera' }).click()
+      await pausa(page, 1500)
+    },
+    { recarregar: true },
+  )
+}
+
+async function telasSaldosEEntradas(page) {
+  await cena(page, 'saldos', '/almoxarifado/saldos')
+  if (ativa('saldo-detalhe')) {
+    const saldo = await hrefDoPrimeiro(
+      page,
+      '/almoxarifado/saldos',
+      'a[href^="/almoxarifado/saldos/"]',
+    )
+    await cena(page, 'saldo-detalhe', saldo ?? '/almoxarifado/saldos')
+  }
+  await cena(page, 'entradas', '/almoxarifado/entradas')
+  if (ativa('entrada-detalhe')) {
+    const lote = await hrefDoPrimeiro(
+      page,
+      '/almoxarifado/entradas?tipo=LEGADO',
+      'a[href^="/almoxarifado/entradas/"]:not([href$="/nova"]):not([href$="/importar"])',
+    )
+    await cena(page, 'entrada-detalhe', lote ?? '/almoxarifado/entradas')
+  }
+  await telasEntradaNova(page)
+  await telasImportar(page)
+}
+
+async function passoDaEntrada(page, nome, largura, tema) {
+  await pausa(page, 500)
+  await capturar(page, nome, largura, tema)
+}
+
+async function telasEntradaNova(page) {
+  const nomes = ['entrada-nova-1', 'entrada-nova-2', 'entrada-nova-3']
+  if (algumaAtiva(nomes)) {
+    await tentar('entrada-nova', page, async () => {
+      for (const largura of LARGURAS) {
+        for (const tema of TEMAS) {
+          await carregar(page, '/almoxarifado/entradas/nova')
+          await ajustar(page, largura, tema)
+          await page.getByLabel('Acervo legado').check()
+          if (ativa('entrada-nova-1')) await passoDaEntrada(page, 'entrada-nova-1', largura, tema)
+          await page.getByRole('button', { name: 'Avançar' }).click()
+          await page.getByRole('heading', { name: /2\. Peças/ }).waitFor()
+          const itens = page.locator('ul > li').filter({ hasText: /^Peça \d/ })
+          const primeiro = itens.nth(0)
+          await escolherNoCombobox(primeiro, page, /Variante/, 'Beca')
+          await escolherNoSelect(primeiro, page, /Condição/, 'Usada')
+          await escolherNoCombobox(primeiro, page, /Local/, 'Arara')
+          await primeiro.getByLabel(/Quantidade/).fill('2')
+          await primeiro.getByLabel('As peças já têm etiqueta').check()
+          await primeiro.getByLabel('Códigos das etiquetas').fill('AC-0900\nAC-0901')
+          await page.getByRole('button', { name: 'Adicionar peça' }).click()
+          const segundo = itens.nth(1)
+          await escolherNoCombobox(segundo, page, /Variante/, 'Faixa')
+          await escolherNoSelect(segundo, page, /Condição/, 'Nova')
+          await escolherNoCombobox(segundo, page, /Local/, 'Caixa')
+          await segundo.getByLabel(/Quantidade/).fill('10')
+          if (ativa('entrada-nova-2')) await passoDaEntrada(page, 'entrada-nova-2', largura, tema)
+          await page.getByRole('button', { name: 'Avançar' }).click()
+          await page.getByRole('heading', { name: /3\. Conferência/ }).waitFor()
+          if (ativa('entrada-nova-3')) await passoDaEntrada(page, 'entrada-nova-3', largura, tema)
+        }
+      }
+    })
+  }
+  if (ativa('entrada-erro')) {
+    await tentar('entrada-erro', page, async () => {
+      for (const largura of LARGURAS) {
+        for (const tema of TEMAS) {
+          await carregar(page, '/almoxarifado/entradas/nova')
+          await ajustar(page, largura, tema)
+          await page.getByLabel('Acervo legado').check()
+          await page.getByRole('button', { name: 'Avançar' }).click()
+          await page.getByRole('heading', { name: /2\. Peças/ }).waitFor()
+          // O primeiro item já nasce com condição; o segundo, no lote legado, nasce vazio e
+          // fica assim de propósito: o legado exige a avaliação de cada peça.
+          const itens = page.locator('ul > li').filter({ hasText: /^Peça \d/ })
+          await escolherNoCombobox(itens.nth(0), page, /Variante/, 'Beca')
+          await escolherNoCombobox(itens.nth(0), page, /Local/, 'Arara')
+          await page.getByRole('button', { name: 'Adicionar peça' }).click()
+          await escolherNoCombobox(itens.nth(1), page, /Variante/, 'Faixa')
+          await escolherNoCombobox(itens.nth(1), page, /Local/, 'Caixa')
+          await itens
+            .nth(1)
+            .getByLabel(/Quantidade/)
+            .fill('5')
+          await page.getByRole('button', { name: 'Avançar' }).click()
+          await page.getByText('Informe a condição').first().waitFor({ timeout: 4_000 })
+          await passoDaEntrada(page, 'entrada-erro', largura, tema)
+        }
+      }
+    })
+  }
+}
+
+async function telasImportar(page) {
+  const arquivoOk = join(raiz, 'scripts', 'capturas', 'importar-ok.csv')
+  const arquivoErros = join(raiz, 'scripts', 'capturas', 'importar-erros.csv')
+  const fluxo = (nome, arquivo, aoFim) => async () => {
+    if (!ativa(nome)) return
+    await tentar(nome, page, async () => {
+      for (const largura of LARGURAS) {
+        for (const tema of TEMAS) {
+          await carregar(page, '/almoxarifado/entradas/importar')
+          await ajustar(page, largura, tema)
+          await page.locator('#arquivo-csv').setInputFiles(arquivo)
+          await pausa(page, 400)
+          await aoFim()
+          await pausa(page, 600)
+          await capturar(page, nome, largura, tema)
+        }
+      }
+    })
+  }
+  const verPrevia = async () => {
+    await page.getByRole('button', { name: 'Ver prévia' }).click()
+    await page.getByText('Linhas lidas').waitFor({ timeout: 15_000 })
+  }
+  await fluxo('importar-1', arquivoOk, async () => undefined)()
+  await fluxo('importar-previa-erros', arquivoErros, verPrevia)()
+  await fluxo('importar-previa-ok', arquivoOk, verPrevia)()
+}
+
+async function expandirArvore(page) {
+  for (let i = 0; i < 12; i += 1) {
+    const fechado = page.locator('[role="treeitem"][aria-expanded="false"]').first()
+    if ((await fechado.count()) === 0) return
+    await fechado.locator('span').first().click()
+    await pausa(page, 120)
+  }
+}
+
+async function telasLocais(page, papel) {
+  if (papel === 'atendente') {
+    await cena(page, 'locais-atendente', '/almoxarifado/locais', async () => {
+      await expandirArvore(page)
+    })
+    return
+  }
+  await cena(
+    page,
+    'locais',
+    '/almoxarifado/locais',
+    async () => {
+      await expandirArvore(page)
+      await page
+        .getByRole('treeitem', { name: /Caixa 2/ })
+        .first()
+        .click()
+      await pausa(page, 400)
+    },
+    { recarregar: true },
+  )
+  await cena(
+    page,
+    'locais-form',
+    '/almoxarifado/locais',
+    async () => {
+      await page
+        .getByRole('button', { name: /^Novo local/ })
+        .first()
+        .click()
+      await page.getByRole('dialog').waitFor()
+    },
+    { recarregar: true },
+  )
+}
+
+async function telasDemais(page) {
+  await cena(page, 'fornecedores', '/almoxarifado/fornecedores')
+  await cena(page, 'reavaliacao', '/almoxarifado/reavaliacao')
+  await cena(page, 'reavaliacao-vazia', '/almoxarifado/reavaliacao?q=zzzz')
+  await cena(
+    page,
+    'busca-codigo',
+    '/',
+    async () => {
+      await page.keyboard.press('Control+k')
+      await page.getByPlaceholder('Buscar páginas, peças e kits').fill('AC-04')
+      await page.getByRole('option').first().waitFor({ timeout: 8_000 })
+    },
+    { recarregar: true },
+  )
+  await cena(page, 'inicio-f2', '/')
+  await telasEtiquetas(page)
+}
+
+async function telasEtiquetas(page) {
+  if (!algumaAtiva(['etiquetas', 'etiquetas-impressao-21', 'etiquetas-impressao-65'])) return
+  const lote = await hrefDoPrimeiro(
+    page,
+    '/almoxarifado/entradas?tipo=LEGADO',
+    'a[href^="/almoxarifado/entradas/"]:not([href$="/nova"]):not([href$="/importar"])',
+  )
+  const id = (lote ?? '').split('/').pop()
+  const caminho = id ? `/almoxarifado/etiquetas?loteId=${id}` : '/almoxarifado/etiquetas'
+  await cena(page, 'etiquetas', caminho, async () => {
+    await page.getByRole('heading', { name: 'Etiquetas' }).waitFor()
+    await page.waitForLoadState('networkidle')
+  })
+  for (const [nome, modelo] of [
+    ['etiquetas-impressao-21', /21 por folha/],
+    ['etiquetas-impressao-65', /65 por folha/],
+  ]) {
+    if (!ativa(nome, 'etiquetas-impressao')) continue
+    await tentar(nome, page, async () => {
+      await carregar(page, caminho)
+      for (const largura of LARGURAS) {
+        for (const tema of TEMAS) {
+          await ajustar(page, largura, tema)
+          await escolherNoSelect(page, page, 'Modelo da folha', modelo)
+          await page.waitForLoadState('networkidle')
+          await page.emulateMedia({ media: 'print' })
+          await pausa(page, 600)
+          await capturar(page, nome, largura, tema, { fullPage: true })
+          await page.emulateMedia({ media: null })
+        }
+      }
+    })
+  }
+}
+
+// Rodando por partes (CAPTURAS_CENAS), as capturas das outras cenas ficam como estão.
+if (selecionadas.length === 0) rmSync(saida, { recursive: true, force: true })
 mkdirSync(saida, { recursive: true })
 
-const browser = await chromium.launch()
+const browser = await chromium.launch({
+  args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
+})
 try {
-  await telasLogin(browser)
+  if (fase === 'F2') {
+    await rodarF2(browser)
+  } else {
+    await rodarF1(browser)
+  }
+} finally {
+  await browser.close()
+}
 
-  await sessao(browser, exigir('SEED_ADMIN_EMAIL'), exigir('SEED_ADMIN_SENHA'), async (page) => {
+for (const [nome, quantas] of contagemPorCena) console.log(`  ${nome}: ${quantas}`)
+if (falhas.length > 0) {
+  console.log(`${falhas.length} cena(s) falharam:`)
+  for (const f of falhas) console.log(`  ${f.nome}: ${f.mensagem}`)
+}
+console.log(`${total} capturas geradas em ${saida}`)
+
+async function rodarF2(navegador) {
+  const extras = Object.fromEntries(
+    PAPEIS_EXTRAS.map((papel) => [
+      papel.rotulo,
+      { email: process.env[papel.email], senha: process.env[papel.senha] },
+    ]),
+  )
+  const cenasAdmin = [
+    'shell-almoxarifado',
+    'unidades',
+    'unidades-filtros',
+    'unidades-vazio-filtrado',
+    'unidades-erro',
+    'unidades-carregando',
+    'unidade-linha-do-tempo',
+    'unidade-dados',
+    'unidade-fotos',
+    'unidade-baixada',
+    'mudar-condicao',
+    'restaurar',
+    'baixa',
+    'movimentacao-vazia',
+    'movimentacao-leitura',
+    'movimentacao-quantidade',
+    'movimentacao-camera',
+    'saldos',
+    'saldo-detalhe',
+    'entradas',
+    'entrada-detalhe',
+    'entrada-nova-1',
+    'entrada-nova-2',
+    'entrada-nova-3',
+    'entrada-erro',
+    'importar-1',
+    'importar-previa-erros',
+    'importar-previa-ok',
+    'locais',
+    'locais-form',
+    'fornecedores',
+    'reavaliacao',
+    'reavaliacao-vazia',
+    'etiquetas',
+    'etiquetas-impressao-21',
+    'etiquetas-impressao-65',
+    'busca-codigo',
+    'inicio-f2',
+  ]
+  if (algumaAtiva(cenasAdmin)) {
+    await sessao(
+      navegador,
+      exigir('SEED_ADMIN_EMAIL'),
+      exigir('SEED_ADMIN_SENHA'),
+      async (page) => {
+        await shellAlmoxarifado(page, '')
+        await telasUnidades(page, 'admin')
+        await telasMovimentacao(page)
+        await telasSaldosEEntradas(page)
+        await telasLocais(page, 'admin')
+        await telasDemais(page)
+      },
+    )
+  }
+  const almoxarife = extras.almoxarife
+  if (
+    ativa('shell-almoxarifado-almoxarife', 'shell-almoxarifado') &&
+    almoxarife?.email &&
+    almoxarife.senha
+  ) {
+    await sessao(navegador, almoxarife.email, almoxarife.senha, async (page) => {
+      await shellAlmoxarifado(page, 'almoxarife')
+    })
+  }
+  const atendente = extras.atendente
+  if (
+    algumaAtiva([
+      'shell-almoxarifado-atendente',
+      'shell-almoxarifado',
+      'unidade-atendente',
+      'locais-atendente',
+    ]) &&
+    atendente?.email &&
+    atendente.senha
+  ) {
+    await sessao(navegador, atendente.email, atendente.senha, async (page) => {
+      await shellAlmoxarifado(page, 'atendente')
+      await telasUnidades(page, 'atendente')
+      await telasLocais(page, 'atendente')
+    })
+  }
+}
+
+async function rodarF1(navegador) {
+  await telasLogin(navegador)
+
+  await sessao(navegador, exigir('SEED_ADMIN_EMAIL'), exigir('SEED_ADMIN_SENHA'), async (page) => {
     await telasShell(page, '')
     await telasUsuarios(page)
     await telasCatalogo(page)
@@ -290,7 +964,7 @@ try {
       console.log(`Papel ${papel.rotulo} sem credencial no .env: capturas puladas.`)
       continue
     }
-    await sessao(browser, email, senha, async (page) => {
+    await sessao(navegador, email, senha, async (page) => {
       await telasShell(page, papel.rotulo)
       if (papel.rotulo === 'atendente') {
         await cena(page, 'variantes-atendente', '/catalogo/variantes')
@@ -303,8 +977,4 @@ try {
       }
     })
   }
-} finally {
-  await browser.close()
 }
-
-console.log(`${total} capturas geradas em ${saida}`)
