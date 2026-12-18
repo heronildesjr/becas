@@ -152,3 +152,71 @@ Como testar manualmente:
 12. `pnpm capturas` gera as capturas em `docs/criticas/capturas/F1/`.
 
 Suposições [REVISAR]: D-040 (papéis do catálogo), D-041 (condições e padrão USADA), D-042 (toda variante tem tamanho), D-043 (coluna de chave), D-044 (cor em texto livre), D-045 (sem exclusão física), D-046 (grade e kit como agregados), D-047 (regras do item de kit), D-048 (diferenças em relação ao CONTEXT §4.3), D-049 (limiares de reavaliação), D-050 (medidas em cm), D-051 (contrato do catálogo), D-052 (invariantes no service), D-055 (seed de exemplo), D-057 (rastreio livre na F1).
+
+## Fase F2: Almoxarifado
+
+Entregue:
+- `@becas/shared`: tabela de transições de status e condição como fonte única (21 linhas), código da unidade com dígito verificador, reconstrução do estoque a partir do livro, regras do CSV, dinheiro em centavos, data do negócio e permissões do almoxarifado.
+- API (`/api/almoxarifado/*` e `/api/arquivos/*`):
+  - migrations `0006_almoxarifado` (gerada), `0007_almoxarifado_checks` e `0008_almoxarifado_correcao_baixa` (SQL manual, CHECK `qtd >= 0` e regras de condição);
+  - `AlmoxarifadoService.movimentar()` como único ponto de escrita do estoque, com os 14 tipos de movimento, tudo ou nada e erro por peça; guarda estática em `tools/verificacoes` proíbe escrita fora dele;
+  - concorrência: transação serializável, travas em ordem fixa, nova tentativa automática e CHECK como rede (D-065);
+  - entradas por lote (compra e acervo legado), importação por CSV em dois passos com idempotência, correção de baixa pela API;
+  - locais em árvore, fornecedores, consultas de unidades, saldos, movimentos e fila de reavaliação;
+  - fotos no MinIO com URL assinada pela própria API;
+  - bloqueio da troca de rastreio de tipo que já teve movimento (D-057, D-082);
+  - verificação de consistência movimentos x projeção em todo teste do almoxarifado e no script `estoque:verificar`;
+  - seed de exemplo ligado por `SEED_ALMOXARIFADO_EXEMPLO`.
+- `@becas/ui`: abas, interruptor, popover, campo de escolha com busca, abas e seções de detalhe, campos de data e dinheiro, recarga visível na lista, estilos de impressão; diálogos abertos por menu devolvem o foco ao gatilho.
+- Admin: grupo Almoxarifado com unidades e ficha com linha do tempo, movimentos com motivo e foto, baixa, movimentação em lote por leitor USB ou câmera, saldos por variante, entradas com assistente, importação de CSV, locais, fornecedores, fila de reavaliação, etiquetas com QR e Code 128 em 4 modelos de folha; almoxarifado na busca (inclusive por código) e no Início.
+- Contratos em `docs/planos/F2-contrato-api.md` e `F2-contrato-ui.md`.
+
+Validação: `pnpm -r typecheck && pnpm -r lint && pnpm -r test && pnpm -r build` e `pnpm --filter @becas/api estoque:verificar`, verdes (exit 0), rodados pela sessão principal depois das correções. Testes:
+
+| Pacote | Testes |
+|---|---|
+| shared | 255 |
+| ui | 196 |
+| api | 512 (integração em Postgres real e MinIO) |
+| admin | 386 |
+| verificacoes (fronteira e escrita do estoque) | 7 |
+| **Total** | **1356** |
+
+Estoque de desenvolvimento: "Estoque consistente: 53 unidades e 165 movimentos conferidos." Build do admin em produção: `index` de 797 kB (250 kB gzip).
+
+Decisões registradas: D-060 a D-089.
+
+Revisão de código (agente `revisor`), em dois momentos:
+- **Ponto de controle do motor (B1 a B9):** nenhum P0 nem P1; 3 P2 (ajuste de inventário escolhia a regra errada; erro de operação em lote não apontava a peça; testes não provavam a nova tentativa) e 11 P3. Todos corrigidos antes de seguir (F2-REV-01 a 14).
+- **Fase inteira:** nenhum P0 nem P1; 7 P2 e 9 P3 (F2-REV-15 a 30). Corrigidos: câmera ligada quando o detector falha e lendo em aba escondida, lista de leitura sem bloqueio de saída, Enter da busca tomado pela leitura de código, lote de origem chegando ao atendente pela API, verificação de estoque sem foto única do banco, telas do almoxarifado no pacote principal, e os P3. F2-REV-29 (fotos órfãs) foi para o `EVOLUCOES.md`.
+
+Crítica de UI (§1.9):
+- **Nota:** 27/40 (Bom), no commit `49c5502`, antes das correções. Relatórios em `docs/criticas/F2-resumo.md`, um arquivo por grupo de telas.
+- **Achados:** 0 P0, 2 P1, 22 P2, 56 P3.
+- **Corrigidos na fase (D-089):** os 2 P1 (lote legado herdava a condição "Nova"; foco perdido ao fechar diálogo aberto por menu), 20 dos 22 P2 (vazamento e rolagem no celular por grade sem coluna base, com regra nova no teste de design system; "Avançar" com erro sem foco; movimentação que não dizia por que travava; importação com campo de arquivo em inglês, erros técnicos e sem região viva; ficha com ações sem hierarquia; entre outros) e 32 P3. Conferidos com Playwright.
+- **Adiados:** F2-SHELL-01 e F2-FICHA-02 e 24 P3, no `EVOLUCOES.md`.
+
+Fora do previsto / pendente:
+- **Build do admin saía em modo de desenvolvimento** desde a F0, porque o Vite lia `NODE_ENV=development` do `.env` da raiz. Corrigido com `apps/admin/scripts/build.mjs` (D-088); o pacote principal caiu de 1.185 kB para 797 kB.
+- **Produção exige novas variáveis:** `S3_ENDPOINT`, `S3_ACCESS_KEY` e `S3_SECRET_KEY` (fotos). Conferir no compose de deploy (F4).
+- **Correção de baixa:** a API aceita (`corrigeBaixaId`, D-084); a ação na tela foi cortada (F2-FICHA-02).
+- **Fila de reavaliação** conta só peças no almoxarifado (D-086); peça alugada entra quando volta.
+- **Menu:** com o grupo Almoxarifado, os três papéis passam a ver os grupos recolhidos. A regra não mudou e segue para decisão do usuário (F1-SHELL-01, D-078).
+- **Banco de dev:** recebeu o seed do almoxarifado e movimentos feitos nas verificações no navegador (um lote 4 de teste, transferências e uma mudança de condição); a verificação de consistência está verde.
+- **Não verificável sem aparelho:** leitor USB real, câmera lendo QR e Code 128, câmera fora de `localhost` (exige HTTPS), teclado virtual no iPhone e impressão em folha real. As medidas das etiquetas são suposição (D-072).
+- **Aviso de console em dev** do `next-themes` continua (registrado no `EVOLUCOES.md`).
+
+Como testar manualmente:
+1. `pnpm infra:up`, `pnpm db:migrate`, `pnpm --filter @becas/shared build`.
+2. Com `SEED_CATALOGO_EXEMPLO=true` e `SEED_ALMOXARIFADO_EXEMPLO=true`, `pnpm db:seed`; depois `pnpm --filter @becas/api estoque:verificar`.
+3. `pnpm iniciar` e entrar como ADMIN em `http://127.0.0.1:4711`.
+4. Almoxarifado > Entradas > Nova entrada: lote de compra com uma beca e um item por quantidade; no detalhe, imprimir as etiquetas (visualizar a impressão).
+5. Almoxarifado > Movimentação: digitar ou ler os códigos das etiquetas, escolher "Dar saída" e aplicar; depois "Retorno" para Higienização.
+6. Abrir a ficha de uma unidade: linha do tempo, mudar a condição com motivo e foto, transferir de local.
+7. Entradas > Importar CSV: baixar o modelo, enviar, conferir a prévia e importar; reenviar o mesmo arquivo dá "já importado".
+8. Saldos: abrir uma variante por quantidade e transferir parte do saldo; pedir mais do que existe mostra o erro.
+9. Reavaliação: reavaliar uma peça e ver a contagem do menu cair.
+10. Entrar como ALMOXARIFE (sem baixa) e como ATENDENTE (só consulta, sem custo nem lote).
+11. `CAPTURAS_FASE=F2 pnpm capturas` gera as capturas em `docs/criticas/capturas/F2/`.
+
+Suposições [REVISAR]: D-060 a D-075, D-078, D-079, D-084 e D-086 (ver `DECISOES.md`).
