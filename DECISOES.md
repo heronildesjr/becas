@@ -1004,3 +1004,59 @@ D-001 a D-016 vêm da semente em `CONTEXT.md` §5.
 - Alternativa descartada: Corrigir só o P1
 - Fase: F4
 - Marca: -
+
+## D-125: Reserva com `origem_ref` opaco, sem chave para pedido
+
+- Decisão: A reserva guarda `origem_ref` (texto não vazio) dizendo quem a pediu; não há FK para pedido porque o pedido só nasce na F6. A F6 decide se troca por FK ou mantém a referência
+- Motivo: Construir a disponibilidade antes do pedido (ordem do roadmap) sem inventar o modelo do pedido agora
+- Alternativa descartada: Criar uma tabela `pedido` mínima já na F5 (antecipa escopo da F6)
+- Fase: F5
+- Marca: [REVISAR]
+
+## D-126: Na F5, só leitura por HTTP; reservar, confirmar e liberar são métodos do service
+
+- Decisão: Rota nova só `GET /api/disponibilidade`. `reservar`, `reservarOuFalhar`, `confirmar` e `liberar` ficam no `DisponibilidadeService`, exportado pelo módulo, para os pedidos (F6) e o portal (F8)
+- Motivo: Uma rota de escrita sem pedido criaria reservas sem dono, que ninguém libera
+- Alternativa descartada: `POST /api/reservas` genérico
+- Fase: F5
+- Marca: -
+
+## D-127: Período de bloqueio calculado na reserva e gravado nela
+
+- Decisão: `inicio = retirada − prepDias` e `fim = devolucao + higienizacaoDias`, dias inclusivos, com os buffers do tipo no momento da reserva, gravados em `reserva.inicio` e `reserva.fim`
+- Motivo: Mudar o buffer do tipo depois não pode encolher nem esticar reservas já aceitas, e o índice GiST filtra pelo período sem recalcular
+- Alternativa descartada: Recalcular o período a cada consulta com o buffer atual
+- Fase: F5
+- Marca: -
+
+## D-128: Livre por nível de condição, exato (Hall com níveis aninhados)
+
+- Decisão: Cada reserva grava a condição mínima efetiva. Para uma demanda que exige `L`, num dia, `livre(L) = max(0, min sobre os níveis l de L até o pior de U(≥l) − R(≥l))`. A decomposição por condição exata alimenta os montáveis na data
+- Motivo: Somar tudo superestima (quem exige NOVA não usa USADA); descontar pelo pior caso subestima. Com níveis aninhados, a condição de Hall é exata
+- Alternativa descartada: Capacidade única por variante, sem condição; alocar unidades concretas já na reserva
+- Fase: F5
+- Marca: [REVISAR]
+
+## D-129: Sem tela na F5
+
+- Decisão: A disponibilidade entra só no domínio, na API e no recorte `DATA` dos montáveis (por query). As telas que consultam vêm com os pedidos (F6) e o calendário (F7)
+- Motivo: Uma tela de consulta solta, sem pedido, seria refeita na F6
+- Alternativa descartada: Tela "Consultar disponibilidade" no admin
+- Fase: F5
+- Marca: -
+
+## D-130: Trava consultiva por variante e negativa gravada na mesma transação, que confirma
+
+- Decisão: `reservar` começa com `pg_advisory_xact_lock(hashtextextended('becas:reserva:' || variante_id, 0))` por variante, em ordem de id, em READ COMMITTED. Se algum item não cabe, grava as `demanda_negada` e confirma a transação sem reserva nenhuma (resultado discriminado, sem exceção)
+- Motivo: N pedidos paralelos pela última peça dão exatamente 1 sucesso (testado com e sem a trava); a ordem fixa evita deadlock; a negativa não pode sumir num rollback (RN-09)
+- Alternativa descartada: SERIALIZABLE com repetição (a negativa precisaria de outra transação); `SELECT ... FOR UPDATE` nas unidades (não cobre peças por quantidade)
+- Fase: F5
+- Marca: -
+
+## D-131: Limites de datas da reserva
+
+- Decisão: `retirada` de hoje (fuso do negócio) até hoje + 730 dias; `devolucao >= retirada`; no máximo 90 dias entre elas; hold padrão de 15 minutos (`LIMITES_RESERVA` em `packages/shared`)
+- Motivo: Barra datas digitadas erradas (ano trocado) e mantém o cálculo por dia limitado
+- Alternativa descartada: Sem limite superior
+- Fase: F5
+- Marca: [REVISAR]

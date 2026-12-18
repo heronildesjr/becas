@@ -166,3 +166,8 @@ a fase em que surgiu ou o ID da crítica de UI que o gerou.
 - Legenda de "Abaixo do mínimo" diferente entre Início e Painel. Origem: F4-CONSIST-07.
 - Detector: 5 `straggler` e 1 `nested-cards` em 390. Origem: F4-UI-05.
 - Voltar do navegador para a lista filtrada deixa o foco no `body`. Origem: F4-A11Y-05.
+- Peça em `SEPARADA` ou `EM_USO` por saída manual conta como capacidade e nenhuma reserva a ocupa; some quando a F6 gerar as saídas pelo pedido. Origem: F5.
+- `movimentar()` não toma a trava da reserva: se a capacidade cai depois de reservar (peça em manutenção, baixa), a reserva fica em overbooking, que a consulta mostra com `livre` zero. Avaliar um alerta de overbooking no painel. Origem: F5.
+- Telas da disponibilidade (consulta no pedido, calendário, heatmap) ficam para a F6 e a F7 (D-129). Origem: F5.
+- Calendário próprio no `DateField` (acima, marcado "F4", depois "F5"): a F5 não teve tela (D-129); o primeiro intervalo de datas na tela chega com o pedido (F6). Origem: F5.
+- Reservas e alocações liberadas e holds expirados ficam no banco para sempre; avaliar expurgo ou arquivo quando o volume pedir. Origem: F5.

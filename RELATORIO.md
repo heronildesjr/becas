@@ -343,3 +343,47 @@ Como testar manualmente:
 4. `docker compose -p becas-teste ... down -v` ao fim (só no projeto de teste).
 
 Suposições [REVISAR]: D-118 (variante de borda e porta no loopback), D-120 (destino externo, horário e retenção do backup) e D-123 (credencial root do MinIO).
+
+## Fase F5: Disponibilidade
+
+Entregue:
+- `packages/shared/src/disponibilidade/`: período de bloqueio (RN-02, dias inclusivos), livre por nível de condição (D-128) e por dia, avaliação de uma demanda com o primeiro dia sem vaga, montáveis numa data, schemas e limites de datas (D-131), permissão de consulta.
+- Montáveis com o recorte `DATA` (`GET /api/estoque/montaveis?data=`): peças aptas menos as reservas que bloqueiam o dia.
+- Banco: `0012_disponibilidade` (`reserva`, `alocacao_unidade`, `demanda_negada`) e `0013_disponibilidade_sql` (manual: `btree_gist`, exclusion constraint que impede a mesma unidade em duas alocações ativas que se cruzam, CHECKs de quantidade, datas, condição, origem e liberação, índice GiST do período das reservas ativas).
+- `DisponibilidadeService`: `consultar`, `reservar` (resultado discriminado), `reservarOuFalhar` (409 `itens.N.qtd`), `confirmar` (hold expirado passa de novo pela checagem) e `liberar` (desativa as alocações junto). Trava consultiva por variante em ordem de id e negativa gravada na transação que confirma (D-130). Hold expira por filtro no `now()` do banco, sem job (RN-05).
+- `GET /api/disponibilidade` para ADMIN, ALMOXARIFE e ATENDENTE; sem rota de escrita (D-126) e sem tela (D-129).
+- Guarda estática `tools/verificacoes/escrita-disponibilidade.test.mjs`: só o módulo da disponibilidade escreve nas três tabelas, e o almoxarifado não o importa.
+
+Validação: `pnpm -r typecheck && pnpm -r lint && pnpm -r test && pnpm -r build`, verde (exit 0); `estoque:verificar` consistente no banco de desenvolvimento (53 unidades, 176 movimentos).
+
+| Pacote | Testes |
+|---|---|
+| shared | 389 |
+| ui | 215 |
+| api | 731 (integração em Postgres real e MinIO) |
+| admin | 465 |
+| verificacoes (fronteira, escrita do estoque, escrita da disponibilidade e deploy) | 16 |
+| **Total** | **1816** |
+
+Testes obrigatórios da fase:
+- Bordas de período e buffers: unitários do período e do livre por dia, e integração com reservas adjacentes (cabem) e de um dia de cruzamento (não cabem).
+- Concorrência: 4 rodadas de 8 reservas paralelas pela última peça, exatamente 1 sucesso e 7 negativas por rodada; 3 peças com pedidos de 2; pedidos de duas variantes em ordem cruzada, sem deadlock. Conferido que, sem a trava, os testes falham.
+- Hold expirado deixa de contar sem job (expiração forçada no banco) e, ao confirmar, passa pela checagem de novo.
+- Peça em MANUTENCAO ou abaixo da condição mínima reduz a capacidade; variante inativa responde com capacidade zero.
+- Constraints direto por SQL: sobreposição recusada, adjacente aceita, inativa não conta, CHECKs da reserva.
+
+Decisões registradas: D-125 a D-131.
+
+Crítica de UI: não se aplica, a fase não tem tela (D-129).
+
+Fora do previsto / pendente:
+- O teste dos montáveis na data ficou em `test/disponibilidade-montaveis.int.test.ts`, e não em `estoque-montaveis.int.test.ts` como no plano.
+- Limitações escritas no `EVOLUCOES.md`: peça em saída manual conta como capacidade até a F6; `movimentar()` não toma a trava da reserva, então uma queda de capacidade depois de reservar vira overbooking visível só na consulta; reservas liberadas ficam no banco.
+- A `alocacao_unidade` existe com a constraint testada, mas só a F6 aloca unidades concretas.
+
+Como testar manualmente:
+1. `pnpm --filter @becas/api dev` com o banco de desenvolvimento.
+2. Entrar como ATENDENTE e abrir `GET /api/disponibilidade?varianteId=<id>&retirada=<AAAA-MM-DD>&devolucao=<AAAA-MM-DD>`: período com os buffers, capacidade, livre e livre por dia.
+3. `GET /api/estoque/montaveis?data=<AAAA-MM-DD>`: cada cor traz `recortes.DATA`.
+
+Suposições [REVISAR]: D-125 (`origem_ref` opaco no lugar do pedido), D-128 (livre por nível de condição) e D-131 (limites de datas).
