@@ -42,3 +42,11 @@ export {
   ReabrirContagemDialog,
 } from './components/acoes-da-contagem-dialogos'
 export { Divergencias, ItemDivergente } from './components/divergencias'
+export { useBlocoPainel, useMontaveis, useResumoEstoque } from './api/painel.api'
+export {
+  corEscolhida,
+  kitEscolhido,
+  textoDoGargalo,
+  textoDoTotal,
+} from './lib/apresentacao-montaveis'
+export { AbaComposicao } from './components/aba-composicao'
