@@ -503,7 +503,11 @@ async function telasUnidades(page, papel) {
       'mudar-condicao',
       caminho,
       async () => {
-        await page.getByRole('button', { name: 'Mudar condição', exact: true }).first().click()
+        // Na fila de reavaliação a ação primária da ficha se chama "Reavaliar".
+        await page
+          .getByRole('button', { name: /^(Reavaliar|Mudar condição)$/ })
+          .first()
+          .click()
         const dialogo = page.getByRole('dialog')
         await dialogo.waitFor()
         await escolherNoSelect(dialogo, page, 'Condição agora', undefined, -1)
@@ -538,7 +542,8 @@ async function telasUnidades(page, papel) {
       'restaurar',
       caminho,
       async () => {
-        await page.getByRole('button', { name: 'Restaurar', exact: true }).first().click()
+        await page.getByRole('button', { name: 'Mais ações' }).click()
+        await page.getByRole('menuitem', { name: 'Restaurar' }).click()
         await page.getByRole('dialog').waitFor()
       },
       { recarregar: true },
