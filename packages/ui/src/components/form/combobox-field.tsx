@@ -181,7 +181,7 @@ function Seletor({
             className={cn(
               inputClassName,
               // Até duas linhas: no celular o fim do nome (tamanho e cor) não pode sumir.
-              'flex h-auto min-h-8 items-center justify-between gap-2 py-1 text-left pointer-coarse:min-h-10',
+              'flex h-auto min-h-8 items-center justify-between gap-2 py-1 text-left pointer-coarse:h-auto pointer-coarse:min-h-10',
               podeLimpar && rotulo !== undefined ? 'pr-14' : 'pr-8',
             )}
           >

@@ -6,4 +6,4 @@ Conferido e sem achado: `DataList` com busca, filtro de situação e ordenação
 
 | ID | P | H | Onde | O quê | Correção | Situação |
 |---|---|---|---|---|---|---|
-| F2-FORNECEDORES-01 | P3 | 6, IA | `fornecedores-page.tsx`; `fornecedores-1440-claro` | A coluna Lotes é só um número: para ver as entradas de um fornecedor é preciso ir a Entradas e escolher o filtro à mão | O número como link para `/almoxarifado/entradas?fornecedorId=<id>` | Aberto |
+| F2-FORNECEDORES-01 | P3 | 6, IA | `fornecedores-page.tsx`; `fornecedores-1440-claro` | A coluna Lotes é só um número: para ver as entradas de um fornecedor é preciso ir a Entradas e escolher o filtro à mão | O número como link para `/almoxarifado/entradas?fornecedorId=<id>` | Corrigido em 920f063 |
