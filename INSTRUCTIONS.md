@@ -141,21 +141,6 @@ Como aplicar:
 - Achados **P0 e P1** são corrigidos na própria fase, antes da validação do §1.2. **P2 e P3** vão para `EVOLUCOES.md` com o ID da crítica.
 - Ao fim do Bloco P1 (F4) e da F10, uma crítica geral do admin inteiro com `impeccable` + `heuristic-evaluation`.
 
-### 1.10 Divisão de modelos (padrão do projeto)
-
-| Papel | Modelo | Agente (`.claude/agents/`) | Faz |
-|---|---|---|---|
-| Advisor / revisor | **Opus** | sessão principal + `revisor` | Orquestra as fases, revisa planos e diffs, decide o que é P0/P1, confere validação antes de fechar a fase |
-| Planejamento | **Fable** | `planejador` | Plano de cada fase: arquivos, schema, contratos, ordem dos commits, riscos |
-| Escrita de código | **Sonnet** | `escritor` | Implementa o plano aprovado: código, testes, migrations, correções da crítica de UI |
-| Comandos simples | **Haiku** | `leitor` | Listar diretórios, ler/contar arquivos, rodar comandos de leitura e cálculos básicos, resumir saídas |
-
-Fluxo por fase: `planejador` (Fable) escreve o plano → Opus revisa → `escritor` (Sonnet) implementa → Opus revisa o diff, roda a validação (§1.2) e a crítica de UI (§1.9). Tarefas mecânicas de leitura vão para o `leitor` (Haiku), nunca para Opus ou Sonnet.
-
-Divisão da leitura antes do plano:
-- **Leitura mecânica, com o `leitor` (Haiku):** listar pastas, conferir se arquivos existem, contar, levantar versões, portas e estado do git. O resultado vai pronto no pedido ao `planejador`, que não repete esse levantamento.
-- **Leitura para decidir, com o `planejador` (Fable):** ler código, documentos e o repositório de referência do §1.8 para escolher o que fazer e como adaptar. Essa leitura não é resumida pelo Haiku, porque o resumo perde os detalhes de que o plano depende.
-
 ---
 
 ## 2. Roteiro
