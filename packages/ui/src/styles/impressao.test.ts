@@ -21,6 +21,10 @@ describe('tema de impressão', () => {
     expect(impressao).toContain('print-color-adjust: exact')
   })
 
+  it('tem o papel claro para a prévia da folha', () => {
+    expect(css).toContain('@utility papel-claro')
+  })
+
   it('tem o utilitário da área de impressão', () => {
     expect(css).toContain('@utility area-de-impressao')
   })

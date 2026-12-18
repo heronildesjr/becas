@@ -52,11 +52,33 @@ export {
 } from './lib/filtros-saldos'
 export { MovimentacaoPorQuantidade } from './components/movimentacao-por-quantidade'
 export { useResumoAlmoxarifado } from './api/resumo.api'
-export {
-  contagemCurta,
-  descreverLimiar,
-  descreverPendentes,
-  nomeDoItemComContagem,
-  vizinhoNaFila,
-} from './lib/reavaliacao'
+export { contagemCurta, nomeDoItemComContagem } from './lib/contador-menu'
+export { descreverLimiar, descreverPendentes, vizinhoNaFila } from './lib/reavaliacao'
 export { TEXTO_REAVALIAR_DEPOIS, podeReavaliar } from './lib/reavaliacao'
+export { useUnidadesParaEtiquetas } from './api/unidades.api'
+export { FolhaDeEtiquetas, type EtiquetaParaImprimir } from './components/folha-de-etiquetas'
+export { OpcoesDeEtiqueta } from './components/opcoes-de-etiqueta'
+export { Etiqueta } from './components/etiqueta'
+export { gerarImagens } from './lib/codigo-svg'
+export { useGeradorDeCodigos } from './lib/use-gerador-de-codigos'
+export {
+  LIMITE_DE_ETIQUETAS,
+  escalaDaPrevia,
+  expandirCopias,
+  incluiBarras,
+  normalizarInicio,
+  resumirImpressao,
+  type ModeloDeFolha,
+} from './lib/etiquetas-layout'
+export {
+  PADROES_DE_FILTRO_DE_ETIQUETAS,
+  lerOrigem,
+  origemTemConsulta,
+} from './lib/etiquetas-origem'
+export {
+  CHAVE_PREFERENCIAS_DE_ETIQUETAS,
+  comDeslocamento,
+  deslocamentoDoModelo,
+  interpretarPreferencias,
+  type PreferenciasDeEtiquetas,
+} from './lib/etiquetas-preferencias'

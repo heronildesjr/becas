@@ -13,17 +13,6 @@ export function descreverPendentes(total: number): string {
   return `${pluralizar(total, 'peça esperando', 'peças esperando')} reavaliação`
 }
 
-/** Texto lido por leitor de tela para o item do menu: "Reavaliação, 3 pendentes". */
-export function nomeDoItemComContagem(rotulo: string, total: number): string {
-  if (total === 0) return rotulo
-  return `${rotulo}, ${pluralizar(total, 'pendente', 'pendentes')}`
-}
-
-/** O que deixa de ser mostrado quando é "99+": o número de verdade vai no nome acessível. */
-export function contagemCurta(total: number): string {
-  return total > 99 ? '99+' : String(total)
-}
-
 /**
  * Para onde o foco vai quando a linha reavaliada sai da fila: a seguinte; no fim da lista, a
  * anterior; sem mais ninguém, `null` (a tela leva o foco ao conteúdo).

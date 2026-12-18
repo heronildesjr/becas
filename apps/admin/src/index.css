@@ -1,1 +1,8 @@
 @import '@becas/ui/theme.css';
+
+/* O aviso (toast) não vai ao papel. */
+@media print {
+  [data-sonner-toaster] {
+    display: none;
+  }
+}

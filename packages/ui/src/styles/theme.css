@@ -397,3 +397,16 @@
     background: transparent;
   }
 }
+
+/*
+ * Papel: a prévia de uma folha impressa é sempre clara, qualquer que seja o tema da tela. Os
+ * tokens neutros voltam aos do tema claro dentro do elemento (as etiquetas saem iguais no escuro).
+ */
+@utility papel-claro {
+  --background: oklch(1 0 0);
+  --foreground: oklch(0 0 0);
+  --muted-foreground: oklch(0.35 0 0);
+  --border: oklch(0 0 0 / 25%);
+  background-color: var(--background);
+  color: var(--foreground);
+}

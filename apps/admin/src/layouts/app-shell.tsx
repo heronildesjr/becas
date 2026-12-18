@@ -70,18 +70,18 @@ export function AppShell() {
     <div
       className={
         recolhida
-          ? 'grid min-h-svh grid-cols-1 md:grid-cols-[3.5rem_1fr]'
-          : 'grid min-h-svh grid-cols-1 md:grid-cols-[16rem_1fr]'
+          ? 'grid min-h-svh grid-cols-1 md:grid-cols-[3.5rem_1fr] print:block'
+          : 'grid min-h-svh grid-cols-1 md:grid-cols-[16rem_1fr] print:block'
       }
     >
       <a
         href="#conteudo"
-        className="sr-only z-50 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+        className="sr-only z-50 rounded-md print:hidden bg-primary px-3 py-2 text-sm font-medium text-primary-foreground focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
       >
         Pular para o conteúdo
       </a>
 
-      <div className="sticky top-0 hidden h-svh flex-col border-r bg-sidebar md:flex">
+      <div className="sticky top-0 hidden h-svh flex-col border-r bg-sidebar md:flex print:hidden">
         <div className="flex h-14 shrink-0 items-center justify-between gap-2 border-b px-3">
           {!recolhida && <Marca className="truncate" />}
           <Tooltip>
@@ -108,7 +108,7 @@ export function AppShell() {
       </div>
 
       <div className="flex min-w-0 flex-col">
-        <header className="sticky top-0 z-30 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center gap-2 border-b bg-background px-4 pt-[env(safe-area-inset-top)]">
+        <header className="sticky top-0 z-30 flex print:hidden h-[calc(3.5rem+env(safe-area-inset-top))] items-center gap-2 border-b bg-background px-4 pt-[env(safe-area-inset-top)]">
           <Sheet open={menuAberto} onOpenChange={setMenuAberto}>
             <SheetTrigger asChild>
               <Button variant="ghost" size="icon" className="md:hidden" aria-label="Abrir o menu">
@@ -168,8 +168,8 @@ export function AppShell() {
           </div>
         </header>
 
-        <main id="conteudo" tabIndex={-1} className="flex-1 p-4 outline-none md:p-6">
-          <div className="mx-auto w-full max-w-6xl">
+        <main id="conteudo" tabIndex={-1} className="flex-1 p-4 outline-none md:p-6 print:p-0">
+          <div className="mx-auto w-full max-w-6xl print:max-w-none">
             <Outlet />
           </div>
         </main>

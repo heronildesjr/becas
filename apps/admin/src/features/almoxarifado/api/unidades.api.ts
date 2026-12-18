@@ -7,6 +7,13 @@ import {
   type UnidadeResumo,
 } from '@becas/shared'
 import { http } from '@/lib/http'
+import {
+  chaveDaOrigem,
+  codigosNaoEncontrados,
+  emBlocos,
+  origemTemConsulta,
+  type OrigemDeEtiquetas,
+} from '../lib/etiquetas-origem'
 import type { ParamsLista } from './consulta'
 
 const listaSchema = paginadoSchema(unidadeResumoSchema)
@@ -63,4 +70,71 @@ export function buscarUnidadePorCodigo(codigo: string): Promise<UnidadeResumo> {
     `/almoxarifado/unidades/por-codigo/${encodeURIComponent(codigo)}`,
     unidadeResumoSchema,
   )
+}
+
+export interface UnidadesParaEtiquetas {
+  itens: UnidadeResumo[]
+  /** Total que a consulta tem (pode passar do que foi carregado, que para no limite). */
+  total: number
+  /** Só em consulta por códigos: o que foi pedido e não veio (não existe ou foi baixado). */
+  naoEncontrados: string[]
+}
+
+const TAMANHO_DA_PAGINA_DE_ETIQUETAS = 100
+
+async function paginasDe(
+  params: Record<string, string>,
+  limite: number,
+): Promise<{ itens: UnidadeResumo[]; total: number }> {
+  const itens: UnidadeResumo[] = []
+  let total = 0
+  for (let pagina = 1; itens.length < limite; pagina += 1) {
+    const r = await http.get('/almoxarifado/unidades', listaSchema, {
+      ...params,
+      sort: 'codigo',
+      pageSize: TAMANHO_DA_PAGINA_DE_ETIQUETAS,
+      page: pagina,
+    })
+    total = r.meta.total
+    itens.push(...r.data)
+    if (pagina >= r.meta.totalPages) break
+  }
+  return { itens: itens.slice(0, limite), total }
+}
+
+/**
+ * Unidades a etiquetar: por lote ou filtros (todas as páginas, até o limite) ou por códigos (em
+ * blocos de 100, na ordem pedida). A API não mostra baixadas, a não ser que o status peça.
+ */
+export function useUnidadesParaEtiquetas(origem: OrigemDeEtiquetas, limite: number) {
+  return useQuery({
+    queryKey: ['almoxarifado', 'unidades', 'etiquetas', chaveDaOrigem(origem), limite],
+    enabled: origemTemConsulta(origem),
+    queryFn: async (): Promise<UnidadesParaEtiquetas> => {
+      if (origem.tipo === 'codigos') {
+        const achadas: UnidadeResumo[] = []
+        for (const bloco of emBlocos(origem.codigos)) {
+          const r = await paginasDe({ codigos: bloco.join(',') }, bloco.length)
+          achadas.push(...r.itens)
+        }
+        const ordem = new Map(origem.codigos.map((c, i) => [c, i]))
+        achadas.sort((a, b) => (ordem.get(a.codigo) ?? 0) - (ordem.get(b.codigo) ?? 0))
+        return {
+          itens: achadas,
+          total: achadas.length,
+          naoEncontrados: codigosNaoEncontrados(origem.codigos, achadas),
+        }
+      }
+      const params: Record<string, string> = {}
+      if (origem.tipo === 'lote') params.loteId = origem.loteId
+      else {
+        if (origem.tipoPecaId) params.tipoPecaId = origem.tipoPecaId
+        if (origem.localId) params.localId = origem.localId
+        if (origem.status) params.status = origem.status
+      }
+      const r = await paginasDe(params, limite)
+      return { itens: r.itens, total: r.total, naoEncontrados: [] }
+    },
+    placeholderData: keepPreviousData,
+  })
 }
