@@ -143,3 +143,26 @@ a fase em que surgiu ou o ID da crítica de UI que o gerou.
 - Usuário de serviço no MinIO com política só do bucket `becas`, para a API e para o backup (D-123). Origem: F4.
 - Alerta ativo quando o backup fica `unhealthy` ou a API cai (hoje só aparece em `docker compose ps`). Origem: F4.
 - Teste de restauro mensal agendado: hoje é manual porque exige a chave privada, que não fica no servidor (D-120). Ideia: rodar numa máquina que guarda a chave e baixa o último backup do destino externo. Origem: F4.
+- "Peças" com três sentidos: Locais escreve "19 unidades, 101 peças", a contagem "2/19 peças" (só unidades) e o painel "159 peças" (unidades mais quantidade). Na contagem, usar "unidades" em `features/estoque/lib/contagens.ts`. Origem: F4-VOCAB-02.
+- "Em estoque" em Saldos (todas as condições, no almoxarifado) é outro conjunto que "Em estoque agora" no painel. Trocar por "No almoxarifado" na tela e na coluna do CSV de saldos no mesmo commit (a D-112 alinhou o CSV aos nomes da tela). Origem: F4-VOCAB-03.
+- Título da aba fixo em "Gestão de Becas" e foco que não se move na troca de rota (WCAG 2.4.2): título por rota, foco no h1 ou no `main` em navegação PUSH, e `onCloseAutoFocus` no `SheetContent` do menu do celular. Origem: F4-A11Y-01.
+- Descrições de página: só Alertas, Inventários e Reavaliação têm duas frases com ponto final; padronizar uma frase sem ponto. Origem: F4-CONSIST-01.
+- Início, "Becas completas agora": é o primeiro kit na primeira cor, sem dizer qual. Origem: F4-INICIO-01.
+- Grupos "Almoxarifado" e "Estoque" quase sinônimos, com as duas filas com contador em grupos diferentes; decidir junto de F1-SHELL-01 e F2-SHELL-01. Origem: F4-NAV-01.
+- Unidades com "Nova entrada" como ação primária (outro conceito). Origem: F4-CONSIST-02.
+- Ícone do botão de criar muda por tela (Plus, FolderPlus, PackagePlus, prancheta). Origem: F4-CONSIST-03.
+- "Situação" para Ativo/Inativo e para o estado do alerta; "Todos os tipos" para tipo de peça (Alertas) e tipo de entrada (Entradas). Origem: F4-VOCAB-04.
+- Ações de linha de Unidades somem conforme o status e "Visualizar" muda de posição. Origem: F4-CONSIST-04.
+- Local escrito em três formatos; um formatador único. Origem: F4-CONSIST-05.
+- Kit sem caminho para as suas becas montáveis; variante sem caminho para saldo e unidades. Origem: F4-FLUXO-01.
+- Menu do atendente com o Catálogo antes das telas da tarefa dele. Origem: F4-NAV-02.
+- Alertas: selo "Abaixo do mínimo" repetido em toda linha. Origem: F4-UI-03.
+- Início do atendente com filas em que ele não age, sem dizer quem age. Origem: F4-PAPEL-01.
+- Início do ADMIN com tudo concluído ainda sugere só "Cadastrar equipe". Origem: F4-INICIO-02.
+- Rodapé dos assistentes e do editor de kit com padrões diferentes. Origem: F4-CONSIST-06.
+- Itens do menu com contador: nome acessível sem o texto visível (`label-content-name-mismatch`). Origem: F4-A11Y-03.
+- Regiões de tabela do painel sem `rotulo` (`landmark-unique` do axe). Origem: F4-A11Y-04.
+- Alvos abaixo de 40 px no toque: "Ver" do Início, links "Lote N", "Contagem N", nome do kit e botões `sm` em 390. Origem: F4-UI-04.
+- Legenda de "Abaixo do mínimo" diferente entre Início e Painel. Origem: F4-CONSIST-07.
+- Detector: 5 `straggler` e 1 `nested-cards` em 390. Origem: F4-UI-05.
+- Voltar do navegador para a lista filtrada deixa o foco no `body`. Origem: F4-A11Y-05.

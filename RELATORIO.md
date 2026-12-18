@@ -283,3 +283,63 @@ Como testar manualmente:
 9. `CAPTURAS_FASE=F3 pnpm capturas` gera as capturas em `docs/criticas/capturas/F3/` (8 cenas dependem de haver contagem cega aberta e contagem em revisão no banco).
 
 Suposições [REVISAR]: D-090, D-092, D-093, D-095 a D-098, D-103, D-107, D-111 e D-115 (ver `DECISOES.md`), além da D-091.
+
+## Fase F4: Pacote de produção v1 (almoxarifado)
+
+Entregue:
+- `deploy/Dockerfile` com os alvos `api` (também roda migrations, criação do primeiro ADMIN e conferência do estoque) e `web` (admin estático num Caddy interno que repassa `/api`); `.dockerignore`.
+- `deploy/compose.prod.yml` (projeto `becas`: postgres, minio, migrar, api, web, backup), sem porta publicada, com healthcheck e rotação de log em todos os serviços; variantes de borda `compose.borda-rede.yml` (rede externa compartilhada com o Caddy em container) e `compose.borda-loopback.yml` (Caddy no host, porta só em 127.0.0.1); modelos `producao.env.example` e `rclone.env.example`.
+- Snippet do Caddy de borda em `deploy/caddy/becas.caddy`, para o humano aplicar.
+- Backup em `deploy/backup/`: diário, banco e fotos num arquivo cifrado com `age` (chave privada fora do servidor), manifesto de linhas, retenção local e externa, cópia fora do servidor por `rclone`, healthcheck de 26 horas; `restaurar.sh` (sempre num banco novo, conferido, troca por renomeação) e `testar-restauro.sh`.
+- Runbook em `deploy/README.md` (primeiro deploy, nova versão, rollback, backup, restauro, servidor perdido, operação) e roteiro da carga inicial do acervo em `deploy/CARGA-INICIAL.md` (levantamento, cadastro, planilha, importação, etiquetas, primeira contagem, conferências).
+- Guarda estática `tools/verificacoes/deploy.test.mjs` (sem porta publicada, log e healthcheck, variáveis no modelo do `.env`, scripts em bash com LF).
+- Crítica geral do admin (§1.9, fim do Bloco P1) em `docs/criticas/F4-geral.md`, com o script `scripts/capturas-geral.mjs`.
+
+Validação: `pnpm -r typecheck && pnpm -r lint && pnpm -r test && pnpm -r build`, verde (exit 0), depois das correções da crítica:
+
+| Pacote | Testes |
+|---|---|
+| shared | 366 |
+| ui | 215 |
+| api | 700 (integração em Postgres real e MinIO) |
+| admin | 465 |
+| verificacoes (fronteira, escrita do estoque e deploy) | 12 |
+| **Total** | **1758** |
+
+Ensaio do pacote (Docker local, projeto `becas-ensaio`, sem tocar no `becas` de desenvolvimento; resultado real de cada passo):
+1. `docker compose config` e `build` das três imagens: ok (API 1,17 GB, web 88 MB, backup 761 MB).
+2. `up --wait` com banco vazio: migrations aplicadas, todos os serviços saudáveis em 26 s.
+3. Primeiro ADMIN criado pela imagem; seed de exemplo carregado só no ensaio (`NODE_ENV=development` na execução); `verificar-estoque` consistente (52 unidades, 157 movimentos).
+4. Por um Caddy de borda de teste na rede externa: SPA e rotas profundas 200, `index` com `no-cache` e assets `immutable`; login 200, refresh com `Origin` do mesmo host 200 e de outro host 403; cookie `Secure; HttpOnly; SameSite=Strict`.
+5. IP do cliente medido com o mesmo Express e `trust proxy 2` atrás da mesma cadeia: `req.ip` é o do cliente; `X-Forwarded-For` forjado é descartado pela borda.
+6. Variante de loopback: `web` publicado só em `127.0.0.1`, saúde e SPA respondendo.
+7. Backup: arquivo cifrado (cabeçalho do age), 23 tabelas e 2 fotos, cópia para um remoto do rclone, healthcheck saudável.
+8. Teste de restauro sem a chave: recusado; com a chave: linhas e fotos conferidas, banco de teste apagado.
+9. Desastre: `down -v`, stack novo vazio, `restaurar.sh --producao --fotos`: mesmas linhas (157 movimentos, 52 unidades, 2 arquivos), estoque consistente, login com o ADMIN do backup e foto restaurada servida pela API.
+10. Migration falhando numa atualização: `up` direto derrubou a API antiga (borda em 502). O runbook passou a rodar `docker compose run --rm migrar` antes do `up`; assim a falha para ali e a API antiga segue respondendo (conferido).
+11. Agendador do backup calcula o próximo horário e encerra em 0 s no `docker stop`.
+12. Ensaio derrubado com volumes, rede, containers e imagens removidos; volumes do `becas` de desenvolvimento intactos.
+
+Decisões registradas: D-117 a D-124.
+
+Crítica de UI (§1.9, crítica geral do admin inteiro com `impeccable` e `heuristic-evaluation`):
+- **Nota:** 28/40 (Bom), no commit `5a4c5c3`, antes das correções. Igual à da F3, com perfil diferente: visibilidade do status e estética subiram, correspondência com o mundo real e consistência caíram. O problema do conjunto é o vocabulário que cada fase escolheu; os números repetidos entre telas batem todos.
+- **Achados:** 0 P0, 1 P1, 7 P2, 20 P3. Método: duas avaliações isoladas (rubrica do `impeccable`; detector nas fontes e na página montada, mais Playwright com axe em todas as rotas e nos três papéis), 208 capturas em 1440 e 390, claro e escuro. Nada gravado no banco.
+- **Corrigidos (D-124):** o P1 F4-VOCAB-01 (Saldos mandava procurar capelos, que são por unidade) e os P2 F4-PAINEL-01, F4-A11Y-02, F4-UI-01 e F4-UI-02.
+- **Adiados:** os P2 F4-VOCAB-02, F4-VOCAB-03 e F4-A11Y-01 e os 20 P3 no `EVOLUCOES.md`.
+
+Fora do previsto / pendente:
+- **Nada aplicado em servidor** (§1.6): o inventário do servidor (`deploy/INVENTARIO.md`) segue sem resposta, por isso as duas variantes de borda.
+- **Não ensaiado:** servidor real, Caddy de borda real com TLS e domínio, remoto externo real e o tempo do backup com o acervo real.
+- **Redis fora da produção** até a F8 (D-119).
+- **Imagem da API grande** (1,17 GB) por levar as ferramentas (D-117, EVOLUCOES).
+- Não houve plano em `docs/planos/` para a F4: sem contrato de API nem de UI novos, o runbook faz esse papel.
+- Da crítica, não verificados: leitor de tela real, aparelhos (leitor USB, câmera, iPhone), detector renderizado no tema escuro, diálogos pelos papéis ALMOXARIFE e ATENDENTE.
+
+Como testar manualmente:
+1. Em qualquer máquina com Docker Compose 2.24 ou mais: copiar `deploy/producao.env.example` para um arquivo de ensaio, preencher com `openssl rand -hex 32` e uma chave pública do `age`.
+2. De dentro de `deploy/`, com outro nome de projeto: `docker compose -p becas-teste --env-file <arquivo> -f compose.prod.yml -f compose.borda-loopback.yml up -d --wait`.
+3. Seguir o `deploy/README.md` §3 (ADMIN), §6.2 (backup) e §6.3 (teste de restauro); abrir `http://127.0.0.1:4720`.
+4. `docker compose -p becas-teste ... down -v` ao fim (só no projeto de teste).
+
+Suposições [REVISAR]: D-118 (variante de borda e porta no loopback), D-120 (destino externo, horário e retenção do backup) e D-123 (credencial root do MinIO).

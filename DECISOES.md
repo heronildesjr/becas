@@ -996,3 +996,11 @@ D-001 a D-016 vêm da semente em `CONTEXT.md` §5.
 - Alternativa descartada: Usuário de serviço por política desde a v1 (EVOLUCOES)
 - Fase: F4
 - Marca: [REVISAR]
+
+## D-124: Na crítica geral do fim do Bloco P1, o P1 e os P2 baratos corrigidos na F4
+
+- Decisão: Corrigidos o F4-VOCAB-01 (P1: a descrição de Saldos citava capelos, que são por unidade) e os P2 F4-PAINEL-01 (fila do painel dizia "parada", palavra do bloco de cima com outro sentido), F4-A11Y-02 (404 sem h1) e F4-UI-01 e -02 (alvos de toque do mínimo em Alertas e dos lotes em Fornecedores). Foram para o EVOLUCOES os P2 F4-VOCAB-02 e -03 (glossário, e o -03 muda coluna do CSV) e F4-A11Y-01 (título e foco por rota, mexe no roteador), e os 20 P3
+- Motivo: Mesma regra das D-039, D-058, D-089 e D-116: o barato perto do código; o que pede decisão de glossário ou mudança estrutural fica registrado
+- Alternativa descartada: Corrigir só o P1
+- Fase: F4
+- Marca: -
