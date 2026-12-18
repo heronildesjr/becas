@@ -1,0 +1,13 @@
+# Crítica F2: locais
+
+Ver nota, método e destino em `F2-resumo.md`. Commit avaliado `49c5502`.
+
+Conferido e sem achado: árvore com `role="tree"`, `aria-level`, `aria-setsize`, `aria-posinset` e `aria-expanded`, uma parada de Tab e setas que andam, abrem e fecham; a árvore com 3 níveis cabe no 390 sem cortar nomes (ponto obrigatório), com recuo de 20 px por nível; selo "Inativo" em texto e o nó atenuado; contagem do ramo em texto ("19 unidades, 101 peças"; "Vazio"); ATENDENTE vê a árvore e o painel sem ações; busca que mantém os ancestrais; formulário em diálogo com "Dentro de" e a regra dos 5 níveis dita; desativar pede confirmação com a regra do estoque.
+
+| ID | P | H | Onde | O quê | Correção | Situação |
+|---|---|---|---|---|---|---|
+| F2-LOCAIS-01 | P2 | 6, celular | `locais-page.tsx:200-232`; `locais-390-claro` | No 390, o painel do local (dados e as ações Ver o que está aqui, Adicionar dentro, Renomear, Mover, Desativar) fica abaixo da árvore inteira. Tocar num nó destaca a linha e nada mais muda na vista: a pessoa precisa descobrir que deve rolar até o fim | Abaixo de `lg`, o painel num `Sheet` de baixo ao tocar o nó, ou as ações logo abaixo da linha selecionada; no mínimo, rolar até o painel depois do toque | Aberto |
+| F2-LOCAIS-02 | P3 | a11y (WCAG 4.1.3) | `locais-page.tsx:218` | O `aria-live="polite"` envolve o painel inteiro: como a seleção segue o foco, cada seta na árvore faz o leitor de tela ler nome, caminho, tipo, contagens, situação e os cinco botões | Tirar o `aria-live` do painel (a árvore já anuncia o item) ou usar uma região `sr-only` curta ("Caixa 2: 10 unidades e 72 peças") | Aberto |
+| F2-LOCAIS-03 | P3 | a11y (WCAG 2.5.8) | `arvore-de-locais.tsx:89-104` | Abrir e fechar um ramo pelo mouse ou toque depende do chevron, um `span` de 20 px com `onClick` (alvo abaixo de 24 px, elemento não interativo clicável). Tocar na linha só seleciona | Tocar de novo num nó já selecionado alterna o ramo; ou o chevron com `pointer-coarse:size-10` | Aberto |
+| F2-LOCAIS-04 | P3 | 4 | `locais-page.tsx:160-165`; `locais-1440-claro`, `locais-form-390-claro` | A mesma ação tem dois nomes e um deles muda sozinho: o botão do cabeçalho vira "Novo local aqui dentro" quando há nó selecionado (e "Novo local" quando não há), e o painel chama a mesma coisa de "Adicionar dentro". "Aqui" não diz onde | Cabeçalho sempre "Novo local" (na raiz); no painel, "Novo local dentro de Caixa 2" | Aberto |
+| F2-LOCAIS-05 | P3 | 7 | `arvore-locais.ts` (`acaoDaTecla`) | A árvore não tem busca pela primeira letra nem `*` para abrir os irmãos (padrão WAI-ARIA de árvore); com muitas caixas, o teclado depende das setas e da busca acima | Busca por letra (foco no próximo nó visível que começa com ela) e `*` | Aberto |
