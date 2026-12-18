@@ -36,4 +36,11 @@ describe('ExportarCsvButton', () => {
     expect(html).toContain('Exportar divergências')
     expect(html).toContain('disabled=""')
   })
+
+  it('com alvo, o nome acessível diz o que exporta (F3-UI-05)', () => {
+    const html = renderToStaticMarkup(
+      <ExportarCsvButton nomeArquivo="x" gerar={gerar} alvo="Distribuição por condição" />,
+    )
+    expect(html).toContain('aria-label="Exportar CSV de Distribuição por condição"')
+  })
 })

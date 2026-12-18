@@ -41,11 +41,11 @@ export function BarraDeValor({
     <div
       role="img"
       aria-label={`${rotulo}: ${texto}`}
-      className={cn('flex items-center gap-3 text-sm', className)}
+      className={cn('flex flex-wrap items-center gap-x-3 gap-y-1 text-sm', className)}
     >
-      <span className="w-28 shrink-0 truncate text-muted-foreground sm:w-40" title={rotulo}>
-        {rotulo}
-      </span>
+      {/* o rótulo quebra em vez de truncar: no celular vai acima da barra, e o title não ajuda no
+          toque (F3-UI-04) */}
+      <span className="w-full shrink-0 break-words text-muted-foreground sm:w-40">{rotulo}</span>
       <span className="h-2 min-w-0 flex-1 overflow-hidden rounded-md bg-muted">
         <span
           data-destaque={destaque || undefined}

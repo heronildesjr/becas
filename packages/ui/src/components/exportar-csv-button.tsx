@@ -40,6 +40,11 @@ export interface ExportarCsvButtonProps {
    */
   gerar: () => string | Promise<Blob>
   rotulo?: string
+  /**
+   * O que este botão exporta ("Distribuição por condição"): vira o nome acessível, para vários
+   * botões na mesma tela não terem o mesmo nome (WCAG 2.4.6).
+   */
+  alvo?: string
   disabled?: boolean
   className?: string
 }
@@ -49,6 +54,7 @@ export function ExportarCsvButton({
   nomeArquivo,
   gerar,
   rotulo = 'Exportar CSV',
+  alvo,
   disabled = false,
   className,
 }: ExportarCsvButtonProps) {
@@ -62,7 +68,10 @@ export function ExportarCsvButton({
         typeof resultado === 'string'
           ? new Blob([resultado], { type: 'text/csv;charset=utf-8' })
           : resultado
-      baixarBlob(blob, nomeComData(nomeArquivo, hojeNoFuso()))
+      const nome = nomeComData(nomeArquivo, hojeNoFuso())
+      baixarBlob(blob, nome)
+      // no celular o arquivo some na pasta de downloads: a tela confirma
+      toast.success(`CSV baixado: ${nome}`)
     } catch (erro) {
       toast.error('Não foi possível exportar o CSV.', {
         description: erro instanceof Error && erro.message !== '' ? erro.message : undefined,
@@ -79,6 +88,7 @@ export function ExportarCsvButton({
       onClick={() => void exportar()}
       disabled={disabled || gerando}
       aria-busy={gerando || undefined}
+      aria-label={alvo && !gerando ? `${rotulo} de ${alvo}` : undefined}
       className={className}
     >
       {gerando ? <Loader2 className="animate-spin" aria-hidden /> : <Download aria-hidden />}
