@@ -220,3 +220,66 @@ Como testar manualmente:
 11. `CAPTURAS_FASE=F2 pnpm capturas` gera as capturas em `docs/criticas/capturas/F2/`.
 
 Suposições [REVISAR]: D-060 a D-075, D-078, D-079, D-084 e D-086 (ver `DECISOES.md`).
+
+## Fase F3: Estoque
+
+Entregue:
+- `@becas/shared`: cálculo puro das becas completas montáveis e da peça que limita (`calcularMontaveis`, nos recortes "em estoque agora" e "acervo apto total", por cor e por tamanho, com próximo patamar), classificação das divergências de inventário (`classificarItem`, total: nada fora da tabela gera ação), montagem do ajuste, regras do estoque mínimo, CSV pt-BR (`gerarCsv`) e permissões do estoque.
+- API (`/api/estoque/*`):
+  - migrations `0009_estoque` (gerada), `0010_estoque_checks` e `0011_contagem_item_texto` (SQL manual);
+  - contagem de inventário: abertura por local (com descendentes) e/ou tipo, escopo congelado, contagem cega por padrão garantida no servidor, leitura por código e contagem por quantidade, encerrar, reabrir, cancelar, escopos sobrepostos recusados;
+  - aprovação só pelo ADMIN, em transação serializável, gerando `AJUSTE_INVENTARIO` e `TRANSFERENCIA_LOCAL` pelo motor de movimentos com `origemRef contagem:<id>`; item mexido depois de contado fica fora do ajuste;
+  - montáveis, estoque mínimo por variante e alertas, painel com os 12 indicadores do CONTEXT §3.1, exportação CSV de unidades, saldos e divergências (com teto de linhas);
+  - seed de exemplo ligado por `SEED_ESTOQUE_EXEMPLO`.
+- `@becas/ui`: `StatCard`, `BarraDeValor`, `ExportarCsvButton`; abas de detalhe que podem ficar montadas; tabela rolável alcançável por teclado.
+- Admin: grupo Estoque com painel (Composição, Acervo, Movimento, Inventário), inventários (lista, nova contagem, contar por leitura com leitor USB ou câmera e por quantidade, divergências, aprovação) e alertas; mínimo na variante, cor fixa no item de kit, resumo do estoque no Início, exportar unidades e saldos, "Ajuste de inventário (contagem N)" na ficha da unidade.
+- Contratos em `docs/planos/F3-contrato-api.md` e `F3-contrato-ui.md`.
+
+Validação: `pnpm -r typecheck && pnpm -r lint && pnpm -r test && pnpm -r build` e `pnpm --filter @becas/api estoque:verificar`, verdes (exit 0), rodados pela sessão principal depois das correções. Testes:
+
+| Pacote | Testes |
+|---|---|
+| shared | 366 |
+| ui | 215 |
+| api | 700 (integração em Postgres real e MinIO) |
+| admin | 465 |
+| verificacoes (fronteira e escrita do estoque) | 7 |
+| **Total** | **1753** |
+
+Testes obrigatórios do INSTRUCTIONS: montáveis com o conjunto de dados fixo do plano, calculado à mão, batendo número a número no shared e pela API (dois recortes, por cor e por tamanho, com o empate do capelo 56); divergência que não altera o estoque antes da aprovação (fotografia das linhas inteiras de unidade, saldo, saldo_fora e livro, com contagem cega e não cega). Concorrência: testes com movimento segurado em voo provam que a aprovação e a leitura esperam e repetem; sem as travas, eles falham.
+
+Estoque de desenvolvimento: "Estoque consistente: 53 unidades e 176 movimentos conferidos." Build do admin em produção: `index` de 819 kB (257 kB gzip).
+
+Decisões registradas: D-090 a D-116.
+
+Revisão de código, em dois momentos:
+- **Ponto de controle da aprovação e da concorrência (depois do B6):** nenhum achado alto; 6 médios e baixos (F3-REV-01 a 06). O principal: faixas que chegavam a um local sem saldo daquele tamanho e condição durante a contagem viravam extraviadas na aprovação (confirmado com teste). Todos corrigidos antes do B7, com a migration 0011.
+- **Fase inteira:** 1 alto e 9 médios e baixos (F3-REV-10 a 19). Corrigidos: números digitados na contagem por quantidade sumiam ao buscar, trocar de página ou de aba; fila do painel reiniciava os dias com mudança de condição; perdas contavam duas vezes a peça extraviada e baixada; 409 de estado não recarregava a contagem; encerrar com leituras na fila perdia leituras; troca de aba deixava a fila órfã; falha de recarga trocava a tela por erro; seed que podia ficar pela metade; corte de meses no fim do mês. F3-REV-19 (paradas por quantidade pelo primeiro movimento) aceito e escrito na amostra.
+
+Crítica de UI (§1.9):
+- **Nota:** 28/40 (Bom), no commit `1fbca18`, antes das correções. Relatórios em `docs/criticas/F3-resumo.md`, um arquivo por área.
+- **Achados:** 0 P0, 2 P1, 14 P2, 62 P3.
+- **Corrigidos na fase (D-116):** os 2 P1 (progresso somava as peças encontradas fora do previsto; "Local diferente" não dizia de onde a peça saía e mostrava números incoerentes, na tela e no CSV), os 14 P2 (foco perdido depois de ações que removem o próprio botão, tabelas roláveis fora do teclado, progresso cortado no celular, erro do painel aparecendo como vazio, peça sem custo como R$ 0,00, lista de inventários transbordando, alertas levando a lista vazia, entre outros) e 40 P3.
+- **Adiados:** 22 P3 no `EVOLUCOES.md`, 4 deles com parte corrigida.
+
+Fora do previsto / pendente:
+- **Roteiro manual pelo script de capturas:** entrar no sistema exige credenciais do `.env`, que a sessão não lê. O roteiro do §13 rodou por script que carrega o `.env` dentro do próprio processo, sem imprimir valores, como o `scripts/capturas.mjs`. Ele achou os dois P1.
+- **Banco de dev:** a contagem 3 do seed foi aprovada no roteiro (6 becas para extraviada, 3 faixas de sobra, 1 transferência); ficou o mínimo 50 na Faixa de cetim Amarelo ouro e a **contagem 4 aberta na Prateleira 1**, que bloqueia contagens novas que cruzem Prateleira 1, Caixa 1 e Caixa 2 até ser encerrada ou cancelada. Itens ENCONTRADO antigos do dev ficaram com local nulo (D-108).
+- **CSV de saldos:** colunas renomeadas ("Em estoque", "Qtd. de locais"); planilha que dependa dos nomes antigos quebra (D-112).
+- **Risco residual declarado (D-091):** um movimento que reservou o número de sequência antes da abertura e ainda está em voo quando a contagem grava um balde sem linha de saldo pode escapar da detecção. A janela é de milissegundos.
+- **Correção de baixa sem tela:** a recusa na contagem manda "corrigir com nova entrada de acervo"; a API aceita, a tela não (F2-FICHA-02).
+- **Menu:** com o grupo Estoque, os papéis têm 18, 17 e 10 itens, todos com grupos recolhidos (F1-SHELL-01, F2-SHELL-01, decisão do usuário).
+- **Não verificável sem aparelho:** leitor USB e câmera na contagem, teclado virtual no iPhone; os CSVs foram conferidos pelos bytes, não abertos no Excel ou LibreOffice.
+
+Como testar manualmente:
+1. `pnpm infra:up`, `pnpm db:migrate`, `pnpm --filter @becas/shared build`.
+2. Com `SEED_CATALOGO_EXEMPLO=true`, `SEED_ALMOXARIFADO_EXEMPLO=true` e `SEED_ESTOQUE_EXEMPLO=true`, `pnpm db:seed`; depois `pnpm --filter @becas/api estoque:verificar`.
+3. `pnpm iniciar` e entrar como ADMIN em `http://127.0.0.1:4711`.
+4. Estoque > Painel: trocar kit, cor e recorte na Composição e ver o total e a peça que limita; exportar o CSV de cada aba.
+5. Estoque > Inventários > Nova contagem (num local sem contagem aberta): ler códigos de etiquetas, contar faixas por quantidade, encerrar.
+6. Na aba Divergências, conferir faltas, sobras e "Local diferente" com o local do sistema; aprovar; abrir a ficha de uma peça em falta e ver "Ajuste de inventário (contagem N)".
+7. Catálogo > Variantes: definir um mínimo acima do apto e ver o item em Estoque > Alertas e o contador no menu.
+8. Entrar como ALMOXARIFE (conta, não aprova) e como ATENDENTE (painel sem valor, sem inventários nem alertas).
+9. `CAPTURAS_FASE=F3 pnpm capturas` gera as capturas em `docs/criticas/capturas/F3/` (8 cenas dependem de haver contagem cega aberta e contagem em revisão no banco).
+
+Suposições [REVISAR]: D-090, D-092, D-093, D-095 a D-098, D-103, D-107, D-111 e D-115 (ver `DECISOES.md`), além da D-091.

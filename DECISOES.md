@@ -863,7 +863,7 @@ D-001 a D-016 vêm da semente em `CONTEXT.md` §5.
 
 ## D-107: Contagem aberta: item ainda não contado fica sem situação e fora do resumo, salvo `ALTERADO`; na cega aberta as unidades vêm sem `origem` e sem local do retrato
 
-- Decisão: Na contagem `ABERTA` (cega ou não) só o item contado, ou o alterado depois da marca, recebe situação; os textos que mandavam "reabra a contagem" saíram. Na cega aberta a resposta das unidades omite `origem` e `local` e o progresso omite os contadores de encontrados, porque os dois diriam se a peça lida era esperada e onde o sistema a tinha (F3-REV-04). O balde mantém o local, que é parte da chave do que se conta
+- Decisão: Na contagem `ABERTA` não cega só o item contado, ou o alterado depois da marca, recebe situação; os textos que mandavam "reabra a contagem" saíram. Na cega aberta nenhum item recebe situação (D-092). Na cega aberta a resposta das unidades omite `origem` e `local` e o progresso omite os contadores de encontrados, porque os dois diriam se a peça lida era esperada e onde o sistema a tinha (F3-REV-04). O balde mantém o local, que é parte da chave do que se conta
 - Motivo: Falta antes do encerramento é só peça ainda não lida; chamar de falta assusta quem conta e vaza o retrato
 - Alternativa descartada: Classificar tudo ao vivo enquanto a contagem está aberta
 - Fase: F3
