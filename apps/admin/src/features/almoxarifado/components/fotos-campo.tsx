@@ -54,7 +54,6 @@ export function FotosCampo({ fotos, desabilitado = false }: Props) {
         ref={entrada}
         type="file"
         accept="image/*"
-        capture="environment"
         multiple
         hidden
         aria-describedby={idDescricao}

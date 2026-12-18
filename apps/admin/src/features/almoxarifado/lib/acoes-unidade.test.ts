@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Condicao, StatusUnidade, UnidadeResumo } from '@becas/shared'
-import { acoesDaUnidade, alvoDaUnidade } from './acoes-unidade'
+import { acoesDaUnidade, alvoDaUnidade, organizarAcoes } from './acoes-unidade'
 
 const LOCAL = { id: '00000000-0000-4000-8000-0000000000a1', caminho: 'Sala > Arara A' }
 
@@ -119,5 +119,44 @@ describe('alvoDaUnidade', () => {
 
   it('peça fora do almoxarifado não tem local', () => {
     expect(alvoDaUnidade(unidade('EM_USO')).estado.localId).toBeNull()
+  })
+})
+
+describe('organizarAcoes', () => {
+  const organizar = (u: UnidadeResumo, papel: Parameters<typeof acoesDaUnidade>[1]) =>
+    organizarAcoes(acoesDaUnidade(u, papel), u.reavaliacao.pendente)
+  const rotulos = (lista: { tipo: string }[]) => lista.map((a) => a.tipo)
+
+  it('na fila de reavaliação a primária é "Reavaliar"', () => {
+    const o = organizar(unidade('DISPONIVEL'), 'ADMIN')
+    expect(o.primaria).toMatchObject({ tipo: 'MUDANCA_CONDICAO', rotulo: 'Reavaliar' })
+    expect(rotulos(o.secundarias)).toEqual(['SAIDA', 'TRANSFERENCIA_LOCAL'])
+    expect(rotulos(o.menu)).toEqual(['RESTAURACAO', 'ENVIO_HIGIENIZACAO', 'ENVIO_MANUTENCAO'])
+    expect(rotulos(o.graves)).toEqual(['BAIXA'])
+  })
+
+  it('disponível sem pendência: "Dar saída" primária, transferir e mudar condição à vista', () => {
+    const u = { ...unidade('DISPONIVEL'), reavaliacao: { pendente: false, limiar: null } }
+    const o = organizar(u, 'ALMOXARIFE')
+    expect(o.primaria?.tipo).toBe('SAIDA')
+    expect(rotulos(o.secundarias)).toEqual(['TRANSFERENCIA_LOCAL', 'MUDANCA_CONDICAO'])
+    expect(rotulos(o.menu)).toEqual(['RESTAURACAO', 'ENVIO_HIGIENIZACAO', 'ENVIO_MANUTENCAO'])
+    expect(o.graves).toEqual([])
+  })
+
+  it('em uso: "Registrar retorno" é a primária e o extravio é grave', () => {
+    const o = organizar(unidade('EM_USO'), 'ADMIN')
+    expect(o.primaria?.tipo).toBe('RETORNO')
+    expect(o.secundarias).toEqual([])
+    expect(rotulos(o.graves)).toEqual(['EXTRAVIO'])
+  })
+
+  it('sem ações não há primária', () => {
+    expect(organizar(unidade('DISPONIVEL'), 'ATENDENTE')).toEqual({
+      primaria: null,
+      secundarias: [],
+      menu: [],
+      graves: [],
+    })
   })
 })

@@ -64,6 +64,58 @@ export function acoesDaUnidade(
   )
 }
 
+export interface AcoesOrganizadas {
+  /** A ação que o estado da peça pede agora; no máximo uma. */
+  primaria: AcaoUnidade | null
+  /** As frequentes, sempre à vista. */
+  secundarias: AcaoUnidade[]
+  /** O resto, no menu "Mais ações". */
+  menu: AcaoUnidade[]
+  /** Irreversíveis ou graves, no fim do menu. */
+  graves: AcaoUnidade[]
+}
+
+const PRIMARIA_POR_ORDEM: readonly TipoDeAcao[] = [
+  'SAIDA',
+  'RETORNO',
+  'RETORNO_HIGIENIZACAO',
+  'RETORNO_MANUTENCAO',
+]
+const SECUNDARIAS_POR_ORDEM: readonly TipoDeAcao[] = [
+  'SAIDA',
+  'RETORNO',
+  'TRANSFERENCIA_LOCAL',
+  'MUDANCA_CONDICAO',
+]
+const MAX_SECUNDARIAS = 2
+
+/**
+ * Hierarquia das ações da ficha. Peça na fila de reavaliação: "Reavaliar" (a mudança de condição,
+ * que já oferece "manter") é a primária. Senão, a saída ou o retorno que o estado aceita. Transferir
+ * e mudar a condição ficam à vista; o resto vai ao menu, e as graves por último.
+ */
+export function organizarAcoes(
+  acoes: readonly AcaoUnidade[],
+  reavaliacaoPendente: boolean,
+): AcoesOrganizadas {
+  const comuns = acoes.filter((a) => !a.destrutiva)
+  const graves = acoes.filter((a) => a.destrutiva)
+  const reavaliar = reavaliacaoPendente
+    ? comuns.find((a) => a.tipo === 'MUDANCA_CONDICAO')
+    : undefined
+  const primaria: AcaoUnidade | null = reavaliar
+    ? { ...reavaliar, rotulo: 'Reavaliar' }
+    : (PRIMARIA_POR_ORDEM.map((t) => comuns.find((a) => a.tipo === t)).find(
+        (a) => a !== undefined,
+      ) ?? null)
+  const restantes = comuns.filter((a) => a.tipo !== primaria?.tipo)
+  const secundarias = SECUNDARIAS_POR_ORDEM.map((t) => restantes.find((a) => a.tipo === t))
+    .filter((a): a is AcaoUnidade => a !== undefined)
+    .slice(0, MAX_SECUNDARIAS)
+  const menu = restantes.filter((a) => !secundarias.includes(a))
+  return { primaria, secundarias, menu, graves }
+}
+
 /** A unidade como alvo de um movimento. */
 export function alvoDaUnidade(unidade: UnidadeResumo): AlvoMovimento {
   return {

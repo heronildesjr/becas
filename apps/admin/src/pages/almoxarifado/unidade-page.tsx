@@ -1,4 +1,3 @@
-import { Printer } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import {
@@ -202,15 +201,7 @@ function Conteudo({ unidade }: { unidade: Unidade }) {
         }
         actions={
           podeOperar ? (
-            <>
-              <AcoesDaUnidade unidade={unidade} papel={usuario?.papel} abrir={abrir} />
-              <Button asChild variant="outline">
-                <Link to={`/almoxarifado/etiquetas?codigos=${unidade.codigo}`}>
-                  <Printer aria-hidden />
-                  Imprimir etiqueta
-                </Link>
-              </Button>
-            </>
+            <AcoesDaUnidade unidade={unidade} papel={usuario?.papel} abrir={abrir} />
           ) : undefined
         }
       />
