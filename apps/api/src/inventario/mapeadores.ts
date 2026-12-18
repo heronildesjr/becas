@@ -77,23 +77,29 @@ export function caminhos(locais: readonly LinhaLocal[]): (id: string | null) => 
   return (id) => (id === null ? null : { id, caminho: rotuloCaminho(caminhoDoLocal(id, nos)) })
 }
 
-/** O item no formato da API. `classificado` nulo omite a situação (cega aberta, cancelada). */
+/**
+ * O item no formato da API. `classificado` nulo omite a situação (cega aberta, cancelada, item
+ * ainda não contado). Na cega aberta (D-092) somem os números do sistema e, nas unidades, também
+ * `origem` e `local` (o do retrato): os dois diriam se a peça lida era esperada e onde o sistema
+ * a tinha (F3-REV-04). O balde mantém o local, que é parte da chave do que se conta.
+ */
 export function itemParaApi(
   linha: LinhaItem,
   local: ReturnType<typeof caminhos>,
-  visivel: boolean,
+  cegaAberta: boolean,
   classificado: Pick<ItemClassificado, 'situacao' | 'divergencia' | 'texto'> | null,
 ): ItemContagem {
+  const escondeRetrato = cegaAberta && linha.unidadeId !== null
   return {
     id: linha.id,
-    origem: linha.origem,
+    ...(escondeRetrato ? {} : { origem: linha.origem }),
     rastreio: linha.variante.modelo.tipoPeca.rastreio,
     variante: varianteDoEstoque(linha.variante),
     unidade: linha.unidade,
     condicao: linha.condicao,
-    local: local(linha.localId),
+    ...(escondeRetrato ? {} : { local: local(linha.localId) }),
     localContado: local(linha.localContadoId),
-    ...(visivel ? { qtdSistema: linha.qtdSistema } : {}),
+    ...(cegaAberta ? {} : { qtdSistema: linha.qtdSistema }),
     qtdContada: linha.qtdContada,
     contadoEm: linha.contadoEm?.toISOString() ?? null,
     contadoPor: linha.contadoPor,

@@ -494,7 +494,7 @@ describe('estoque: contagem de inventário', () => {
       for (const sessao of [admin, almoxarife]) {
         const detalhe = (await rotas.buscar(sessao, contagem.id)).body as Contagem
         expect(detalhe.resumo).toBeUndefined()
-        expect(detalhe.progresso).toEqual({ unidadesLidas: 1, baldesContados: 0, encontrados: 0 })
+        expect(detalhe.progresso).toEqual({ unidadesLidas: 1, baldesContados: 0 })
 
         const itens = await itensDe(rotas, sessao, contagem.id)
         // só a unidade lida e os dois baldes; sem qtdSistema e sem situação
@@ -530,6 +530,56 @@ describe('estoque: contagem de inventário', () => {
       expect(itens[0]).toHaveProperty('qtdSistema')
       const lista = (await rotas.listar(admin)).body as Paginado<ContagemResumo>
       expect(lista.data[0]).toHaveProperty('progresso')
+    })
+  })
+
+  describe('contagem cega: retrato das unidades (F3-REV-04)', () => {
+    it('aberta e cega omite origem e local das unidades, inclusive no filtro por local', async () => {
+      const contagem = await abrirContagem(rotas, almoxarife, { localId: c.sala })
+      const [lida] = c.becasA
+      if (lida === undefined) throw new Error('cenário')
+      // uma esperada no lugar certo e a beca da Arara B lida na Arara A
+      await rotas.ler(almoxarife, contagem.id, c.araraA, [
+        await codigoDe(app, lida),
+        await codigoDe(app, c.becaB),
+      ])
+
+      const itens = await itensDe(rotas, almoxarife, contagem.id)
+      const unidades = itens.filter((i) => i.unidade !== null)
+      expect(unidades).toHaveLength(2)
+      for (const item of unidades) {
+        expect(item).not.toHaveProperty('origem')
+        expect(item).not.toHaveProperty('local')
+        expect(item.localContado?.id).toBe(c.araraA)
+      }
+      // o balde mantém o local: é parte da chave do que se conta
+      const baldes = itens.filter((i) => i.unidade === null)
+      expect(baldes.map((b) => b.local?.id).sort()).toEqual([c.araraA, c.araraB].sort())
+      expect(baldes.every((b) => b.origem === 'ESPERADO')).toBe(true)
+
+      // filtrar pela Arara B não revela que a beca lida na A estava na B no sistema
+      const naB = await itensDe(rotas, almoxarife, contagem.id, { localId: c.araraB })
+      expect(naB.filter((i) => i.unidade !== null)).toHaveLength(0)
+      const naA = await itensDe(rotas, almoxarife, contagem.id, { localId: c.araraA })
+      expect(naA.filter((i) => i.unidade !== null)).toHaveLength(2)
+
+      const detalhe = (await rotas.buscar(almoxarife, contagem.id)).body as Contagem
+      expect(detalhe.progresso).not.toHaveProperty('encontrados')
+
+      // encerrada, tudo volta: origem, local do retrato e o filtro pelo local do sistema
+      await rotas.encerrar(almoxarife, contagem.id, true)
+      const revisao = await itensDe(rotas, admin, contagem.id, { localId: c.araraB })
+      const becaB = revisao.find((i) => i.unidade?.id === c.becaB)
+      expect(becaB).toMatchObject({ origem: 'ESPERADO', local: { id: c.araraB } })
+    })
+
+    it('aberta e não cega mostra origem e local das unidades', async () => {
+      const contagem = await abrirContagem(rotas, almoxarife, { localId: c.sala, cega: false })
+      await rotas.ler(almoxarife, contagem.id, c.araraA, [await codigoDe(app, c.becaB)])
+      const item = (await itensDe(rotas, almoxarife, contagem.id)).find(
+        (i) => i.unidade?.id === c.becaB,
+      )
+      expect(item).toMatchObject({ origem: 'ESPERADO', local: { id: c.araraB } })
     })
   })
 

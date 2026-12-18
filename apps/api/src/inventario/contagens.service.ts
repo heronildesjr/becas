@@ -130,11 +130,12 @@ function progressoParaApi(
   const base = {
     unidadesLidas: p?.lidas ?? 0,
     baldesContados: p?.baldes_contados ?? 0,
-    encontrados: p?.encontrados ?? 0,
   }
+  // na cega aberta, quantas leituras não estavam no retrato também é número do sistema (F3-REV-04)
   if (cegaAberta) return base
   return {
     ...base,
+    encontrados: p?.encontrados ?? 0,
     unidadesEsperadas: p?.unidades_esperadas ?? 0,
     baldesEsperados: p?.baldes_esperados ?? 0,
   }
@@ -271,7 +272,13 @@ export class ContagensService {
       condicoes.push({ variante: { modelo: { tipoPeca: { rastreio: query.rastreio } } } })
     }
     if (query.localId !== undefined) {
-      condicoes.push({ OR: [{ localId: query.localId }, { localContadoId: query.localId }] })
+      // na cega aberta o local do retrato de uma unidade não pode filtrar (diria onde o sistema a
+      // tinha): unidade filtra só pelo local da leitura (F3-REV-04)
+      condicoes.push({
+        OR: cega
+          ? [{ unidadeId: null, localId: query.localId }, { localContadoId: query.localId }]
+          : [{ localId: query.localId }, { localContadoId: query.localId }],
+      })
     }
     if (busca !== '') {
       condicoes.push({
@@ -315,7 +322,7 @@ export class ContagensService {
     return montarPaginado(
       query,
       filtradas.length,
-      pagina.map((l) => itemParaApi(l, local, !cega, classificados?.get(l.id) ?? null)),
+      pagina.map((l) => itemParaApi(l, local, cega, classificados?.get(l.id) ?? null)),
     )
   }
 

@@ -137,11 +137,12 @@ export const escopoContagemSchema = z.object({
 })
 export type EscopoContagem = z.infer<typeof escopoContagemSchema>
 
-/** Denominadores ausentes na cega aberta: só os numeradores aparecem. */
+/** Na cega aberta só os numeradores aparecem: sem denominadores e sem `encontrados`. */
 export const progressoContagemSchema = z.object({
   unidadesLidas: z.number().int(),
   baldesContados: z.number().int(),
-  encontrados: z.number().int(),
+  /** Itens fora do retrato; ausente na cega aberta. */
+  encontrados: z.number().int().optional(),
   unidadesEsperadas: z.number().int().optional(),
   baldesEsperados: z.number().int().optional(),
 })
@@ -190,13 +191,14 @@ export type Contagem = z.infer<typeof contagemSchema>
 
 export const itemContagemSchema = z.object({
   id: z.uuid(),
-  origem: origemItemContagemSchema,
+  /** Ausente nas unidades da cega aberta (diria se a peça lida era esperada). */
+  origem: origemItemContagemSchema.optional(),
   rastreio: rastreioSchema,
   variante: varianteDoEstoqueSchema,
   unidade: z.object({ id: z.uuid(), codigo: z.string() }).nullable(),
   condicao: condicaoSchema,
-  /** Local do retrato; no balde encontrado, o contado. */
-  local: localRefSchema.nullable(),
+  /** Local do retrato; no balde encontrado, o contado. Ausente nas unidades da cega aberta. */
+  local: localRefSchema.nullable().optional(),
   localContado: localRefSchema.nullable(),
   /** Ausente na cega aberta. */
   qtdSistema: z.number().int().optional(),
