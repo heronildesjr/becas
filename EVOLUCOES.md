@@ -135,3 +135,11 @@ a fase em que surgiu ou o ID da crítica de UI que o gerou.
 - Pendente do usuário: a recusa de peça baixada na contagem diz "corrija com nova entrada de acervo", e a tela dessa correção ainda não existe (F2-FICHA-02, acima); a API aceita `corrigeBaixaId`. Origem: F3-plano.
 - Pendente de aparelho: contagem por leitura com leitor USB real, câmera lendo etiqueta impressa e teclado virtual do iPhone na contagem por quantidade, que a crítica da F3 não cobriu. Origem: F3-crítica.
 - Pendente de conferência: abrir no Excel e no LibreOffice em pt-BR os CSVs de unidades, saldos, relatório da contagem e blocos do painel (acentos, colunas, números negativos e centavos); a crítica conferiu só os bytes. Origem: F3-crítica.
+- F0-REV-02 (acima, "F4: o Caddy deve preservar Host..."): resolvido na F4 com `TRUST_PROXY=2` por causa do Caddy interno, medido de ponta a ponta (D-118). Origem: F4.
+- Calendário próprio no `DateField` (acima, marcado "F4"): a F4 não tem tela nem intervalo de datas; o primeiro intervalo de datas chega com a disponibilidade (F5). Origem: F4.
+- Imagem da API com 1,17 GB por levar as devDependencies (D-117). Ideia: alvo de runtime só com as dependências de produção e uma imagem de ferramentas para migrate, seed e conferência. Origem: F4.
+- Logs da API em JSON estruturado (hoje o `ConsoleLogger` do Nest, sem cor em produção), para filtrar por nível e rota. Origem: F4.
+- Content-Security-Policy no Caddy interno para o admin (hoje só `nosniff`, `X-Frame-Options` e `Referrer-Policy`); conferir antes os estilos inline da folha de etiquetas. Origem: F4.
+- Usuário de serviço no MinIO com política só do bucket `becas`, para a API e para o backup (D-123). Origem: F4.
+- Alerta ativo quando o backup fica `unhealthy` ou a API cai (hoje só aparece em `docker compose ps`). Origem: F4.
+- Teste de restauro mensal agendado: hoje é manual porque exige a chave privada, que não fica no servidor (D-120). Ideia: rodar numa máquina que guarda a chave e baixa o último backup do destino externo. Origem: F4.

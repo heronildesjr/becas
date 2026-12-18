@@ -940,3 +940,59 @@ D-001 a D-016 vêm da semente em `CONTEXT.md` §5.
 - Alternativa descartada: Mandar todos os P2 e P3 para EVOLUCOES
 - Fase: F3
 - Marca: -
+
+## D-117: Imagens de produção: uma imagem da API com as ferramentas, e o admin servido por um Caddy interno
+
+- Decisão: `deploy/Dockerfile` com dois alvos. `api`: instala só a API e o shared (`pnpm install --filter "@becas/api..."`), com as devDependencies, e a mesma imagem roda a API, as migrations (`prisma migrate deploy`), a criação do primeiro ADMIN (`tsx prisma/seed.ts`) e a conferência do estoque (`tsx prisma/verificar-estoque.ts`). Sem `pnpm` em tempo de execução: os comandos chamam `./node_modules/.bin`. `web`: build do admin e um `caddy:2.10-alpine` que serve o estático e repassa `/api` para a API, com cache longo só em `/assets/*` e cabeçalhos `nosniff`, `X-Frame-Options` e `Referrer-Policy`. Healthcheck da API por `node -e fetch(...)` (a imagem slim não tem curl)
+- Motivo: `pnpm deploy` empacota pelo `.gitignore`, que tira o `dist` da API e do shared; `prisma` e `tsx` são devDependencies; uma imagem só garante que migration, seed e API saem do mesmo commit. A imagem fica com 1,17 GB (EVOLUCOES)
+- Alternativa descartada: Imagem enxuta só com dependências de produção mais uma imagem de ferramentas; mover `prisma` e `tsx` para `dependencies`; servir o admin pela própria API
+- Fase: F4
+- Marca: -
+
+## D-118: A borda alcança só o container `web`, por rede externa ou loopback; a API confia em dois proxies
+
+- Decisão: O Caddy de borda do servidor ganha um bloco de site que repassa tudo para `becas-web:80`. Duas variantes, escolhidas no `COMPOSE_FILE` do `deploy/.env` depois do inventário: Caddy em container, com a rede externa `becas_borda` (padrão, nenhuma porta no host) e alias `becas-web`; Caddy no host, com o `web` publicado só em `127.0.0.1:WEB_PORTA`. A cadeia tem dois proxies (borda e Caddy interno), então `TRUST_PROXY=2`, fixo no Compose; o Caddy interno tem `trusted_proxies static private_ranges` para acrescentar o próprio salto ao `X-Forwarded-For` em vez de sobrescrever. Medido no ensaio com o mesmo Express: `req.ip` é o do cliente, um `X-Forwarded-For` forjado pelo cliente é descartado pela borda, `req.host` é o host original e o refresh com `Origin` passa (200) e de outro host é barrado (403). Resolve o F0-REV-02 (EVOLUCOES), que previa `TRUST_PROXY=1` antes de existir o Caddy interno
+- Motivo: Um ponto de entrada só deixa o snippet da borda trivial; o limite de tentativas do login depende do IP do cliente
+- Alternativa descartada: Borda dividindo `/api` e estático para dois containers (`TRUST_PROXY=1`, mas a borda precisaria conhecer dois serviços); porta publicada em todas as interfaces
+- Fase: F4
+- Marca: [REVISAR] (a variante depende do inventário do servidor; a de loopback publica uma porta, ainda que só em 127.0.0.1, o que o CONTEXT §4.5 não prevê)
+
+## D-119: Redis fica fora da produção até a fase que usar filas
+
+- Decisão: O `compose.prod.yml` não sobe Redis. O de desenvolvimento continua com ele
+- Motivo: Nenhum código usa Redis no almoxarifado; um container ocioso gasta RAM e entra no backup e nas atualizações sem servir a nada. Volta quando chegar o BullMQ (F8), no mesmo modelo de container próprio (D-015)
+- Alternativa descartada: Subir o Redis já na v1
+- Fase: F4
+- Marca: -
+
+## D-120: Backup diário num arquivo só, cifrado com chave pública, com banco, fotos e manifesto; restauro sempre num banco novo
+
+- Decisão: Container `backup` (imagem `postgres:16-trixie` com `age` e `rclone`). Todo dia em `BACKUP_HORA` gera `becas-<data>.tar.age` com `pg_dump` em formato custom, as fotos copiadas do bucket e um manifesto (linhas de cada tabela e número de fotos). Cifra com `age` para as chaves públicas de `BACKUP_AGE_DESTINATARIO`: a chave privada fica fora do servidor e só é montada para restaurar. Retenção de 14 dias no servidor e 60 no destino externo; cópia externa por `rclone` para `BACKUP_DESTINO`, com o remoto em `deploy/rclone.env`; vazio, o log avisa a cada backup. Healthcheck: backup bem-sucedido nas últimas 26 horas. `restaurar.sh` restaura sempre num banco novo, confere as linhas contra o manifesto e, com `--producao`, troca por renomeação (o atual vira `becas_antes_<data>`, nada é apagado); `--fotos` devolve as fotos sem apagar nada; `testar-restauro.sh` faz o ciclo num banco de teste e o apaga. Ensaiado com desastre completo (`down -v` e restauro em stack novo)
+- Motivo: As fotos ficam no MinIO e o banco aponta para elas, então um backup só do banco não restaura o sistema; cifra simétrica exigiria a senha no servidor; restaurar por cima do banco vivo deixaria o sistema sem volta se o restauro falhasse no meio
+- Alternativa descartada: Só `pg_dump` com cron do host (mexe no servidor fora do projeto); `gpg` com senha no servidor; `pg_restore --clean` direto no banco de produção
+- Fase: F4
+- Marca: [REVISAR] (destino externo, horário e retenção são do humano)
+
+## D-121: Migrations em produção pelo serviço `migrar`, rodado antes do `up` na atualização
+
+- Decisão: O serviço `migrar` roda `prisma migrate deploy` e termina; a API depende dele com `service_completed_successfully`. No primeiro deploy, `up --wait` basta. Na atualização, o runbook roda `docker compose run --rm migrar` antes do `up`: medido no ensaio, um `up` com a migration falhando já tinha removido a API antiga (borda em 502); com o passo separado a falha para ali e a versão antiga segue atendendo. Rollback de versão com migration é restauro do backup feito imediatamente antes do deploy (as migrations do Prisma só andam para frente)
+- Motivo: Migration falhando não pode derrubar o sistema que funcionava
+- Alternativa descartada: Migrar na subida da API; escrever migrations de volta para cada mudança
+- Fase: F4
+- Marca: -
+
+## D-122: Postgres de produção e do backup na mesma imagem-base, `postgres:16-trixie`
+
+- Decisão: A tag fixa major e base do Debian, no servidor e na imagem do backup
+- Motivo: `postgres:16` muda de base do Debian sozinha (no ensaio já era trixie); trocar a base troca a glibc, o que pode corromper a ordenação dos índices de texto de um banco existente. A mesma base no backup mantém o `pg_dump` alinhado ao servidor
+- Alternativa descartada: `postgres:16` solto; `postgres:16-alpine` (musl muda a ordenação de texto)
+- Fase: F4
+- Marca: -
+
+## D-123: API e backup acessam o MinIO com a credencial root do container
+
+- Decisão: Na v1, `S3_ACCESS_KEY` e o remoto `minio` do rclone usam `MINIO_ROOT_USER` e `MINIO_ROOT_PASSWORD`. O MinIO só existe na rede interna do projeto, sem console (`MINIO_BROWSER=off`) e sem porta publicada
+- Motivo: Criar usuário de serviço com política só do bucket pede um passo de `mc admin` no primeiro deploy; o MinIO não é compartilhado com nada (D-015)
+- Alternativa descartada: Usuário de serviço por política desde a v1 (EVOLUCOES)
+- Fase: F4
+- Marca: [REVISAR]
