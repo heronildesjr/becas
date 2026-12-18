@@ -20,16 +20,15 @@ import type { Request, Response } from 'express'
 import { Papeis } from '../auth/decorators/papeis.decorator'
 import { Publico } from '../auth/decorators/publico.decorator'
 import { UsuarioAtual } from '../auth/decorators/usuario-atual.decorator'
-import { ErroApi } from '../comum/erro-api'
+import { ErroApi, naoEncontrado } from '../comum/erro-api'
 import { IdPipe } from '../comum/id.pipe'
-import { ZodPipe } from '../comum/zod.pipe'
 import { ArquivosService } from './arquivos.service'
 
+/** `sig` é um HMAC SHA-256 em hexadecimal minúsculo; `exp` é o instante de vencimento em segundos. */
 const leituraQuerySchema = z.object({
-  exp: z.coerce.number().int(),
-  sig: z.string().max(200),
+  exp: z.string().regex(/^\d{1,15}$/),
+  sig: z.string().regex(/^[0-9a-f]{64}$/),
 })
-type LeituraQuery = z.infer<typeof leituraQuerySchema>
 
 const tiposAceitos: readonly string[] = TIPOS_FOTO
 
@@ -63,10 +62,13 @@ export class ArquivosController {
   @Get(':id/conteudo')
   async conteudo(
     @Param('id', IdPipe) id: string,
-    @Query(new ZodPipe(leituraQuerySchema)) query: LeituraQuery,
+    @Query() queryBruta: unknown,
     @Res({ passthrough: true }) res: Response,
   ): Promise<StreamableFile> {
-    const arquivo = await this.arquivos.abrir(id, query.exp, query.sig)
+    // query ausente ou malformada é tratada como assinatura ruim: 404, sem revelar nada
+    const query = leituraQuerySchema.safeParse(queryBruta)
+    if (!query.success) throw naoEncontrado('Arquivo não encontrado')
+    const arquivo = await this.arquivos.abrir(id, Number(query.data.exp), query.data.sig)
     res.set({
       'Cache-Control': 'private, max-age=600',
       'X-Content-Type-Options': 'nosniff',

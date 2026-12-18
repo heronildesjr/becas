@@ -107,7 +107,7 @@ describe('arquivos: fotos no armazenamento', () => {
     ).toBe(401)
   })
 
-  it('leitura: assinatura adulterada, vencida, de outro id ou sem parâmetros dão 404 ou 400', async () => {
+  it('leitura: assinatura adulterada, vencida, de outro id, malformada ou sem parâmetros dão 404', async () => {
     const foto = (await enviar(PNG, 'image/png')).body as FotoEnviada
     const [caminho = '', consulta = ''] = foto.url.split('?')
     const parametros = new URLSearchParams(consulta)
@@ -129,7 +129,15 @@ describe('arquivos: fotos no armazenamento', () => {
     const outroId = assinarUrl('019a0000-0000-7000-8000-000000000000', segredo)
     expect((await http().get(outroId)).status).toBe(404)
 
-    expect((await http().get(caminho)).status).toBe(400)
+    // query ausente ou malformada vale como assinatura ruim: 404
+    expect((await http().get(caminho)).status).toBe(404)
+    expect((await http().get(`${caminho}?exp=${exp}`)).status).toBe(404)
+    expect((await http().get(`${caminho}?sig=${sig}`)).status).toBe(404)
+    expect((await http().get(`${caminho}?exp=${exp}&sig=${sig.toUpperCase()}`)).status).toBe(404)
+    expect((await http().get(`${caminho}?exp=${exp}&sig=${sig.slice(0, 63)}`)).status).toBe(404)
+    expect((await http().get(`${caminho}?exp=1.5&sig=${sig}`)).status).toBe(404)
+    expect((await http().get(`${caminho}?exp=abc&sig=${sig}`)).status).toBe(404)
+    expect((await http().get(`${caminho}?exp=${exp}&exp=${exp}&sig=${sig}`)).status).toBe(404)
     expect(
       (await http().get(`/api/arquivos/nao-e-uuid/conteudo?exp=${exp}&sig=${sig}`)).status,
     ).toBe(400)
