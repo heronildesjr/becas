@@ -12,7 +12,11 @@ import {
 } from '@becas/ui'
 // caminhos diretos (não o barrel): o shell não deve puxar telas e etiquetas para o chunk de entrada
 import { useResumoAlmoxarifado } from '@/features/almoxarifado/api/resumo.api'
-import { contagemCurta, nomeDoItemComContagem } from '@/features/almoxarifado/lib/contador-menu'
+import {
+  SENTIDO_DO_CONTADOR,
+  contagemCurta,
+  nomeDoItemComContagem,
+} from '@/features/almoxarifado/lib/contador-menu'
 import { useResumoEstoque } from '@/features/estoque/api/painel.api'
 import { deveRecolherGrupos, grupoDaRota, itemDaRota, type ItemNav, type SecaoNav } from './nav'
 
@@ -41,7 +45,10 @@ function LinkItem({
   /** Número pendente do item (só os que têm `contador`); zero não aparece. */
   contagem?: number
 }) {
-  const nome = contagem === undefined ? item.label : nomeDoItemComContagem(item.label, contagem)
+  const nome =
+    contagem === undefined || item.contador === undefined
+      ? item.label
+      : nomeDoItemComContagem(item.label, contagem, SENTIDO_DO_CONTADOR[item.contador])
   const link = (
     <Link
       to={item.to}

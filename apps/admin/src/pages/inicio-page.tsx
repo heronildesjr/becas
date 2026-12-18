@@ -42,7 +42,7 @@ function SecaoPrimeirosPassos() {
             <Button
               type="button"
               variant="link"
-              className="h-auto p-0"
+              className="h-auto p-0 pointer-coarse:min-h-10"
               aria-expanded={aberto}
               aria-controls="lista-primeiros-passos"
               onClick={() => setAberto((a) => !a)}
