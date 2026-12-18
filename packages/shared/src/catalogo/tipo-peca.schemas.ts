@@ -96,6 +96,7 @@ export const tipoPecaSchema = z.object({
   totalModelos: z.number().int(),
   totalVariantes: z.number().int(),
   /** Algum movimento já existe para as variantes do tipo: o rastreio não muda mais. */
+  /** O tipo já teve movimento no almoxarifado (entrada ou qualquer outro). Com isso o rastreio fica travado. */
   temEstoque: z.boolean(),
   criadoEm: z.iso.datetime(),
 })

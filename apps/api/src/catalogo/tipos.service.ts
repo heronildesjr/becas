@@ -80,20 +80,22 @@ export class TiposService {
 
   async criar(entrada: CriarTipoPecaInput): Promise<TipoPeca> {
     try {
-      return await transacionarSerializavel(this.prisma, async (tx) => {
+      const criado = await transacionarSerializavel(this.prisma, async (tx) => {
         const nomeChave = chaveTexto(entrada.nome)
         if (await tx.tipoPeca.findUnique({ where: { nomeChave }, select: { id: true } })) {
           throw nomeRepetido()
         }
         await exigirGradeAtiva(tx, entrada.gradeId)
-        const criado = await tx.tipoPeca.create({
+        return tx.tipoPeca.create({
           data: { ...entrada, nomeChave },
           select: SELECAO_TIPO,
         })
-        const [tipo] = await montar(tx, [criado])
-        if (!tipo) throw naoEncontrado('Tipo de peça não encontrado')
-        return tipo
       })
+      // a resposta é montada depois do commit: ler movimento dentro da transação serializável
+      // criaria dependência de leitura com cada movimento do almoxarifado
+      const [tipo] = await montar(this.prisma, [criado])
+      if (!tipo) throw naoEncontrado('Tipo de peça não encontrado')
+      return tipo
     } catch (erro) {
       if (ehUnicidade(erro)) throw nomeRepetido()
       throw erro
@@ -102,7 +104,7 @@ export class TiposService {
 
   async atualizar(id: string, entrada: AtualizarTipoPecaInput): Promise<TipoPeca> {
     try {
-      return await transacionarSerializavel(
+      const gravado = await transacionarSerializavel(
         this.prisma,
         async (tx) => {
           const atual = await tx.tipoPeca.findUnique({ where: { id }, select: SELECAO_TIPO })
@@ -153,7 +155,7 @@ export class TiposService {
             }
           }
 
-          const gravado = await tx.tipoPeca.update({
+          return tx.tipoPeca.update({
             where: { id },
             data: {
               ...entrada,
@@ -161,12 +163,13 @@ export class TiposService {
             },
             select: SELECAO_TIPO,
           })
-          const [tipo] = await montar(tx, [gravado])
-          if (!tipo) throw naoEncontrado('Tipo de peça não encontrado')
-          return tipo
         },
         { tentativas: 4 },
       )
+      // o movimento só é lido dentro da transação quando o rastreio muda (acima)
+      const [tipo] = await montar(this.prisma, [gravado])
+      if (!tipo) throw naoEncontrado('Tipo de peça não encontrado')
+      return tipo
     } catch (erro) {
       if (ehUnicidade(erro)) throw nomeRepetido()
       throw erro
