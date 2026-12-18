@@ -17,7 +17,7 @@ import {
 import { ErroApi, mensagemDeErro } from '@/lib/http-error'
 import { useLocais } from '../api/locais.api'
 import { useMovimentar } from '../api/movimentos.api'
-import { buscarUnidadePorCodigo } from '../api/unidades.api'
+import { buscarUnidadePorCodigo } from '../api/unidade-por-codigo'
 import { classificarErrosDoMovimento } from '../lib/erros-movimento'
 import {
   OPERACOES_DE_LEITURA,

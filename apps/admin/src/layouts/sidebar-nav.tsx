@@ -10,11 +10,9 @@ import {
   TooltipTrigger,
   cn,
 } from '@becas/ui'
-import {
-  contagemCurta,
-  nomeDoItemComContagem,
-  useResumoAlmoxarifado,
-} from '@/features/almoxarifado'
+// caminhos diretos (não o barrel): o shell não deve puxar telas e etiquetas para o chunk de entrada
+import { useResumoAlmoxarifado } from '@/features/almoxarifado/api/resumo.api'
+import { contagemCurta, nomeDoItemComContagem } from '@/features/almoxarifado/lib/contador-menu'
 import { deveRecolherGrupos, grupoDaRota, itemDaRota, type ItemNav, type SecaoNav } from './nav'
 
 const CLASSE_ITEM =

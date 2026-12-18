@@ -84,4 +84,4 @@ export {
 } from './lib/etiquetas-preferencias'
 export { useBuscaAlmoxarifado } from './api/busca.api'
 export { codigoDaBusca } from './lib/busca-codigo'
-export { buscarUnidadePorCodigo } from './api/unidades.api'
+export { buscarUnidadePorCodigo } from './api/unidade-por-codigo'

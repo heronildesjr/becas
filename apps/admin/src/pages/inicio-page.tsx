@@ -2,7 +2,7 @@ import { Link } from 'react-router'
 import { Button, PageHeader } from '@becas/ui'
 import { PassosDoAlmoxarifado } from '@/features/almoxarifado/components/passos-do-almoxarifado'
 import { useAuth } from '@/features/auth'
-import { PrimeirosPassos } from '@/features/catalogo'
+import { PrimeirosPassos } from '@/features/catalogo/components/primeiros-passos'
 
 export function InicioPage() {
   const { usuario } = useAuth()

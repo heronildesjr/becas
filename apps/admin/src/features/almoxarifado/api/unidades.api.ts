@@ -64,14 +64,6 @@ export function useMovimentosDaUnidade(
   })
 }
 
-/** Busca uma unidade pelo código lido (a API normaliza; 404 quando não existe). */
-export function buscarUnidadePorCodigo(codigo: string): Promise<UnidadeResumo> {
-  return http.get(
-    `/almoxarifado/unidades/por-codigo/${encodeURIComponent(codigo)}`,
-    unidadeResumoSchema,
-  )
-}
-
 export interface UnidadesParaEtiquetas {
   itens: UnidadeResumo[]
   /** Total que a consulta tem (pode passar do que foi carregado, que para no limite). */
