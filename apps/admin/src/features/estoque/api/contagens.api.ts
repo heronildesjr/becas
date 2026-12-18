@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   contagemResumoSchema,
   contagemSchema,
@@ -10,6 +10,7 @@ import {
   type QuantidadeContada,
 } from '@becas/shared'
 import { baixarArquivo, http } from '@/lib/http'
+import { ErroApi } from '@/lib/http-error'
 import { CHAVE_ESTOQUE, useInvalidarEstoque, type ParamsLista } from './consulta'
 
 const listaSchema = paginadoSchema(contagemResumoSchema)
@@ -46,6 +47,13 @@ export function useItensContagem(
   })
 }
 
+/** Conflito de estado da contagem: 409 com o detalhe em `status`. */
+export function erroDeEstado(erro: unknown): boolean {
+  return (
+    erro instanceof ErroApi && erro.status === 409 && erro.details.some((d) => d.path === 'status')
+  )
+}
+
 /**
  * Toda escrita da contagem invalida o estoque (lista, detalhe, itens, resumo do painel). Na leitura
  * a invalidação não é esperada: a fila de códigos segue sem aguardar a tela recarregar.
@@ -55,11 +63,17 @@ function useMutacaoDaContagem<TEntrada, TSaida>(
   opcoes: { almoxarifado?: boolean; semEsperar?: boolean } = {},
 ) {
   const invalidar = useInvalidarEstoque()
+  const qc = useQueryClient()
   return useMutation({
     mutationFn: executar,
     onSuccess: async () => {
       const recarga = invalidar(opcoes)
       if (!opcoes.semEsperar) await recarga
+    },
+    onError: (erro) => {
+      // 409: a contagem mudou de estado em outra tela (encerrada, aprovada, cancelada). A tela
+      // recarrega para mostrar o estado de agora e as ações que ele permite (F3-REV-13)
+      if (erroDeEstado(erro)) void qc.invalidateQueries({ queryKey: chaveContagens })
     },
   })
 }
