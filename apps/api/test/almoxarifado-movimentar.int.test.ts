@@ -647,7 +647,7 @@ describe('almoxarifado: movimentar', () => {
         naUnidade('TRANSFERENCIA_LOCAL', [entrada.unidadesCriadas[0]?.id ?? ''], {
           localParaId: c.salaA,
         }),
-      ).rejects.toMatchObject({ codigo: 'CONFLITO', detalhes: [{ path: 'localParaId' }] })
+      ).rejects.toMatchObject({ codigo: 'CONFLITO', detalhes: [{ path: 'unidades.0' }] })
     })
 
     it('entrada em variante ou local inativos, e em local que não existe, não grava nada', async () => {

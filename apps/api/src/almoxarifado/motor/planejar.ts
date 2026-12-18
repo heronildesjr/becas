@@ -124,12 +124,17 @@ export function transicionar(
 ): Passo | null {
   const resultado = calcularTransicao(pedido.tipo, de, pedido.parametros, rastreio)
   if (!resultado.ok) {
-    const path = PATH_DO_CAMPO[resultado.campo] ?? passo.caminho
     const mensagem =
       resultado.campo === 'status' && de !== null
         ? mensagemTransicaoInvalida(pedido.tipo, de, { codigo: rotulo, rastreio })
         : `${rotulo}: ${resultado.mensagem}`
-    falhas.conflitante(path, mensagem)
+    if (resultado.faltando) {
+      // campo que nem veio no pedido: não depende da peça, o path é o do campo
+      falhas.invalido(PATH_DO_CAMPO[resultado.campo] ?? passo.caminho, mensagem)
+    } else {
+      // a peça não aceita o pedido: o path é o da peça e a mensagem cita o campo
+      falhas.conflitante(passo.caminho, mensagem)
+    }
     return null
   }
   return {

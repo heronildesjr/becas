@@ -122,7 +122,7 @@ describe('almoxarifado: condição das peças', () => {
         op('MUDANCA_CONDICAO', id, { condicaoPara: para }, 'Teste de melhora'),
       ).rejects.toMatchObject({
         codigo: 'CONFLITO',
-        detalhes: [{ path: 'condicaoPara' }],
+        detalhes: [{ path: 'unidades.0' }],
       })
       expect((await lida(id)).condicao).toBe(de)
     })
@@ -167,7 +167,7 @@ describe('almoxarifado: condição das peças', () => {
           op('RESTAURACAO', id, { condicaoPara: para }, 'Tentativa'),
         ).rejects.toMatchObject({
           codigo: 'CONFLITO',
-          detalhes: [{ path: 'condicaoPara' }],
+          detalhes: [{ path: 'unidades.0' }],
         })
       }
       expect((await lida(id)).condicao).toBe('USADA')
@@ -192,7 +192,7 @@ describe('almoxarifado: condição das peças', () => {
           motivo: null,
           fotoIds: [],
         }),
-      ).rejects.toMatchObject({ codigo: 'CONFLITO', detalhes: [{ path: 'condicaoPara' }] })
+      ).rejects.toMatchObject({ codigo: 'CONFLITO', detalhes: [{ path: 'saldos.0' }] })
     })
   })
 

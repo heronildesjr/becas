@@ -960,3 +960,42 @@ describe('tabela de transições de condição (§2.3) inteira', () => {
     }
   })
 })
+
+describe('destino esperado no ajuste de inventário e campo faltando', () => {
+  it('falta só vale para peça em estoque e sobra só para extraviada ou sem origem', () => {
+    expect(
+      calcularTransicao(
+        'AJUSTE_INVENTARIO',
+        estadoDe('DISPONIVEL'),
+        { destino: 'DISPONIVEL', localParaId: 'x' },
+        'UNITARIO',
+      ),
+    ).toMatchObject({ ok: false, campo: 'destino', faltando: false })
+    expect(
+      calcularTransicao(
+        'AJUSTE_INVENTARIO',
+        estadoDe('EXTRAVIADA'),
+        { destino: 'EXTRAVIADA' },
+        'UNITARIO',
+      ),
+    ).toMatchObject({ ok: false, campo: 'destino' })
+    expect(
+      calcularTransicao(
+        'AJUSTE_INVENTARIO',
+        estadoDe('DISPONIVEL'),
+        { destino: 'EXTRAVIADA' },
+        'UNITARIO',
+      ),
+    ).toMatchObject({ ok: true })
+  })
+
+  it('parâmetro que não veio marca faltando; o que a peça não aceita não', () => {
+    expect(calcularTransicao('SAIDA', estadoDe('DISPONIVEL'), {}, 'UNITARIO')).toMatchObject({
+      ok: false,
+      faltando: true,
+    })
+    expect(
+      calcularTransicao('SAIDA', estadoDe('DISPONIVEL'), { destino: 'HIGIENIZACAO' }, 'UNITARIO'),
+    ).toMatchObject({ ok: false, faltando: false })
+  })
+})

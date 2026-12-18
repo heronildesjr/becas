@@ -307,7 +307,7 @@ describe('almoxarifado: transições', () => {
         motivo: null,
         fotoIds: [],
       }),
-    ).rejects.toMatchObject({ codigo: 'CONFLITO', detalhes: [{ path: 'destino' }] })
+    ).rejects.toMatchObject({ codigo: 'CONFLITO', detalhes: [{ path: 'saldos.0' }] })
   })
 
   it('unidade em variante por quantidade e saldo em variante unitária são 400', async () => {

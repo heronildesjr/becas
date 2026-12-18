@@ -46,7 +46,7 @@ const TIPOS_COM_MOTIVO_OBRIGATORIO: readonly TipoMovimento[] = [
 /** Os alvos do comando, cada um com o pedido (tipo e parâmetros) que vale para ele. */
 function alvosDoComando(comando: ComandoDeOperacao): Alvo[] {
   if (comando.tipo === 'AJUSTE_INVENTARIO') {
-    const falta: Pedido = { tipo: 'AJUSTE_INVENTARIO', parametros: {} }
+    const falta: Pedido = { tipo: 'AJUSTE_INVENTARIO', parametros: { destino: 'EXTRAVIADA' } }
     return [
       ...comando.faltas.unidades.map((unidadeId, i): Alvo => ({
         tipo: 'unidade',
@@ -64,7 +64,10 @@ function alvosDoComando(comando: ComandoDeOperacao): Alvo[] {
         tipo: 'unidade',
         caminho: `sobras.unidades.${i}`,
         unidadeId: s.unidadeId,
-        pedido: { tipo: 'AJUSTE_INVENTARIO', parametros: { localParaId: s.localParaId } },
+        pedido: {
+          tipo: 'AJUSTE_INVENTARIO',
+          parametros: { destino: 'DISPONIVEL', localParaId: s.localParaId },
+        },
       })),
       ...comando.sobras.saldos.map((sobra, i): Alvo => ({
         tipo: 'sobra',
@@ -72,7 +75,11 @@ function alvosDoComando(comando: ComandoDeOperacao): Alvo[] {
         sobra,
         pedido: {
           tipo: 'AJUSTE_INVENTARIO',
-          parametros: { condicaoPara: sobra.condicao, localParaId: sobra.localParaId },
+          parametros: {
+            destino: 'DISPONIVEL',
+            condicaoPara: sobra.condicao,
+            localParaId: sobra.localParaId,
+          },
         },
       })),
     ]

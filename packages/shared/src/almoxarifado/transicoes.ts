@@ -16,7 +16,7 @@ export interface EstadoPeca {
 }
 
 export interface ParametrosMovimento {
-  /** SAIDA e RETORNO: para onde a peça vai. */
+  /** SAIDA e RETORNO: para onde a peça vai. AJUSTE_INVENTARIO: o destino esperado (falta, EXTRAVIADA; sobra, DISPONIVEL). */
   destino?: StatusUnidade
   /** Local de destino quando o status de destino tem local. */
   localParaId?: string | null
@@ -102,10 +102,11 @@ export type CampoFalha = 'status' | 'condicao' | 'localParaId' | 'destino' | 'mo
 
 export type ResultadoTransicao =
   | { ok: true; para: EstadoPeca; contaUso: boolean; gravaAvaliacao: boolean }
-  | { ok: false; campo: CampoFalha; mensagem: string }
+  | { ok: false; campo: CampoFalha; mensagem: string; faltando: boolean }
 
-function falha(campo: CampoFalha, mensagem: string): ResultadoTransicao {
-  return { ok: false, campo, mensagem }
+/** `faltando`: o parâmetro nem foi informado (400); senão a peça não aceita o que foi pedido (409). */
+function falha(campo: CampoFalha, mensagem: string, faltando = false): ResultadoTransicao {
+  return { ok: false, campo, mensagem, faltando }
 }
 
 const ACAO_DO_TIPO: Record<TipoMovimento, string> = {
@@ -191,13 +192,13 @@ function destinoDaCondicao(
   const { condicaoPara } = parametros
   if (de === null) {
     if (condicaoPara === undefined) {
-      return { ok: false, resultado: falha('condicao', 'Informe a condição da peça.') }
+      return { ok: false, resultado: falha('condicao', 'Informe a condição da peça.', true) }
     }
     return { ok: true, condicao: condicaoPara }
   }
   if (tipo === 'MUDANCA_CONDICAO') {
     if (condicaoPara === undefined) {
-      return { ok: false, resultado: falha('condicao', 'Escolha a nova condição.') }
+      return { ok: false, resultado: falha('condicao', 'Escolha a nova condição.', true) }
     }
     if (!condicoesParaMudanca(de.condicao, rastreio).includes(condicaoPara)) {
       const mensagem =
@@ -210,7 +211,7 @@ function destinoDaCondicao(
   }
   if (tipo === 'RESTAURACAO') {
     if (condicaoPara === undefined) {
-      return { ok: false, resultado: falha('condicao', 'Escolha a condição restaurada.') }
+      return { ok: false, resultado: falha('condicao', 'Escolha a condição restaurada.', true) }
     }
     if (!condicoesParaRestauracao(de.condicao).includes(condicaoPara)) {
       const mensagem =
@@ -243,8 +244,20 @@ export function calcularTransicao(
   }
 
   let escolhida: RegraTransicao | undefined = candidatas[0]
-  if (exigeDestino) {
-    if (parametros.destino === undefined) return falha('destino', 'Escolha o destino da peça.')
+  if (tipo === 'AJUSTE_INVENTARIO' && parametros.destino !== undefined) {
+    // Falta leva a EXTRAVIADA e sobra a DISPONIVEL: o chamador diz o que espera, e a peça no estado
+    // errado não cai na regra do outro sentido.
+    escolhida = candidatas.find((r) => r.para === parametros.destino)
+    if (escolhida === undefined) {
+      const aceitos = candidatas.map((r) => ROTULO_STATUS[r.para]).join(' ou ')
+      return falha(
+        'destino',
+        `Ajuste incompatível com a situação da peça: ela só aceita ${aceitos}.`,
+      )
+    }
+  } else if (exigeDestino) {
+    if (parametros.destino === undefined)
+      return falha('destino', 'Escolha o destino da peça.', true)
     escolhida = candidatas.find((r) => r.para === parametros.destino)
     if (escolhida === undefined) {
       const aceitos = candidatas.map((r) => ROTULO_STATUS[r.para]).join(' ou ')
@@ -255,12 +268,18 @@ export function calcularTransicao(
 
   if (tipo === 'BAIXA') {
     const { motivoBaixa } = parametros
-    if (motivoBaixa === undefined) return falha('motivoBaixa', 'Informe o motivo da baixa.')
+    if (motivoBaixa === undefined) return falha('motivoBaixa', 'Informe o motivo da baixa.', true)
     if (escolhida.de === 'EXTRAVIADA' && motivoBaixa !== 'EXTRAVIO') {
-      return falha('motivoBaixa', 'Peça extraviada só pode ser baixada por extravio.')
+      return falha(
+        'motivoBaixa',
+        'Motivo da baixa: peça extraviada só pode ser baixada por extravio.',
+      )
     }
     if (escolhida.de !== 'EXTRAVIADA' && motivoBaixa === 'EXTRAVIO') {
-      return falha('motivoBaixa', 'Extravio vale só para peça já dada como extraviada.')
+      return falha(
+        'motivoBaixa',
+        'Motivo da baixa: extravio vale só para peça já dada como extraviada.',
+      )
     }
   }
 
@@ -275,10 +294,10 @@ export function calcularTransicao(
     } else {
       const { localParaId } = parametros
       if (localParaId === undefined || localParaId === null) {
-        return falha('localParaId', 'Escolha o local de destino.')
+        return falha('localParaId', 'Escolha o local de destino.', true)
       }
       if (escolhida.local === 'troca' && localParaId === de?.localId) {
-        return falha('localParaId', 'A peça já está neste local. Escolha outro.')
+        return falha('localParaId', 'Local de destino: a peça já está neste local. Escolha outro.')
       }
       localId = localParaId
     }
