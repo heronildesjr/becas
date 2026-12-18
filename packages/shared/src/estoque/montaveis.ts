@@ -19,6 +19,12 @@ export const STATUS_DO_RECORTE: Record<Recorte, readonly StatusUnidade[]> = {
   ACERVO: ['DISPONIVEL', 'SEPARADA', 'EM_USO', 'HIGIENIZACAO'],
 }
 
+/**
+ * Recorte "disponível em uma data" (F5): as linhas já vêm livres naquele dia, descontadas as
+ * reservas (`linhasLivresNaData`), todas com status `DISPONIVEL`.
+ */
+const STATUS_DA_DATA: readonly StatusUnidade[] = ['DISPONIVEL']
+
 /** Estoque agregado: quantas peças de uma variante estão numa condição e num status. */
 export interface LinhaEstoque {
   varianteId: string
@@ -117,7 +123,7 @@ export interface ResultadoRecorte {
 export interface MontaveisPorCor {
   /** Cor de turma; nulo quando o kit não tem item `POR_TURMA` ou nenhuma cor foi achada. */
   cor: string | null
-  recortes: Record<Recorte, ResultadoRecorte>
+  recortes: Record<Recorte, ResultadoRecorte> & { DATA?: ResultadoRecorte }
 }
 
 interface CorDeTurma {
@@ -191,12 +197,11 @@ function contarItem(
   item: ItemDoKitCalculo,
   porTipo: Map<string, LinhaEstoque[]>,
   cor: CorDeTurma | null,
-  recorte: Recorte,
+  contaveis: readonly StatusUnidade[],
 ): Conta {
   const tamanhos = [...item.tamanhos].sort((a, b) => a.ordem - b.ordem)
   const posicao = new Map(tamanhos.map((tamanho, indice) => [tamanho.id, indice]))
   const aptas = tamanhos.map(() => 0)
-  const contaveis = STATUS_DO_RECORTE[recorte]
   for (const linha of porTipo.get(item.tipoPecaId) ?? []) {
     if (!modeloAtende(item, linha) || !corAtende(item, linha, cor)) continue
     if (!contaveis.includes(linha.status)) continue
@@ -225,9 +230,9 @@ function calcularRecorte(
   itens: readonly ItemDoKitCalculo[],
   porTipo: Map<string, LinhaEstoque[]>,
   cor: CorDeTurma | null,
-  recorte: Recorte,
+  contaveis: readonly StatusUnidade[],
 ): ResultadoRecorte {
-  const contas = itens.map((item) => contarItem(item, porTipo, cor, recorte))
+  const contas = itens.map((item) => contarItem(item, porTipo, cor, contaveis))
   const obrigatorias = contas.filter((conta) => conta.item.obrigatorio)
   const total = obrigatorias.length > 0 ? Math.min(...obrigatorias.map((conta) => conta.kits)) : 0
   const gargalosContas = obrigatorias.filter((conta) => conta.kits === total)
@@ -337,6 +342,8 @@ function calcularRecorte(
 export function calcularMontaveis(
   itens: readonly ItemDoKitCalculo[],
   linhas: readonly LinhaEstoque[],
+  /** Com elas, cada cor ganha `recortes.DATA` (linhas de `linhasLivresNaData`). */
+  linhasNaData?: readonly LinhaEstoque[],
 ): MontaveisPorCor[] {
   const ordenados = [...itens].sort((a, b) => a.ordem - b.ordem)
   const porTipo = indexarPorTipo(linhas)
@@ -344,11 +351,15 @@ export function calcularMontaveis(
     ? coresDeTurma(ordenados, porTipo)
     : []
   const lista: (CorDeTurma | null)[] = cores.length > 0 ? cores : [null]
-  const resultado = lista.map((cor) => ({
+  const porTipoNaData = linhasNaData === undefined ? null : indexarPorTipo(linhasNaData)
+  const resultado = lista.map((cor): MontaveisPorCor => ({
     cor: cor?.nome ?? null,
     recortes: {
-      AGORA: calcularRecorte(ordenados, porTipo, cor, 'AGORA'),
-      ACERVO: calcularRecorte(ordenados, porTipo, cor, 'ACERVO'),
+      AGORA: calcularRecorte(ordenados, porTipo, cor, STATUS_DO_RECORTE.AGORA),
+      ACERVO: calcularRecorte(ordenados, porTipo, cor, STATUS_DO_RECORTE.ACERVO),
+      ...(porTipoNaData === null
+        ? {}
+        : { DATA: calcularRecorte(ordenados, porTipoNaData, cor, STATUS_DA_DATA) }),
     },
   }))
   return resultado.sort(

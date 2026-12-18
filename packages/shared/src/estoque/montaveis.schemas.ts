@@ -1,4 +1,7 @@
 import { z } from 'zod'
+import { dataSchema, hojeNoFuso } from '../comum/data'
+import { diferencaEmDias } from '../disponibilidade/periodo'
+import { LIMITES_RESERVA } from '../disponibilidade/schemas'
 import type { MontaveisPorCor, Patamar, ResultadoRecorte } from './montaveis'
 
 /** Contrato de `GET /api/estoque/montaveis` (§4.4 do plano da F3). */
@@ -61,7 +64,12 @@ export const resultadoRecorteSchema = z.object({
 
 export const montaveisPorCorSchema = z.object({
   cor: z.string().nullable(),
-  recortes: z.object({ AGORA: resultadoRecorteSchema, ACERVO: resultadoRecorteSchema }),
+  recortes: z.object({
+    AGORA: resultadoRecorteSchema,
+    ACERVO: resultadoRecorteSchema,
+    /** Só com `?data=` (F5): as peças livres naquele dia, descontadas as reservas. */
+    DATA: resultadoRecorteSchema.optional(),
+  }),
 })
 
 export const montaveisDoKitSchema = z.object({
@@ -80,6 +88,15 @@ export type MontaveisResposta = z.infer<typeof montaveisRespostaSchema>
 export const montaveisQuerySchema = z.object({
   kitId: z.uuid({ error: 'Kit inválido' }).optional(),
   cor: z.string().trim().max(40, { error: 'A cor deve ter no máximo 40 caracteres' }).optional(),
+  /** Recorte "disponível em uma data" (F5): de hoje até a antecedência máxima de reserva. */
+  data: dataSchema
+    .refine((d) => diferencaEmDias(hojeNoFuso(), d) >= 0, {
+      error: 'A data não pode ser antes de hoje',
+    })
+    .refine((d) => diferencaEmDias(hojeNoFuso(), d) <= LIMITES_RESERVA.antecedenciaMaximaDias, {
+      error: `A data pode ser no máximo ${LIMITES_RESERVA.antecedenciaMaximaDias} dias à frente`,
+    })
+    .optional(),
 })
 export type MontaveisQuery = z.infer<typeof montaveisQuerySchema>
 
