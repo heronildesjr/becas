@@ -1,0 +1,11 @@
+# Crítica F3: shell e arquitetura de informação
+
+Ver nota, método e destino em F3-resumo.md. Commit avaliado 1fbca18.
+
+Conferido contra `docs/arquitetura-informacao.md` e sem achado: grupo "Estoque" depois de "Almoxarifado" com Painel de estoque, Inventários e Alertas, nas URLs do mapa (`/estoque/painel`, `/estoque/inventarios`, `/estoque/inventarios/:id`, `/estoque/alertas`); papéis certos no menu (o atendente só vê o Painel; Alertas e Inventários só para A e M); contagem de Alertas em texto ao lado do rótulo, com nome acessível ("Alertas, 3 pendentes"); `Sheet` no 390 com o grupo aberto; criação de contagem em diálogo (menos de 10 campos) e detalhe por link, fora do menu. O recolhimento dos grupos por papel segue pendente na decisão do usuário (F1-SHELL-01, F2-SHELL-01) e não é reaberto aqui.
+
+| ID | P | H | Onde | O quê | Correção | Situação |
+|---|---|---|---|---|---|---|
+| F3-SHELL-01 | P3 | 4, IA | `nav.ts:119-140`; `inventarios-1440-claro`, `painel-inventario-1440-claro` | O mesmo conceito tem quatro nomes: menu "Inventários", botão "Nova contagem", detalhe "Contagem 3", aba do painel "Inventário" e cartão do Início "Contagens abertas: inventários em contagem ou em revisão". O princípio 7 do mapa pede um nome por conceito (menu, título e botão de criar) | Escolher um: "Inventários" no menu e no título com "Novo inventário" e "Inventário 3", ou "Contagens" em tudo; atualizar o mapa no mesmo commit | aberto |
+| F3-SHELL-02 | P3 | 1 | `sidebar-nav.tsx:131-137`; `inicio-f3-1440-claro`, `unidades-exportar-1440-claro` | Com o grupo Estoque recolhido (qualquer página fora dele), a contagem de Alertas fica escondida dentro do grupo fechado. O sinal "3 variantes abaixo do mínimo" só aparece para quem já está no grupo | Repetir a contagem ao lado do nome do grupo quando ele está recolhido ("Estoque 3") | aberto |
+| F3-SHELL-03 | P3 | 4, IA | `resumo-do-estoque.tsx`, `painel-page.tsx`; `inicio-f3-1440-claro`, `painel-composicao-1440-claro` | Início e Painel mostram "Becas completas agora" com legendas diferentes (o Início sem a cor e sem o kit escolhido) e conjuntos diferentes de cartões. Quem compara as duas telas vê o mesmo título com duas leituras | Mesmo cartão, mesma legenda, nos dois lugares; o Início ganha "Ver painel" como saída explícita | aberto |
