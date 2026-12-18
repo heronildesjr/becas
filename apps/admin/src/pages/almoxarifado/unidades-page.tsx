@@ -20,6 +20,7 @@ import {
   Badge,
   Button,
   DataList,
+  ExportarCsvButton,
   FilterSelect,
   Input,
   Label,
@@ -36,6 +37,7 @@ import {
 import { useAuth } from '@/features/auth'
 import { TODOS, useTodasGrades, useTodosModelos, useTodosTipos } from '@/features/catalogo'
 import {
+  exportarUnidades,
   CondicaoBadge,
   FILTROS_UNIDADES,
   StatusBadge,
@@ -305,7 +307,15 @@ export function UnidadesPage() {
       <PageHeader
         title="Unidades"
         description="Peças com etiqueta: cada uma tem condição, local e histórico próprios"
-        actions={podeOperar ? botaoNova : undefined}
+        actions={
+          <>
+            <ExportarCsvButton
+              nomeArquivo="unidades"
+              gerar={() => exportarUnidades({ ...controls.query, ...filtros })}
+            />
+            {podeOperar && botaoNova}
+          </>
+        }
       />
 
       <div className="space-y-2">

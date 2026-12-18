@@ -6,7 +6,7 @@ import {
   saldoDetalheSchema,
   type SaldoDaVariante,
 } from '@becas/shared'
-import { http } from '@/lib/http'
+import { baixarArquivo, http } from '@/lib/http'
 import type { ParamsLista } from './consulta'
 
 const listaSchema = paginadoSchema(saldoDaVarianteSchema)
@@ -56,4 +56,13 @@ export async function buscarVariantesDeSaldo(q: string): Promise<SaldoDaVariante
     sort: 'modelo',
   })
   return resposta.data
+}
+
+/**
+ * CSV de saldos com a busca, a ordem e os filtros da tela (sem página: vão todas as linhas).
+ * Acima do teto de linhas o servidor responde 409 com a mensagem, que vira o toast do botão.
+ */
+export async function exportarSaldos(params: ParamsLista): Promise<Blob> {
+  const filtros = { ...params, page: undefined, pageSize: undefined }
+  return (await baixarArquivo('/almoxarifado/saldos/exportar', filtros)).blob
 }

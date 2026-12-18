@@ -23,7 +23,12 @@ export { useLote, useLotes, useCriarLote } from './api/lotes.api'
 export { EntradaWizard } from './components/entrada-wizard'
 export { ROTULO_CONTROLE, pluralizar } from './lib/rotulos'
 export { formatarDataCivil } from './lib/datas'
-export { useMovimentosDaUnidade, useUnidade, useUnidades } from './api/unidades.api'
+export {
+  exportarUnidades,
+  useMovimentosDaUnidade,
+  useUnidade,
+  useUnidades,
+} from './api/unidades.api'
 export { LinhaDoTempo } from './components/linha-do-tempo'
 export { FotoVisualizador, type FotoParaVer } from './components/foto-visualizador'
 export {
@@ -41,7 +46,13 @@ export { AcoesDaUnidade } from './components/acoes-da-unidade'
 export { useAcoesDeMovimento } from './lib/use-acoes-de-movimento'
 export { acoesDaUnidade } from './lib/acoes-unidade'
 export { MovimentacaoPorLeitura } from './components/movimentacao-por-leitura'
-export { useMovimentosDoSaldo, useSaldo, useSaldos, buscarVariantesDeSaldo } from './api/saldos.api'
+export {
+  exportarSaldos,
+  useMovimentosDoSaldo,
+  useSaldo,
+  useSaldos,
+  buscarVariantesDeSaldo,
+} from './api/saldos.api'
 export { BaldesDaVariante } from './components/baldes-da-variante'
 export { baldesDoDetalhe } from './lib/saldos'
 export {

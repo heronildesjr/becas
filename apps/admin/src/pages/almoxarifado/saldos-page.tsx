@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router'
 import { ROTULO_CONDICAO, rotuloCaminho, type Condicao, type SaldoDaVariante } from '@becas/shared'
 import {
   DataList,
+  ExportarCsvButton,
   FilterSelect,
   Label,
   PageHeader,
@@ -14,6 +15,7 @@ import {
 } from '@becas/ui'
 import { TODOS, useTodosTipos } from '@/features/catalogo'
 import {
+  exportarSaldos,
   FILTROS_SALDOS,
   condicoesPresentes,
   paramsDeSaldos,
@@ -134,6 +136,12 @@ export function SaldosPage() {
       <PageHeader
         title="Saldos"
         description="Peças controladas por quantidade: capelos, faixas e o que não leva etiqueta"
+        actions={
+          <ExportarCsvButton
+            nomeArquivo="saldos"
+            gerar={() => exportarSaldos({ ...controls.query, ...params })}
+          />
+        }
       />
       <DataList<SaldoDaVariante>
         controls={controls}

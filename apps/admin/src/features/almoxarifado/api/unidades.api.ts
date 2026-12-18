@@ -6,7 +6,7 @@ import {
   unidadeSchema,
   type UnidadeResumo,
 } from '@becas/shared'
-import { http } from '@/lib/http'
+import { baixarArquivo, http } from '@/lib/http'
 import {
   chaveDaOrigem,
   codigosNaoEncontrados,
@@ -129,4 +129,13 @@ export function useUnidadesParaEtiquetas(origem: OrigemDeEtiquetas, limite: numb
     },
     placeholderData: keepPreviousData,
   })
+}
+
+/**
+ * CSV de unidades com a busca, a ordem e os filtros da tela (sem página: vão todas as linhas).
+ * Acima do teto de linhas o servidor responde 409 com a mensagem, que vira o toast do botão.
+ */
+export async function exportarUnidades(params: ParamsLista): Promise<Blob> {
+  const filtros = { ...params, page: undefined, pageSize: undefined }
+  return (await baixarArquivo('/almoxarifado/unidades/exportar', filtros)).blob
 }
