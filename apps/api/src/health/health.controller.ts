@@ -12,7 +12,10 @@ export class HealthController {
     return { status: 'ok', uptime: Math.round(process.uptime()) }
   }
 
-  /** Só o banco: Redis e MinIO ainda não são usados pelo código. */
+  /**
+   * Só o banco. O MinIO fica de fora de propósito: sem ele a API segue atendendo e só as fotos
+   * falham (ArmazenamentoService). Usado pelo healthcheck do container em produção.
+   */
   @Publico()
   @Get('ready')
   async pronto(): Promise<{ status: 'ok'; db: 'ok' }> {
