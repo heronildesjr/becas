@@ -92,8 +92,8 @@ describe('DetailTabs', () => {
 
   it('mostra a contagem, inclusive o zero, e omite quando não há', () => {
     const html = renderizar(<DetailTabs abas={ABAS} />)
-    expect(html).toMatch(/Linha do tempo<span[^>]*>12<\/span>/)
-    expect(html).toMatch(/Fotos<span[^>]*>0<\/span>/)
+    expect(html).toMatch(/Linha do tempo<span[^>]*><span class="sr-only">, <\/span>12<\/span>/)
+    expect(html).toMatch(/Fotos<span[^>]*><span class="sr-only">, <\/span>0<\/span>/)
     expect(html).toMatch(/Dados<\/button>/)
   })
 
