@@ -23,3 +23,17 @@ export { useLote, useLotes, useCriarLote } from './api/lotes.api'
 export { EntradaWizard } from './components/entrada-wizard'
 export { ROTULO_CONTROLE, pluralizar } from './lib/rotulos'
 export { formatarDataCivil } from './lib/datas'
+export { useMovimentosDaUnidade, useUnidade, useUnidades } from './api/unidades.api'
+export { LinhaDoTempo } from './components/linha-do-tempo'
+export { FotoVisualizador, type FotoParaVer } from './components/foto-visualizador'
+export {
+  FILTROS_UNIDADES,
+  TEXTO_BAIXADAS,
+  contarFiltrosDoPopover,
+  filtrosSaneados,
+  selosDeFiltros,
+} from './lib/filtros-unidades'
+export { legendaDaFoto, textoAlternativoDaFoto } from './lib/linha-do-tempo'
+export { FotosDaUnidade } from './components/fotos-da-unidade'
+export { descreverProximosLimiares } from './lib/ficha-unidade'
+export { fotosDoLivro, indiceDaFoto } from './lib/linha-do-tempo'
