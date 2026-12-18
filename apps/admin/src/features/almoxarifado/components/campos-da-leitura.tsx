@@ -34,7 +34,7 @@ export function CamposDaLeitura({ tipo, control, destino, locais, motivoObrigato
   )
   const pedeLocal = exigeLocal(tipo, destino)
   return (
-    <div className="grid gap-4 md:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
       {campos.destino && (tipo === 'SAIDA' || tipo === 'RETORNO') && (
         <SelectField
           control={control}

@@ -91,7 +91,7 @@ function Conteudo({ lote, gravado }: { lote: Lote; gravado: boolean }) {
         </p>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
         <DetailSection title="Peças do lote" description="Um lote gravado não pode ser editado.">
           <Table>
             <TableHeader>

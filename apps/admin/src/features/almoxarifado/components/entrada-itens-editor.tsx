@@ -183,7 +183,7 @@ export function EntradaItensEditor({ control, errors, setValue, tipo }: Props) {
                 }
                 onValueChange={(valor, opcao) => escolherVariante(i, valor, opcao?.label ?? '')}
               />
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <SelectField
                   control={control}
                   name={`itens.${i}.condicao`}

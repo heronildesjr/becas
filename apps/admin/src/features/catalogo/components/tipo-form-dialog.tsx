@@ -125,7 +125,7 @@ function Formulario({ tipo, onFechar }: { tipo: TipoPeca | null; onFechar: () =>
 
   return (
     <form onSubmit={(e) => void enviar(e)} noValidate className="space-y-4">
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="sm:col-span-2">
           <TextField control={control} name="nome" label="Nome" autoComplete="off" required />
         </div>

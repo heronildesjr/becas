@@ -51,7 +51,7 @@ export function Field({
     // altura do vizinho, e linhas de grid `auto` dividiriam essa sobra, o que
     // desalinhava rótulo e input ao lado de um campo sem descrição. No flex a
     // sobra fica no fim e tudo alinha pelo topo.
-    <div className={cn('flex flex-col gap-2', className)}>
+    <div className={cn('flex min-w-0 flex-col gap-2', className)}>
       {label && (
         <Label htmlFor={htmlFor}>
           {label}

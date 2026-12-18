@@ -26,7 +26,7 @@ export function KitLeitura({ kit }: { kit: Kit }) {
           </>
         }
       />
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
         <section className="space-y-2 rounded-lg border bg-card p-4 shadow-card">
           <h2 className="text-base font-semibold">Dados</h2>
           <p className="text-sm text-muted-foreground">{kit.descricao ?? 'Sem descrição.'}</p>

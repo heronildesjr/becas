@@ -10,7 +10,7 @@ const PONTOS = [
 
 export function AuthLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="grid min-h-svh lg:grid-cols-2">
+    <div className="grid min-h-svh grid-cols-1 lg:grid-cols-2">
       <aside className="hidden flex-col justify-between border-r bg-sidebar p-12 lg:flex">
         <Marca className="text-lg" />
         <div className="max-w-md space-y-8">

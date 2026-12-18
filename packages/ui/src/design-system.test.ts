@@ -31,8 +31,8 @@ describe('regras do design system (autoteste)', () => {
     ).toEqual([])
   })
 
-  it('tem as oito regras', () => {
-    expect(REGRAS).toHaveLength(8)
+  it('tem as nove regras', () => {
+    expect(REGRAS).toHaveLength(9)
   })
 })
 

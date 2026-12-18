@@ -17,7 +17,7 @@ function CarregandoKit() {
       <div className="space-y-3" role="status" aria-label="Carregando o kit">
         <Skeleton className="h-8 w-24" />
         <Skeleton className="h-7 w-64" />
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
           <Skeleton className="h-72 w-full" />
           <Skeleton className="h-56 w-full" />
         </div>

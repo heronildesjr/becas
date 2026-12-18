@@ -26,6 +26,21 @@ function textoAbaixoDoPiso(linha: string): boolean {
   return false
 }
 
+/**
+ * Grade com colunas só a partir de um ponto de quebra (`sm:grid-cols-2`) e sem
+ * `grid-cols-*` base: abaixo dele a trilha implícita cresce até o min-content.
+ */
+function gradeSemColunaBase(linha: string): boolean {
+  for (const trecho of linha.split(/["'`]/)) {
+    const fichas = trecho.split(/\s+/)
+    if (!fichas.includes('grid')) continue
+    const responsiva = fichas.some((f) => /^(?:sm|md|lg|xl|2xl):grid-cols-/.test(f))
+    const base = fichas.some((f) => f.startsWith('grid-cols-'))
+    if (responsiva && !base) return true
+  }
+  return false
+}
+
 const UTILIDADES_COR =
   '(?:bg|text|border|ring|outline|fill|stroke|from|via|to|decoration|divide|caret|accent|placeholder|shadow)'
 const PALETAS =
@@ -79,6 +94,12 @@ export const REGRAS: Regra[] = [
     descricao: 'texto abaixo de 12px (piso é text-xs)',
     padroes: [],
     confere: textoAbaixoDoPiso,
+  },
+  {
+    id: 'grade-sem-coluna-base',
+    descricao: 'grid com sm:, md: ou lg:grid-cols-* e sem grid-cols-* base (use grid-cols-1)',
+    padroes: [],
+    confere: gradeSemColunaBase,
   },
   {
     id: 'ingles-residual',
@@ -147,6 +168,8 @@ export const EXEMPLOS_ACUSADOS: ReadonlyArray<readonly [exemplo: string, regra: 
   ['shadow', 'sombra-solta'],
   ['shadow-[0_1px_2px_black]', 'sombra-solta'],
   ['rounded-[20px]', 'raio'],
+  ['grid gap-3 sm:grid-cols-2', 'grade-sem-coluna-base'],
+  ['grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]', 'grade-sem-coluna-base'],
   ['<span className="sr-only">Close</span>', 'ingles-residual'],
 ]
 
@@ -163,4 +186,6 @@ export const EXEMPLOS_LIMPOS: readonly string[] = [
   'shadow-none',
   'hover:bg-[color-mix(in_oklch,var(--primary),var(--background)_16%)]',
   '<span className="sr-only">Fechar</span>',
+  'grid grid-cols-1 gap-3 sm:grid-cols-2',
+  'flex gap-3 sm:grid-cols-2',
 ]

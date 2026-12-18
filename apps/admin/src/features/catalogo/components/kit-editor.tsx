@@ -163,7 +163,7 @@ export function KitEditor({ kit, inicial }: Props) {
         actions={acoes}
       />
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
         <form
           id="kit-form"
           onSubmit={(e) => void enviar(e)}

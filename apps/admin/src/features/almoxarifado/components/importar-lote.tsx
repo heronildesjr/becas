@@ -252,7 +252,7 @@ export function ImportarLote() {
 
           {passo === 0 && (
             <div className="space-y-4">
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <SelectField
                   control={control}
                   name="tipo"

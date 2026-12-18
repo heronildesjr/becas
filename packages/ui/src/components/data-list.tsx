@@ -131,7 +131,10 @@ export function DataList<T>({
       {grid && renderGrid ? (
         <div
           aria-busy={estadoDeRecarga}
-          className={cn('grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4', esmaecer)}
+          className={cn(
+            'grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4',
+            esmaecer,
+          )}
         >
           {isLoading &&
             Array.from({ length: 6 }).map((_, i) => (
