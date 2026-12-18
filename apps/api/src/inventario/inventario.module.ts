@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common'
 import { AlmoxarifadoModule } from '../almoxarifado/almoxarifado.module'
+import { AprovacaoService } from './aprovacao.service'
 import { ContagensController } from './contagens.controller'
 import { ContagensService } from './contagens.service'
 
@@ -10,6 +11,6 @@ import { ContagensService } from './contagens.service'
 @Module({
   imports: [AlmoxarifadoModule],
   controllers: [ContagensController],
-  providers: [ContagensService],
+  providers: [ContagensService, AprovacaoService],
 })
 export class InventarioModule {}

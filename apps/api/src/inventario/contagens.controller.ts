@@ -21,6 +21,7 @@ import {
   type Paginado,
   type QuantidadesInput,
   type RemoverLeiturasInput,
+  type ResultadoAprovacao,
   type ResultadoLeituras,
   type UsuarioSessao,
 } from '@becas/shared'
@@ -28,12 +29,16 @@ import { Papeis } from '../auth/decorators/papeis.decorator'
 import { UsuarioAtual } from '../auth/decorators/usuario-atual.decorator'
 import { IdPipe } from '../comum/id.pipe'
 import { ZodPipe } from '../comum/zod.pipe'
+import { AprovacaoService } from './aprovacao.service'
 import { ContagensService } from './contagens.service'
 
 /** Contagem de inventário (§2 e §4.4 do plano da F3). Só GET e POST. */
 @Controller('estoque/contagens')
 export class ContagensController {
-  constructor(private readonly contagens: ContagensService) {}
+  constructor(
+    private readonly contagens: ContagensService,
+    private readonly aprovacao: AprovacaoService,
+  ) {}
 
   @Papeis(...PERMISSOES_ESTOQUE.contar)
   @Get()
@@ -126,5 +131,15 @@ export class ContagensController {
     @UsuarioAtual() usuario: UsuarioSessao,
   ): Promise<Contagem> {
     return this.contagens.cancelar(id, corpo, usuario.id)
+  }
+
+  @Papeis(...PERMISSOES_ESTOQUE.aprovarContagem)
+  @Post(':id/aprovar')
+  @HttpCode(200)
+  aprovar(
+    @Param('id', IdPipe) id: string,
+    @UsuarioAtual() usuario: UsuarioSessao,
+  ): Promise<ResultadoAprovacao> {
+    return this.aprovacao.aprovar(id, usuario.id)
   }
 }
