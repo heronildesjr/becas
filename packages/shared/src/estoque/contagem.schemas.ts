@@ -197,10 +197,16 @@ export const itemContagemSchema = z.object({
   variante: varianteDoEstoqueSchema,
   unidade: z.object({ id: z.uuid(), codigo: z.string() }).nullable(),
   condicao: condicaoSchema,
-  /** Local do retrato; no balde encontrado, o contado. Ausente nas unidades da cega aberta. */
+  /**
+   * Onde o sistema tinha a peça: o local do retrato; na unidade encontrada, o local dela na hora da
+   * leitura; no balde encontrado, o contado. Ausente nas unidades da cega aberta.
+   */
   local: localRefSchema.nullable().optional(),
   localContado: localRefSchema.nullable(),
-  /** Ausente na cega aberta. */
+  /**
+   * Quantidade no sistema. Com situação, a usada na divergência (a de agora, ou a gravada na
+   * aprovação); sem situação, a do retrato. Ausente na cega aberta.
+   */
   qtdSistema: z.number().int().optional(),
   qtdContada: z.number().int().nullable(),
   contadoEm: z.iso.datetime().nullable(),

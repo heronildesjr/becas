@@ -1,4 +1,5 @@
 import type { NestExpressApplication } from '@nestjs/platform-express'
+import request from 'supertest'
 import type { Contagem, ContagemResumo, Paginado, ResultadoLeituras } from '@becas/shared'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { AlmoxarifadoService } from '../src/almoxarifado/almoxarifado.service'
@@ -253,18 +254,51 @@ describe('estoque: contagem de inventário', () => {
       expect(item?.local?.id).toBe(c.araraB)
     })
 
-    it('peça fora do retrato lida vira item encontrado', async () => {
+    it('peça fora do retrato lida vira item encontrado, com o local e o número do sistema', async () => {
       const contagem = await abrirContagem(rotas, admin, { localId: c.araraA, cega: false })
       const codigo = await codigoDe(app, c.becaB)
       const res = await rotas.ler(admin, contagem.id, c.araraA, [codigo])
       expect(res.status).toBe(200)
       const itens = await itensDe(rotas, admin, contagem.id)
+      // F3-INVENTARIO-02: onde o sistema tinha a peça e números coerentes (1, 1, 0)
       expect(itens.find((i) => i.unidade?.id === c.becaB)).toMatchObject({
         origem: 'ENCONTRADO',
-        qtdSistema: 0,
+        local: { id: c.araraB },
+        localContado: { id: c.araraA },
+        qtdSistema: 1,
         qtdContada: 1,
+        divergencia: 0,
         situacao: 'LOCAL',
       })
+
+      // no relatório: "Local no sistema" preenchido e 1;1;0
+      await rotas.encerrar(admin, contagem.id, true)
+      const csv = await request(app.getHttpServer())
+        .get(`/api/estoque/contagens/${contagem.id}/relatorio.csv`)
+        .set('Authorization', admin)
+      const linha = csv.text.split('\r\n').find((l) => l.includes(codigo))
+      expect(linha).toContain('Sala do acervo > Arara B;Sala do acervo > Arara A;1;1;0;')
+
+      // aprovada: a transferência acontece e o item continua dizendo de onde a peça saiu
+      expect((await rotas.aprovar(admin, contagem.id)).status).toBe(200)
+      const unidade = await prisma().unidade.findUniqueOrThrow({ where: { id: c.becaB } })
+      expect(unidade.localId).toBe(c.araraA)
+      const aprovados = await itensDe(rotas, admin, contagem.id)
+      expect(aprovados.find((i) => i.unidade?.id === c.becaB)).toMatchObject({
+        local: { id: c.araraB },
+        qtdSistema: 1,
+        qtdContada: 1,
+        divergencia: 0,
+        situacao: 'LOCAL',
+      })
+    })
+
+    it('na cega aberta a unidade encontrada sai sem o local do sistema', async () => {
+      const contagem = await abrirContagem(rotas, admin, { localId: c.araraA })
+      await rotas.ler(admin, contagem.id, c.araraA, [await codigoDe(app, c.becaB)])
+      const item = (await itensDe(rotas, admin, contagem.id)).find((i) => i.unidade?.id === c.becaB)
+      expect(item).not.toHaveProperty('local')
+      expect(item).not.toHaveProperty('qtdSistema')
     })
 
     it('casos 8, 9 e 10: baixada 409, código inexistente 400, outro tipo 409; nada é gravado', async () => {

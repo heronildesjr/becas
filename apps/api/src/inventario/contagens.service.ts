@@ -314,7 +314,12 @@ export class ContagensService {
 
     let classificados: Map<
       string,
-      { situacao: SituacaoItem; divergencia: number | null; texto: string | null }
+      {
+        situacao: SituacaoItem
+        divergencia: number | null
+        texto: string | null
+        qtdSistemaFinal: number | null
+      }
     > | null = null
     if (contagem.status === 'APROVADA') {
       // o que a aprovação gravou, texto incluído: nada é regerado depois (migration 0011)
@@ -322,7 +327,17 @@ export class ContagensService {
         linhas.flatMap((l) =>
           l.situacao === null
             ? []
-            : [[l.id, { situacao: l.situacao, divergencia: l.divergencia, texto: l.texto }]],
+            : [
+                [
+                  l.id,
+                  {
+                    situacao: l.situacao,
+                    divergencia: l.divergencia,
+                    texto: l.texto,
+                    qtdSistemaFinal: l.qtdSistemaFinal,
+                  },
+                ],
+              ],
         ),
       )
     } else if (classificaAoVivo(contagem)) {
@@ -515,6 +530,7 @@ export class ContagensService {
             codigo: true,
             condicao: true,
             status: true,
+            localId: true,
             varianteId: true,
             variante: {
               select: { modelo: { select: { tipoPeca: { select: { id: true, nome: true } } } } },
@@ -560,15 +576,21 @@ export class ContagensService {
         )
         const seq = await seqAtual(tx)
         const agora = new Date()
+        // a peça fora do retrato (ENCONTRADO) guarda em local_id onde o sistema a tinha na hora da
+        // leitura (F3-INVENTARIO-02): é o "Local no sistema" das divergências. A esperada mantém o
+        // local do retrato. Releitura de encontrada atualiza o local junto com a marca
         await tx.$executeRaw(
           Prisma.sql`INSERT INTO contagem_item (id, contagem_id, origem, variante_id, unidade_id,
               condicao, local_id, local_contado_id, qtd_sistema, qtd_contada, seq_contagem,
               contado_por_id, contado_em, zerado_no_encerramento)
             SELECT k.id, ${id}::uuid, 'ENCONTRADO'::origem_item_contagem, k.v, k.u, k.c::condicao,
-              NULL, ${entrada.localId}::uuid, 0, 1, ${seq}, ${usuarioId}::uuid, ${agora}, false
+              k.l, ${entrada.localId}::uuid, 0, 1, ${seq}, ${usuarioId}::uuid, ${agora}, false
             FROM unnest(${lidasAgora.map(() => uuidV7())}::uuid[], ${lidasAgora.map((u) => u.varianteId)}::uuid[],
-              ${lidasAgora.map((u) => u.id)}::uuid[], ${lidasAgora.map((u) => u.condicao)}::text[]) AS k(id, v, u, c)
+              ${lidasAgora.map((u) => u.id)}::uuid[], ${lidasAgora.map((u) => u.condicao)}::text[],
+              ${lidasAgora.map((u) => u.localId)}::uuid[]) AS k(id, v, u, c, l)
             ON CONFLICT (contagem_id, unidade_id) WHERE unidade_id IS NOT NULL DO UPDATE SET
+              local_id = CASE WHEN contagem_item.origem = 'ENCONTRADO' THEN EXCLUDED.local_id
+                ELSE contagem_item.local_id END,
               local_contado_id = EXCLUDED.local_contado_id, qtd_contada = 1,
               seq_contagem = EXCLUDED.seq_contagem, contado_por_id = EXCLUDED.contado_por_id,
               contado_em = EXCLUDED.contado_em, zerado_no_encerramento = false`,

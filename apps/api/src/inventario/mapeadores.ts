@@ -79,7 +79,7 @@ export function caminhos(locais: readonly LinhaLocal[]): (id: string | null) => 
 
 /**
  * O item no formato da API. `classificado` nulo omite a situação (cega aberta, cancelada, item
- * ainda não contado). Na cega aberta (D-092) somem os números do sistema e, nas unidades, também
+ * ainda não contado) e deixa `qtdSistema` no valor do retrato. Na cega aberta (D-092) somem os números do sistema e, nas unidades, também
  * `origem` e `local` (o do retrato): os dois diriam se a peça lida era esperada e onde o sistema
  * a tinha (F3-REV-04). O balde mantém o local, que é parte da chave do que se conta.
  */
@@ -87,7 +87,11 @@ export function itemParaApi(
   linha: LinhaItem,
   local: ReturnType<typeof caminhos>,
   cegaAberta: boolean,
-  classificado: Pick<ItemClassificado, 'situacao' | 'divergencia' | 'texto'> | null,
+  classificado:
+    | (Pick<ItemClassificado, 'situacao' | 'divergencia' | 'texto'> & {
+        qtdSistemaFinal: number | null
+      })
+    | null,
 ): ItemContagem {
   const escondeRetrato = cegaAberta && linha.unidadeId !== null
   return {
@@ -99,7 +103,9 @@ export function itemParaApi(
     condicao: linha.condicao,
     ...(escondeRetrato ? {} : { local: local(linha.localId) }),
     localContado: local(linha.localContadoId),
-    ...(cegaAberta ? {} : { qtdSistema: linha.qtdSistema }),
+    // com situação, o número contra o qual a divergência foi calculada (o de agora, ou o gravado
+    // na aprovação); sem ela, o do retrato (F3-INVENTARIO-02)
+    ...(cegaAberta ? {} : { qtdSistema: classificado?.qtdSistemaFinal ?? linha.qtdSistema }),
     qtdContada: linha.qtdContada,
     contadoEm: linha.contadoEm?.toISOString() ?? null,
     contadoPor: linha.contadoPor,
