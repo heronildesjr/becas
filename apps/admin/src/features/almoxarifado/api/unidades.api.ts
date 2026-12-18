@@ -1,5 +1,11 @@
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query'
-import { movimentoSchema, paginadoSchema, unidadeResumoSchema, unidadeSchema } from '@becas/shared'
+import {
+  movimentoSchema,
+  paginadoSchema,
+  unidadeResumoSchema,
+  unidadeSchema,
+  type UnidadeResumo,
+} from '@becas/shared'
 import { http } from '@/lib/http'
 import type { ParamsLista } from './consulta'
 
@@ -49,4 +55,12 @@ export function useMovimentosDaUnidade(
     staleTime: 5 * 60 * 1000,
     gcTime: 10 * 60 * 1000,
   })
+}
+
+/** Busca uma unidade pelo código lido (a API normaliza; 404 quando não existe). */
+export function buscarUnidadePorCodigo(codigo: string): Promise<UnidadeResumo> {
+  return http.get(
+    `/almoxarifado/unidades/por-codigo/${encodeURIComponent(codigo)}`,
+    unidadeResumoSchema,
+  )
 }
