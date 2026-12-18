@@ -157,6 +157,7 @@ function ResultadoDoRecorte({
         actions={
           <ExportarCsvButton
             nomeArquivo={`montaveis ${kit.kit.nome}`}
+            alvo={`Composição do kit ${kit.kit.nome}`}
             gerar={() => csvMontaveis(kit.kit.nome, cor, recorte, resultado)}
           />
         }

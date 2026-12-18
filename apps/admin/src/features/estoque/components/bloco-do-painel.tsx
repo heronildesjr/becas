@@ -70,6 +70,7 @@ export function BlocoDoPainel<T extends DadosComContexto>({
           {dados && (
             <ExportarCsvButton
               nomeArquivo={ROTULO_BLOCO_PAINEL[bloco]}
+              alvo={ROTULO_BLOCO_PAINEL[bloco]}
               gerar={() => csv(dados)}
               disabled={atualizando}
             />

@@ -84,9 +84,11 @@ export function linhasDosItens(resultado: ResultadoRecorte): LinhaDoItem[] {
     kits: item.kits,
     sobra: item.sobra,
     gargalo: gargalos.has(item.itemId),
-    observacao: item.obrigatorio
-      ? null
-      : `Entra em ${Math.min(item.kits, resultado.total)} dos ${resultado.total} kits`,
+    // sem kit nenhum, "Entra em 0 dos 0 kits" não diz nada (F3-PAINEL-08)
+    observacao:
+      item.obrigatorio || resultado.total === 0
+        ? null
+        : `Entra em ${Math.min(item.kits, resultado.total)} dos ${resultado.total} kits`,
   }))
 }
 

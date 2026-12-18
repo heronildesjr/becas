@@ -1,3 +1,4 @@
+import { ChevronRight } from 'lucide-react'
 import { Link } from 'react-router'
 import { blocoAcuracidadeSchema, type BlocoAcuracidade } from '@becas/shared'
 import {
@@ -52,7 +53,7 @@ export function AbaInventario({
               />
             ))}
           </div>
-          <div className="space-y-3">
+          <div className="divide-y border-t">
             {d.contagens.map((c) => (
               <DetalheDaContagem key={c.contagem.id} contagem={c} />
             ))}
@@ -66,10 +67,16 @@ export function AbaInventario({
 function DetalheDaContagem({ contagem: c }: { contagem: ContagemAcuracidade }) {
   const podeAbrir = usePodeNoEstoque('contar')
   return (
-    <details className="rounded-md border p-3">
-      <summary className="cursor-pointer text-sm font-medium">
-        Contagem {c.contagem.numero}: {formatarPercentual(c.acuracidade)}, {c.divergentes} de{' '}
-        {c.itens} itens com divergência
+    <details className="group py-3">
+      <summary className="flex cursor-pointer list-none items-start gap-2 text-sm font-medium pointer-coarse:py-2.5 [&::-webkit-details-marker]:hidden">
+        <ChevronRight
+          className="mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90 motion-reduce:transition-none"
+          aria-hidden
+        />
+        <span>
+          Contagem {c.contagem.numero}: {formatarPercentual(c.acuracidade)}, {c.divergentes} de{' '}
+          {c.itens} itens com divergência
+        </span>
       </summary>
       <div className="mt-3 space-y-3">
         <p className="text-sm text-muted-foreground">
@@ -78,7 +85,7 @@ function DetalheDaContagem({ contagem: c }: { contagem: ContagemAcuracidade }) {
           {podeAbrir && (
             <Link
               to={`/estoque/inventarios/${c.contagem.id}`}
-              className="underline underline-offset-4"
+              className="underline underline-offset-4 pointer-coarse:inline-flex pointer-coarse:min-h-10 pointer-coarse:items-center"
             >
               Abrir a contagem
             </Link>

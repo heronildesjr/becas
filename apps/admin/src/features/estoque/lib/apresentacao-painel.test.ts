@@ -6,11 +6,18 @@ import {
   mesesDaUrl,
   opcoesDeMeses,
   primeirasLinhas,
+  textoDaIdade,
   textoDoPeriodo,
   textoDoValorDaLinha,
 } from './apresentacao-painel'
 
 describe('apresentação do painel', () => {
+  it('idade do lote: o deste mês não é "0 meses"', () => {
+    expect(textoDaIdade(0)).toBe('Menos de 1 mês')
+    expect(textoDaIdade(1)).toBe('1 mês')
+    expect(textoDaIdade(7)).toBe('7 meses')
+  })
+
   it('período escrito sem mudar o dia pelo fuso', () => {
     expect(formatarDia('2026-01-01')).toBe('01/01/2026')
     expect(textoDoPeriodo(null)).toBe('Situação de agora')

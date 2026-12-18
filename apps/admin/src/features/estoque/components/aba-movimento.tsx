@@ -89,7 +89,7 @@ function BlocoParadas({ meses, onMeses }: { meses: number; onMeses: (m: number) 
                         <TableCell className="font-mono text-xs">
                           <Link
                             to={`/almoxarifado/unidades/${u.id}`}
-                            className="underline-offset-4 hover:underline"
+                            className="underline-offset-4 hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-10 pointer-coarse:items-center"
                           >
                             {u.codigo}
                           </Link>
@@ -210,7 +210,7 @@ function BlocoFila() {
                         <TableCell className="font-mono text-xs">
                           <Link
                             to={`/almoxarifado/unidades/${u.id}`}
-                            className="underline-offset-4 hover:underline"
+                            className="underline-offset-4 hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-10 pointer-coarse:items-center"
                           >
                             {u.codigo}
                           </Link>

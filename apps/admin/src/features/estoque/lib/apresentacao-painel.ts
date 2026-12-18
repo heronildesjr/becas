@@ -19,6 +19,12 @@ export function textoDoPeriodo(periodo: { de: string; ate: string } | null): str
 }
 
 /** Pontos percentuais com uma casa: 97,5%. */
+/** Idade do lote no envelhecimento; o lote deste mês não é "0 meses" (F3-PAINEL-10). */
+export function textoDaIdade(meses: number): string {
+  if (meses < 1) return 'Menos de 1 mês'
+  return meses === 1 ? '1 mês' : `${meses} meses`
+}
+
 export function formatarPercentual(valor: number): string {
   const arredondado = Math.round(valor * 10) / 10
   return `${arredondado.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`

@@ -150,6 +150,11 @@ describe('linhasDosItens', () => {
     expect(linhas.find((l) => l.itemId === 'i4')?.observacao).toBe('Entra em 1 dos 4 kits')
     expect(linhas.find((l) => l.itemId === 'i1')?.observacao).toBeNull()
   })
+
+  it('sem kit nenhum, o opcional não diz "0 dos 0 kits"', () => {
+    const linhas = linhasDosItens({ ...AGORA, total: 0 })
+    expect(linhas.find((l) => l.itemId === 'i4')?.observacao).toBeNull()
+  })
 })
 
 describe('tabelasPorTamanho', () => {

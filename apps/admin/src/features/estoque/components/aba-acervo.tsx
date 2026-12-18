@@ -19,7 +19,12 @@ import {
   TableRow,
 } from '@becas/ui'
 import { useBlocoPainel } from '../api/painel.api'
-import { formatarDia, formatarPercentual, textoDoValorDaLinha } from '../lib/apresentacao-painel'
+import {
+  formatarDia,
+  formatarPercentual,
+  textoDaIdade,
+  textoDoValorDaLinha,
+} from '../lib/apresentacao-painel'
 import { csvCondicao, csvEnvelhecimento, csvTamanhos, csvValor } from '../lib/painel-csv'
 import { BlocoDoPainel } from './bloco-do-painel'
 
@@ -188,7 +193,7 @@ function BlocoEnvelhecimento() {
                 </TableCell>
                 <TableCell className="min-w-32 whitespace-normal">{l.modelo.nome}</TableCell>
                 <TableCell className="text-right whitespace-nowrap tabular-nums">
-                  {l.idadeMeses} {l.idadeMeses === 1 ? 'mês' : 'meses'}
+                  {textoDaIdade(l.idadeMeses)}
                 </TableCell>
                 <TableCell className="text-right tabular-nums">{l.unidades}</TableCell>
                 <TableCell className="min-w-40 whitespace-normal">
