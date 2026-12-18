@@ -50,3 +50,7 @@ export {
   textoDoTotal,
 } from './lib/apresentacao-montaveis'
 export { AbaComposicao } from './components/aba-composicao'
+export { AbaAcervo } from './components/aba-acervo'
+export { AbaMovimento } from './components/aba-movimento'
+export { AbaInventario } from './components/aba-inventario'
+export { PARAMETRO_MESES, mesesDaUrl } from './lib/apresentacao-painel'

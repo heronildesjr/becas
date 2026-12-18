@@ -1,9 +1,14 @@
 import { BellRing, ClipboardCheck, Layers, PackageCheck, Shirt, Wallet, Wrench } from 'lucide-react'
-import { formatarCentavos, RECORTES, type Recorte } from '@becas/shared'
+import { formatarCentavos, MESES_PADRAO_BLOCO, RECORTES, type Recorte } from '@becas/shared'
 import { DetailTabs, ErroCarga, PageHeader, StatCard, useFiltrosUrl } from '@becas/ui'
 import { usePodeNoAlmoxarifado } from '@/features/almoxarifado'
 import {
+  AbaAcervo,
   AbaComposicao,
+  AbaInventario,
+  AbaMovimento,
+  PARAMETRO_MESES,
+  mesesDaUrl,
   corEscolhida,
   kitEscolhido,
   textoDoTotal,
@@ -12,7 +17,14 @@ import {
   useResumoEstoque,
 } from '@/features/estoque'
 
-const FILTROS_PADRAO = { kit: '', cor: '', recorte: 'AGORA' }
+const FILTROS_PADRAO = {
+  kit: '',
+  cor: '',
+  recorte: 'AGORA',
+  [PARAMETRO_MESES.paradas]: String(MESES_PADRAO_BLOCO.paradas),
+  [PARAMETRO_MESES.acuracidade]: String(MESES_PADRAO_BLOCO.acuracidade),
+  [PARAMETRO_MESES.perdas]: String(MESES_PADRAO_BLOCO.perdas),
+}
 
 function recorteDaUrl(valor: string): Recorte {
   return RECORTES.find((r) => r === valor) ?? 'AGORA'
@@ -24,12 +36,17 @@ export function PainelPage() {
   const filtros = useFiltrosUrl(FILTROS_PADRAO)
   const podeAlertas = usePodeNoEstoque('lerAlertas')
   const podeReavaliar = usePodeNoAlmoxarifado('operar')
+  const podeVerCusto = usePodeNoEstoque('lerCusto')
 
   const kits = montaveis.data ?? []
   const kit = kitEscolhido(kits, filtros.valores.kit || null)
   const porCor = kit ? corEscolhida(kit, filtros.valores.cor || null) : undefined
   const recorte = recorteDaUrl(filtros.valores.recorte)
   const r = resumo.data
+  const meses = (bloco: keyof typeof PARAMETRO_MESES) =>
+    mesesDaUrl(filtros.valores[PARAMETRO_MESES[bloco]], MESES_PADRAO_BLOCO[bloco])
+  const definirMeses = (bloco: keyof typeof PARAMETRO_MESES) => (valor: number) =>
+    filtros.definir(PARAMETRO_MESES[bloco], String(valor))
 
   return (
     <div className="space-y-6">
@@ -131,6 +148,28 @@ export function PainelPage() {
                 onCor={(cor) => filtros.definir('cor', cor)}
                 onRecorte={(novo) => filtros.definir('recorte', novo)}
               />
+            ),
+          },
+          { id: 'acervo', rotulo: 'Acervo', conteudo: <AbaAcervo podeVerCusto={podeVerCusto} /> },
+          {
+            id: 'movimento',
+            rotulo: 'Movimento',
+            conteudo: (
+              <AbaMovimento
+                meses={{
+                  paradas: meses('paradas'),
+                  perdas: meses('perdas'),
+                  onParadas: definirMeses('paradas'),
+                  onPerdas: definirMeses('perdas'),
+                }}
+              />
+            ),
+          },
+          {
+            id: 'inventario',
+            rotulo: 'Inventário',
+            conteudo: (
+              <AbaInventario meses={meses('acuracidade')} onMeses={definirMeses('acuracidade')} />
             ),
           },
         ]}
