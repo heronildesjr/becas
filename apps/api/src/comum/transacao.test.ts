@@ -117,6 +117,20 @@ describe('transacionarSerializavel', () => {
     expect(esperar).toHaveBeenCalledTimes(3)
   })
 
+  it('tempo esgotado (P2028) vira o mesmo 409, sem nova tentativa', async () => {
+    const { prisma, prisma_ } = falso([erroConhecido('P2028')])
+    const falha = await transacionarSerializavel(prisma, operacao, { tentativas: 4 }).then(
+      () => null,
+      (erro: unknown) => erro,
+    )
+    expect(falha).toBeInstanceOf(ErroApi)
+    expect(falha).toMatchObject({
+      codigo: 'CONFLITO',
+      message: 'Outra alteração aconteceu ao mesmo tempo. Tente de novo.',
+    })
+    expect(prisma_.$transaction).toHaveBeenCalledTimes(1)
+  })
+
   it('não repete erros que não são de conflito', async () => {
     const { prisma, prisma_ } = falso([erroConhecido('P2002')])
     await expect(

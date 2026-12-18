@@ -5,8 +5,11 @@ import type { Comando, Contexto, Resultado } from './motor/comandos'
 import { executarEntrada } from './motor/entrada'
 import { executarOperacao } from './motor/operacao'
 
-/** Entradas e importações (até 2000 unidades) pedem mais tempo que as demais operações. */
-const OPCOES_ENTRADA: OpcoesTransacao = { tentativas: 4, timeoutMs: 30_000, esperaMaximaMs: 10_000 }
+/**
+ * Entradas e importações (até 2000 unidades) pedem mais tempo que as demais operações; por serem
+ * pesadas, são repetidas só uma vez.
+ */
+const OPCOES_ENTRADA: OpcoesTransacao = { tentativas: 2, timeoutMs: 30_000, esperaMaximaMs: 10_000 }
 const OPCOES_OPERACAO: OpcoesTransacao = { tentativas: 4, timeoutMs: 10_000, esperaMaximaMs: 5_000 }
 
 /**

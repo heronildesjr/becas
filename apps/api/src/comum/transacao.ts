@@ -42,6 +42,10 @@ export function ehConflitoDeSerializacao(erro: unknown): boolean {
   return contemConflito(erro.cause)
 }
 
+function ehTempoEsgotado(erro: unknown): boolean {
+  return erro instanceof Prisma.PrismaClientKnownRequestError && erro.code === 'P2028'
+}
+
 export interface OpcoesTransacao {
   /** Total de execuções (a primeira mais as repetições). Padrão 1: sem nova tentativa. */
   tentativas?: number
@@ -82,6 +86,9 @@ export async function transacionarSerializavel<T>(
         ...(opcoes.esperaMaximaMs === undefined ? {} : { maxWait: opcoes.esperaMaximaMs }),
       })
     } catch (erro) {
+      // P2028: a transação passou do tempo (ou esperou conexão demais). Sem nova tentativa: refazer
+      // uma operação lenta só a deixaria mais lenta; o usuário recebe o mesmo aviso de conflito.
+      if (ehTempoEsgotado(erro)) throw conflito(MENSAGEM_CONFLITO)
       if (!ehConflitoDeSerializacao(erro)) throw erro
       if (tentativa >= tentativas) throw conflito(MENSAGEM_CONFLITO)
       await esperar(ESPERA_MINIMA_MS + Math.random() * (ESPERA_MAXIMA_MS - ESPERA_MINIMA_MS))
