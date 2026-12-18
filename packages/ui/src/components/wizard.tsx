@@ -70,6 +70,8 @@ export function WizardFooter({
   onBack,
   onNext,
   protegerDescarte = false,
+  nextDisabled = false,
+  nextLabel = 'Avançar',
 }: {
   isFirst: boolean
   isLast: boolean
@@ -80,6 +82,9 @@ export function WizardFooter({
   onNext: () => void
   /** Cancelar passa pelo Dialog, que pergunta antes de descartar. */
   protegerDescarte?: boolean
+  /** Trava o Avançar (ex.: prévia com erro). */
+  nextDisabled?: boolean
+  nextLabel?: string
 }) {
   const descarte = useContext(DescarteContext)
   const cancelar = protegerDescarte && descarte ? descarte.fechar : onCancel
@@ -96,8 +101,8 @@ export function WizardFooter({
           </Button>
         )}
         {!isLast ? (
-          <Button key="avancar" type="button" onClick={onNext}>
-            Avançar
+          <Button key="avancar" type="button" onClick={onNext} disabled={nextDisabled}>
+            {nextLabel}
             <ArrowRight className="size-4" />
           </Button>
         ) : (
