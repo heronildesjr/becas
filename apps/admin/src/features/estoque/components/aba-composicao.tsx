@@ -4,7 +4,6 @@ import {
   DESCRICAO_RECORTE,
   RECORTES,
   ROTULO_RECORTE,
-  hojeNoFuso,
   type MontaveisDoKit,
   type Recorte,
   type ResultadoRecorte,
@@ -27,7 +26,6 @@ import {
   TabsContent,
   TabsList,
   TabsTrigger,
-  nomeComData,
 } from '@becas/ui'
 import { formatarDataHora } from '@/lib/formato'
 import {
@@ -157,7 +155,7 @@ function ResultadoDoRecorte({
         description={DESCRICAO_RECORTE[recorte]}
         actions={
           <ExportarCsvButton
-            nomeArquivo={nomeComData(`montaveis ${kit.kit.nome}`, hojeNoFuso())}
+            nomeArquivo={`montaveis ${kit.kit.nome}`}
             gerar={() => csvMontaveis(kit.kit.nome, cor, recorte, resultado)}
           />
         }

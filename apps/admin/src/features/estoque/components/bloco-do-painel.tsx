@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { UseQueryResult } from '@tanstack/react-query'
-import { ROTULO_BLOCO_PAINEL, hojeNoFuso, type BlocoPainel } from '@becas/shared'
+import { ROTULO_BLOCO_PAINEL, type BlocoPainel } from '@becas/shared'
 import {
   DetailSection,
   ErroCarga,
@@ -9,7 +9,6 @@ import {
   Label,
   Skeleton,
   cn,
-  nomeComData,
 } from '@becas/ui'
 import { opcoesDeMeses, textoDoPeriodo } from '../lib/apresentacao-painel'
 
@@ -70,7 +69,7 @@ export function BlocoDoPainel<T extends DadosComContexto>({
           )}
           {dados && (
             <ExportarCsvButton
-              nomeArquivo={nomeComData(ROTULO_BLOCO_PAINEL[bloco], hojeNoFuso())}
+              nomeArquivo={ROTULO_BLOCO_PAINEL[bloco]}
               gerar={() => csv(dados)}
               disabled={atualizando}
             />
