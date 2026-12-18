@@ -99,3 +99,6 @@ Resposta:
 ```
 (escrever aqui)
 ```
+
+Resposta da F4: as duas situações estão prontas no pacote de produção. A escolha é uma linha
+(`COMPOSE_FILE`) no `deploy/.env`; ver `deploy/README.md` §2 e a D-118.
