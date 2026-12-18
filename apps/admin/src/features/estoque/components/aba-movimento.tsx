@@ -167,24 +167,34 @@ function BlocoFila() {
         return (
           <>
             <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-              {(['higienizacao', 'manutencao'] as const).map((status) => (
-                <div key={status} className="space-y-2">
-                  <h3 className="text-sm font-medium">
-                    {status === 'higienizacao'
-                      ? ROTULO_STATUS.HIGIENIZACAO
-                      : ROTULO_STATUS.MANUTENCAO}
-                  </h3>
-                  {faixas.map((f) => (
-                    <BarraDeValor
-                      key={f.faixa}
-                      rotulo={ROTULO_FAIXA_FILA[f.faixa]}
-                      valor={f[status]}
-                      maximo={maximo}
-                      destaque={f.faixa === '31+' && f[status] > 0}
-                    />
-                  ))}
-                </div>
-              ))}
+              {(['higienizacao', 'manutencao'] as const).map((status) => {
+                const paradas = faixas.find((f) => f.faixa === '31+')?.[status] ?? 0
+                return (
+                  <div key={status} className="space-y-2">
+                    <h3 className="text-sm font-medium">
+                      {status === 'higienizacao'
+                        ? ROTULO_STATUS.HIGIENIZACAO
+                        : ROTULO_STATUS.MANUTENCAO}
+                    </h3>
+                    {faixas.map((f) => (
+                      <BarraDeValor
+                        key={f.faixa}
+                        rotulo={ROTULO_FAIXA_FILA[f.faixa]}
+                        valor={f[status]}
+                        maximo={maximo}
+                        destaque={f.faixa === '31+' && f[status] > 0}
+                      />
+                    ))}
+                    {/* a barra escura sozinha não diz por que se destaca (F3-PAINEL-11) */}
+                    {paradas > 0 && (
+                      <p className="text-sm font-medium">
+                        {paradas} {paradas === 1 ? 'peça parada' : 'peças paradas'} há mais de 30
+                        dias
+                      </p>
+                    )}
+                  </div>
+                )
+              })}
             </div>
             {(higienizacao > 0 || manutencao > 0) && (
               <p className="text-sm text-muted-foreground">
