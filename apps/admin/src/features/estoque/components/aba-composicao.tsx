@@ -146,6 +146,7 @@ function ResultadoDoRecorte({
   resultado: ResultadoRecorte
 }) {
   const linhas = linhasDosItens(resultado)
+  const mostrarPorKit = linhas.some((l) => l.qtdPorKit !== 1)
   const tamanhos = tabelasPorTamanho(resultado)
 
   return (
@@ -169,30 +170,37 @@ function ResultadoDoRecorte({
             Cada kit é calculado como se fosse o único: kits diferentes disputam as mesmas peças e
             os totais não se somam.
           </p>
-          <Table>
+          {/* no celular cabe sem rolar: "Por kit" só quando algum item pede mais de uma peça e o
+              cabeçalho curto (F3-PAINEL-03) */}
+          <Table rotulo="Itens do kit">
             <TableHeader>
               <TableRow>
                 <TableHead>Item</TableHead>
-                <TableHead className="text-right">Por kit</TableHead>
+                {mostrarPorKit && <TableHead className="text-right">Por kit</TableHead>}
                 <TableHead className="text-right">Aptas</TableHead>
                 <TableHead className="text-right">Kits</TableHead>
-                <TableHead className="text-right">Sobra parada</TableHead>
+                <TableHead className="text-right" title="Sobra parada: aptas que não fecham kit">
+                  Sobra
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {linhas.map((l) => (
-                <TableRow key={l.itemId}>
-                  <TableCell className="min-w-40 whitespace-normal">
+                <TableRow key={l.itemId} className={l.gargalo ? 'font-medium' : undefined}>
+                  <TableCell className="min-w-32 whitespace-normal">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-medium">{l.rotulo}</span>
-                      {l.gargalo && <Badge variant="outline">Gargalo</Badge>}
-                      {!l.obrigatorio && <Badge variant="secondary">Opcional</Badge>}
+                      {/* a peça que decide o total pesa mais que a que não muda nada (F3-PAINEL-05) */}
+                      {l.gargalo && <Badge variant="secondary">Gargalo</Badge>}
+                      {!l.obrigatorio && <Badge variant="outline">Opcional</Badge>}
                     </div>
                     {l.observacao && (
                       <p className="text-xs text-muted-foreground">{l.observacao}</p>
                     )}
                   </TableCell>
-                  <TableCell className="text-right tabular-nums">{l.qtdPorKit}</TableCell>
+                  {mostrarPorKit && (
+                    <TableCell className="text-right tabular-nums">{l.qtdPorKit}</TableCell>
+                  )}
                   <TableCell className="text-right tabular-nums">{l.aptas}</TableCell>
                   <TableCell className="text-right tabular-nums">{l.kits}</TableCell>
                   <TableCell className="text-right tabular-nums">{l.sobra}</TableCell>
@@ -215,28 +223,44 @@ function ResultadoDoRecorte({
             {tamanhos.map((tabela) => (
               <div key={tabela.itemId} className="space-y-2">
                 <h3 className="text-sm font-medium">{tabela.rotulo}</h3>
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Tamanho</TableHead>
-                      <TableHead className="text-right">Becas</TableHead>
-                      <TableHead>Gargalo</TableHead>
-                      <TableHead>Próximo patamar</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {tabela.linhas.map((l) => (
-                      <TableRow key={l.tamanhoId}>
-                        <TableCell className="font-medium">{l.rotulo}</TableCell>
-                        <TableCell className="text-right tabular-nums">{l.total}</TableCell>
-                        <TableCell className="min-w-32 whitespace-normal">{l.gargalo}</TableCell>
-                        <TableCell className="min-w-56 whitespace-normal text-muted-foreground">
-                          {l.proximo}
-                        </TableCell>
+                {/* no celular, uma linha por tamanho com a frase do patamar embaixo: a tabela
+                    cortava justo o que comprar (F3-PAINEL-03) */}
+                <ul className="divide-y rounded-lg border text-sm sm:hidden">
+                  {tabela.linhas.map((l) => (
+                    <li key={l.tamanhoId} className="space-y-0.5 p-3">
+                      <p className="flex justify-between gap-3">
+                        <span className="font-medium">{l.rotulo}</span>
+                        <span className="tabular-nums">{textoDoTotal(l.total)}</span>
+                      </p>
+                      <p className="text-xs text-muted-foreground">Gargalo: {l.gargalo}</p>
+                      <p className="text-xs text-pretty text-muted-foreground">{l.proximo}</p>
+                    </li>
+                  ))}
+                </ul>
+                <div className="hidden sm:block">
+                  <Table rotulo={`Por tamanho: ${tabela.rotulo}`}>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Tamanho</TableHead>
+                        <TableHead className="text-right">Becas</TableHead>
+                        <TableHead>Gargalo</TableHead>
+                        <TableHead>Próximo patamar</TableHead>
                       </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+                    </TableHeader>
+                    <TableBody>
+                      {tabela.linhas.map((l) => (
+                        <TableRow key={l.tamanhoId}>
+                          <TableCell className="font-medium">{l.rotulo}</TableCell>
+                          <TableCell className="text-right tabular-nums">{l.total}</TableCell>
+                          <TableCell className="min-w-32 whitespace-normal">{l.gargalo}</TableCell>
+                          <TableCell className="min-w-56 whitespace-normal text-muted-foreground">
+                            {l.proximo}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
               </div>
             ))}
           </div>
