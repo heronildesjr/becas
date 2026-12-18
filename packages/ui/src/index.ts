@@ -15,6 +15,12 @@ export {
 } from './components/detail'
 export { EmptyState } from './components/empty-state'
 export { ErroCarga, ErroDetalhe } from './components/erro-carga'
+export {
+  ExportarCsvButton,
+  baixarBlob,
+  nomeComData,
+  type ExportarCsvButtonProps,
+} from './components/exportar-csv-button'
 export { FilterSelect, type FilterOption } from './components/filter-select'
 export { FullscreenLoader } from './components/fullscreen-loader'
 export { PageHeader } from './components/page-header'
