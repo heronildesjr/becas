@@ -1,7 +1,7 @@
 import { Camera, CameraOff, LoaderCircle, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@becas/ui'
-import { abrirCamera, criarDetector, pararCamera } from '../lib/camera'
+import { abrirCamera, abrirDetectorECamera, criarDetector, pararCamera } from '../lib/camera'
 import { mensagemDeErroDaCamera } from '../lib/camera-erros'
 import { ehRepeticaoDaCamera, type UltimaLeituraDaCamera } from '../lib/leitor'
 
@@ -39,14 +39,18 @@ export function LeitorCamera({ aoLer, aoFechar }: Props) {
         if (!window.isSecureContext || typeof navigator.mediaDevices?.getUserMedia !== 'function') {
           throw new DOMException('Sem contexto seguro', 'SecurityError')
         }
-        const [detector, camera] = await Promise.all([criarDetector(), abrirCamera()])
+        const { detector, camera } = await abrirDetectorECamera(criarDetector, abrirCamera)
         if (cancelado) {
           pararCamera(camera)
           return
         }
+        // guardado já: se o play() falhar, o catch e a limpeza param a câmera
         stream = camera
         const elemento = video.current
-        if (!elemento) return
+        if (!elemento) {
+          pararCamera(camera)
+          return
+        }
         elemento.srcObject = camera
         await elemento.play()
         setEstado({ tipo: 'lendo' })
@@ -70,6 +74,8 @@ export function LeitorCamera({ aoLer, aoFechar }: Props) {
         }
         void varrer()
       } catch (e) {
+        pararCamera(stream)
+        stream = null
         if (cancelado) return
         const nome = e instanceof DOMException ? e.name : ''
         setEstado({ tipo: 'erro', mensagem: mensagemDeErroDaCamera(nome, window.isSecureContext) })

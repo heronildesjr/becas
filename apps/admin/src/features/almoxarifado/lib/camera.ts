@@ -57,6 +57,24 @@ export function pararCamera(stream: MediaStream | null): void {
   stream?.getTracks().forEach((faixa) => faixa.stop())
 }
 
+/**
+ * Abre o detector e a câmera ao mesmo tempo. Se um dos dois falha, a câmera que chegou a abrir é
+ * parada antes de devolver o erro: nunca fica um stream vivo sem dono.
+ */
+export async function abrirDetectorECamera<D>(
+  criar: () => Promise<D>,
+  abrir: () => Promise<MediaStream>,
+): Promise<{ detector: D; camera: MediaStream }> {
+  const [detector, camera] = await Promise.allSettled([criar(), abrir()])
+  if (detector.status === 'fulfilled' && camera.status === 'fulfilled') {
+    return { detector: detector.value, camera: camera.value }
+  }
+  if (camera.status === 'fulfilled') pararCamera(camera.value)
+  if (detector.status === 'rejected') throw detector.reason
+  if (camera.status === 'rejected') throw camera.reason
+  throw new Error('Não foi possível abrir a câmera.')
+}
+
 /** `getUserMedia` existe? Em página sem HTTPS fora do localhost, `mediaDevices` nem aparece. */
 export function cameraDisponivel(): boolean {
   return window.isSecureContext && typeof navigator.mediaDevices?.getUserMedia === 'function'
