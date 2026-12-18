@@ -1,4 +1,4 @@
-import { Ellipsis } from 'lucide-react'
+import { ChevronDown } from 'lucide-react'
 import { ROTULO_CONDICAO, ROTULO_STATUS, type PapelEquipe } from '@becas/shared'
 import {
   Button,
@@ -16,6 +16,7 @@ import {
 } from '@becas/ui'
 import { acoesDoBalde, alvoDoBalde, chaveDoBalde, ondeEstaOBalde, type Balde } from '../lib/saldos'
 import type { AlvoMovimento, TipoDeAcao } from '../lib/formulario-movimento'
+import { pluralizar } from '../lib/rotulos'
 import { CondicaoBadge } from './condicao-badge'
 
 interface Props {
@@ -29,10 +30,12 @@ function Acoes({
   balde,
   papel,
   abrirAlvo,
+  larga = false,
 }: {
   balde: Balde
   papel: PapelEquipe | undefined
   abrirAlvo: Props['abrirAlvo']
+  larga?: boolean
 }) {
   const acoes = acoesDoBalde(balde, papel)
   if (acoes.length === 0) return null
@@ -43,9 +46,15 @@ function Acoes({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button type="button" variant="outline" size="sm" aria-label={nome}>
-          <Ellipsis aria-hidden />
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          aria-label={nome}
+          className={larga ? 'w-full' : undefined}
+        >
           Movimentar
+          <ChevronDown aria-hidden />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
@@ -86,32 +95,48 @@ function Tabela({
 }) {
   if (baldes.length === 0) return <p className="text-sm text-muted-foreground">{vazio}</p>
   return (
-    <Table aria-label={titulo}>
-      <TableHeader>
-        <TableRow>
-          <TableHead>Condição</TableHead>
-          <TableHead>{colunaOnde}</TableHead>
-          <TableHead className="text-right">Quantidade</TableHead>
-          <TableHead className="text-right">Ações</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
+    <>
+      <ul aria-label={titulo} className="divide-y rounded-md border sm:hidden">
         {baldes.map((b) => (
-          <TableRow key={chaveDoBalde(b)}>
-            <TableCell>
+          <li key={chaveDoBalde(b)} className="space-y-2 p-3 text-sm">
+            <div className="flex items-start justify-between gap-2">
               <CondicaoBadge condicao={b.condicao} />
-            </TableCell>
-            <TableCell>
+              <span className="font-medium tabular-nums">{pluralizar(b.qtd, 'peça', 'peças')}</span>
+            </div>
+            <p className="text-pretty text-muted-foreground">
               {b.status === 'DISPONIVEL' ? ondeEstaOBalde(b) : ROTULO_STATUS[b.status]}
-            </TableCell>
-            <TableCell className="text-right font-medium tabular-nums">{b.qtd}</TableCell>
-            <TableCell className="text-right">
-              <Acoes balde={b} papel={papel} abrirAlvo={abrirAlvo} />
-            </TableCell>
-          </TableRow>
+            </p>
+            <Acoes balde={b} papel={papel} abrirAlvo={abrirAlvo} larga />
+          </li>
         ))}
-      </TableBody>
-    </Table>
+      </ul>
+      <Table aria-label={titulo} className="max-sm:hidden">
+        <TableHeader>
+          <TableRow>
+            <TableHead>Condição</TableHead>
+            <TableHead>{colunaOnde}</TableHead>
+            <TableHead className="text-right">Quantidade</TableHead>
+            <TableHead className="text-right">Ações</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {baldes.map((b) => (
+            <TableRow key={chaveDoBalde(b)}>
+              <TableCell>
+                <CondicaoBadge condicao={b.condicao} />
+              </TableCell>
+              <TableCell>
+                {b.status === 'DISPONIVEL' ? ondeEstaOBalde(b) : ROTULO_STATUS[b.status]}
+              </TableCell>
+              <TableCell className="text-right font-medium tabular-nums">{b.qtd}</TableCell>
+              <TableCell className="text-right">
+                <Acoes balde={b} papel={papel} abrirAlvo={abrirAlvo} />
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </>
   )
 }
 

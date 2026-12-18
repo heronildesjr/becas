@@ -93,7 +93,28 @@ function Conteudo({ lote, gravado }: { lote: Lote; gravado: boolean }) {
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
         <DetailSection title="Peças do lote" description="Um lote gravado não pode ser editado.">
-          <Table>
+          <ul className="divide-y rounded-md border md:hidden">
+            {lote.itens.map((item) => (
+              <li key={item.id} className="space-y-1 p-3 text-sm">
+                <div className="flex items-start justify-between gap-2">
+                  <span className="min-w-0 font-medium text-pretty">{item.variante.rotulo}</span>
+                  <CondicaoBadge condicao={item.condicao} />
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {item.variante.tipoPeca.nome} · {ROTULO_CONTROLE[item.rastreio]}
+                </p>
+                <div className="flex items-start justify-between gap-2">
+                  <span className="min-w-0 text-pretty text-muted-foreground">
+                    {item.local.caminho}
+                  </span>
+                  <span className="shrink-0 tabular-nums">
+                    {item.qtd} × {formatarCentavos(item.custoUnit)}
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <Table className="hidden md:table">
             <TableHeader>
               <TableRow>
                 <TableHead>Peça</TableHead>
