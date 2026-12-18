@@ -286,16 +286,13 @@ describe('estoque: contagem de inventário', () => {
         await codigoDe(app, baixada),
       ])
       expect(caso8.status).toBe(409)
-      expect(detalhesDe(caso8)).toEqual([
-        { path: 'codigos.1', message: expect.stringContaining('Peça baixada') },
-      ])
+      expect(detalhesDe(caso8).map((d) => d.path)).toEqual(['codigos.1'])
+      expect(detalhesDe(caso8)[0]?.message).toContain('Peça baixada')
 
       const caso10 = await rotas.ler(admin, contagem.id, c.araraA, [await codigoDe(app, c.capeloA)])
       expect(caso10.status).toBe(409)
-      expect(detalhesDe(caso10)[0]).toMatchObject({
-        path: 'codigos.0',
-        message: expect.stringContaining('Fora do escopo desta contagem: Capelo'),
-      })
+      expect(detalhesDe(caso10)[0]?.path).toBe('codigos.0')
+      expect(detalhesDe(caso10)[0]?.message).toContain('Fora do escopo desta contagem: Capelo')
 
       const caso9 = await rotas.ler(admin, contagem.id, c.araraA, [becaB, 'ZZ-9999'])
       expect(caso9.status).toBe(400)
@@ -377,9 +374,8 @@ describe('estoque: contagem de inventário', () => {
       ])
       const sem = await rotas.encerrar(admin, contagem.id)
       expect(sem.status).toBe(409)
-      expect(detalhesDe(sem)).toEqual([
-        { path: 'naoContadosComoZero', message: expect.stringContaining('Faltam 1 balde') },
-      ])
+      expect(detalhesDe(sem).map((d) => d.path)).toEqual(['naoContadosComoZero'])
+      expect(detalhesDe(sem)[0]?.message).toContain('Faltam 1 balde')
 
       const com = await rotas.encerrar(admin, contagem.id, true)
       expect(com.status).toBe(200)
