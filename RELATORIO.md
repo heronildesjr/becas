@@ -366,7 +366,7 @@ Validação: `pnpm -r typecheck && pnpm -r lint && pnpm -r test && pnpm -r build
 | **Total** | **1816** |
 
 Testes obrigatórios da fase:
-- Bordas de período e buffers: unitários do período e do livre por dia, e integração com reservas adjacentes (cabem) e de um dia de cruzamento (não cabem).
+- Bordas de período e buffers: unitários do período e do livre por dia; na integração, o último dia de higienização fica bloqueado e o dia seguinte é livre, e o período gravado não muda quando o buffer do tipo muda depois.
 - Concorrência: 4 rodadas de 8 reservas paralelas pela última peça, exatamente 1 sucesso e 7 negativas por rodada; 3 peças com pedidos de 2; pedidos de duas variantes em ordem cruzada, sem deadlock. Conferido que, sem a trava, os testes falham.
 - Hold expirado deixa de contar sem job (expiração forçada no banco) e, ao confirmar, passa pela checagem de novo.
 - Peça em MANUTENCAO ou abaixo da condição mínima reduz a capacidade; variante inativa responde com capacidade zero.
