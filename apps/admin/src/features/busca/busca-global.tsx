@@ -1,6 +1,17 @@
-import { LogOut, Moon, PackageCheck, Search, Shapes, Shirt, SwatchBook, Sun } from 'lucide-react'
+import {
+  LogOut,
+  MapPin,
+  Moon,
+  PackageCheck,
+  Search,
+  Shapes,
+  Shirt,
+  SwatchBook,
+  Sun,
+  Tag,
+} from 'lucide-react'
 import { useTheme } from 'next-themes'
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState, type KeyboardEvent as TeclaReact } from 'react'
 import { useNavigate } from 'react-router'
 import { chaveTexto } from '@becas/shared'
 import {
@@ -15,6 +26,10 @@ import {
 } from '@becas/ui'
 import { useSair } from '@/features/auth'
 import { useBuscaCatalogo } from '@/features/catalogo'
+import { useBuscaAlmoxarifado } from '@/features/almoxarifado/api/busca.api'
+import { buscarUnidadePorCodigo } from '@/features/almoxarifado/api/unidades.api'
+import { codigoDaBusca } from '@/features/almoxarifado/lib/busca-codigo'
+import { ErroApi } from '@/lib/http-error'
 import type { SecaoNav } from '@/layouts/nav'
 
 const MINIMO_BUSCA = 2
@@ -27,7 +42,8 @@ function corDoRotulo(rotulo: string): string {
 
 /**
  * Busca global (Ctrl+K ou Cmd+K): páginas do menu e ações, filtradas aqui, e itens
- * do catálogo (tipos, modelos, variantes e kits), buscados no servidor.
+ * do catálogo (tipos, modelos, variantes e kits) e do almoxarifado (unidades e locais),
+ * buscados no servidor. Um código de etiqueta colado ou lido, seguido de Enter, abre a ficha.
  */
 export function BuscaGlobal({ secoes }: { secoes: readonly SecaoNav[] }) {
   const [aberta, setAberta] = useState(false)
@@ -40,9 +56,13 @@ export function BuscaGlobal({ secoes }: { secoes: readonly SecaoNav[] }) {
   const termo = texto.trim()
   const termoAtrasado = useDebouncedValue(termo)
   const busca = useBuscaCatalogo(termoAtrasado)
+  const buscaAlmox = useBuscaAlmoxarifado(termoAtrasado)
+  const [avisoCodigo, setAvisoCodigo] = useState('')
   const buscaAtiva = termo.length >= MINIMO_BUSCA
-  const buscando = buscaAtiva && (termoAtrasado !== termo || busca.isFetching)
+  const buscando =
+    buscaAtiva && (termoAtrasado !== termo || busca.isFetching || buscaAlmox.isFetching)
   const resultado = buscaAtiva && termoAtrasado === termo ? busca.data : undefined
+  const resultadoAlmox = buscaAtiva && termoAtrasado === termo ? buscaAlmox.data : undefined
 
   useEffect(() => {
     function ouvir(e: KeyboardEvent) {
@@ -57,7 +77,10 @@ export function BuscaGlobal({ secoes }: { secoes: readonly SecaoNav[] }) {
 
   function mudarAberta(valor: boolean) {
     setAberta(valor)
-    if (!valor) setTexto('')
+    if (!valor) {
+      setTexto('')
+      setAvisoCodigo('')
+    }
   }
 
   function executar(acao: () => void) {
@@ -67,6 +90,23 @@ export function BuscaGlobal({ secoes }: { secoes: readonly SecaoNav[] }) {
 
   function ir(caminho: string) {
     executar(() => void navegar(caminho))
+  }
+
+  function aoTeclar(e: TeclaReact<HTMLInputElement>) {
+    if (e.key !== 'Enter') return
+    const codigo = codigoDaBusca(texto)
+    // Palavras do menu e das ações têm prioridade: só vira leitura de código o que não casa com elas.
+    if (codigo === null || paginas.length > 0 || acoes.length > 0) return
+    e.preventDefault()
+    void buscarUnidadePorCodigo(codigo).then(
+      (unidade) => ir(`/almoxarifado/unidades/${unidade.id}`),
+      (erro: unknown) =>
+        setAvisoCodigo(
+          erro instanceof ErroApi && erro.status === 404
+            ? `Nenhuma peça com o código ${codigo}.`
+            : 'Não foi possível buscar o código. Tente de novo.',
+        ),
+    )
   }
 
   const chave = chaveTexto(texto)
@@ -87,18 +127,30 @@ export function BuscaGlobal({ secoes }: { secoes: readonly SecaoNav[] }) {
   const modelos = resultado?.modelos ?? []
   const variantes = resultado?.variantes ?? []
   const kits = resultado?.kits ?? []
+  const unidades = resultadoAlmox?.unidades ?? []
+  const locaisAchados = resultadoAlmox?.locais ?? []
   const nada =
     paginas.length +
       acoes.length +
       tipos.length +
       modelos.length +
       variantes.length +
-      kits.length ===
+      kits.length +
+      unidades.length +
+      locaisAchados.length ===
       0 && !buscando
   const total =
-    paginas.length + acoes.length + tipos.length + modelos.length + variantes.length + kits.length
+    paginas.length +
+    acoes.length +
+    tipos.length +
+    modelos.length +
+    variantes.length +
+    kits.length +
+    unidades.length +
+    locaisAchados.length
   let anuncio = ''
-  if (buscando) anuncio = 'Buscando…'
+  if (avisoCodigo !== '') anuncio = avisoCodigo
+  else if (buscando) anuncio = 'Buscando…'
   else if (nada) anuncio = 'Nada encontrado.'
   else if (texto !== '') anuncio = `${total} ${total === 1 ? 'resultado' : 'resultados'}.`
 
@@ -126,10 +178,17 @@ export function BuscaGlobal({ secoes }: { secoes: readonly SecaoNav[] }) {
         <CommandInput
           placeholder="Buscar páginas, peças e kits"
           value={texto}
-          onValueChange={setTexto}
+          onValueChange={(valor) => {
+            setTexto(valor)
+            setAvisoCodigo('')
+          }}
+          onKeyDown={aoTeclar}
         />
         <CommandList>
-          {nada && <CommandEmpty>Nada encontrado.</CommandEmpty>}
+          {avisoCodigo !== '' && (
+            <p className="px-4 py-3 text-sm text-destructive">{avisoCodigo}</p>
+          )}
+          {nada && avisoCodigo === '' && <CommandEmpty>Nada encontrado.</CommandEmpty>}
           {paginas.length > 0 && (
             <CommandGroup heading="Ir para">
               {paginas.map((item) => (
@@ -158,15 +217,23 @@ export function BuscaGlobal({ secoes }: { secoes: readonly SecaoNav[] }) {
           {modelos.length > 0 && (
             <CommandGroup heading="Modelos">
               {modelos.map((modelo) => (
-                <CommandItem
-                  key={modelo.id}
-                  value={`modelo-${modelo.id}`}
-                  onSelect={() => ir(`/catalogo/variantes?modeloId=${modelo.id}`)}
-                >
-                  <Shirt aria-hidden />
-                  {modelo.nome}
-                  <span className="ml-auto text-xs text-muted-foreground">{modelo.tipo}</span>
-                </CommandItem>
+                <Fragment key={modelo.id}>
+                  <CommandItem
+                    value={`modelo-${modelo.id}`}
+                    onSelect={() => ir(`/catalogo/modelos?q=${encodeURIComponent(modelo.nome)}`)}
+                  >
+                    <Shirt aria-hidden />
+                    {modelo.nome}
+                    <span className="ml-auto text-xs text-muted-foreground">{modelo.tipo}</span>
+                  </CommandItem>
+                  <CommandItem
+                    value={`modelo-variantes-${modelo.id}`}
+                    onSelect={() => ir(`/catalogo/variantes?modeloId=${modelo.id}`)}
+                    className="pl-9 text-muted-foreground"
+                  >
+                    Ver variantes de {modelo.nome}
+                  </CommandItem>
+                </Fragment>
               ))}
             </CommandGroup>
           )}
@@ -198,6 +265,35 @@ export function BuscaGlobal({ secoes }: { secoes: readonly SecaoNav[] }) {
                 >
                   <PackageCheck aria-hidden />
                   {kit.nome}
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          )}
+          {unidades.length > 0 && (
+            <CommandGroup heading="Unidades">
+              {unidades.map((unidade) => (
+                <CommandItem
+                  key={unidade.id}
+                  value={`unidade-${unidade.id}`}
+                  onSelect={() => ir(`/almoxarifado/unidades/${unidade.id}`)}
+                >
+                  <Tag aria-hidden />
+                  {unidade.codigo}
+                  <span className="ml-auto text-xs text-muted-foreground">{unidade.rotulo}</span>
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          )}
+          {locaisAchados.length > 0 && (
+            <CommandGroup heading="Locais">
+              {locaisAchados.map((local) => (
+                <CommandItem
+                  key={local.id}
+                  value={`local-${local.id}`}
+                  onSelect={() => ir(`/almoxarifado/unidades?localId=${local.id}`)}
+                >
+                  <MapPin aria-hidden />
+                  {local.caminho}
                 </CommandItem>
               ))}
             </CommandGroup>

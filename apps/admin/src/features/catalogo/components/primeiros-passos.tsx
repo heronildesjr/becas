@@ -1,4 +1,5 @@
 import { CircleCheck, CircleDashed } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { ErroCarga, Skeleton } from '@becas/ui'
 import { useResumoCatalogo } from '../api/consultas.api'
@@ -45,8 +46,11 @@ function PassoLinha({ passo }: { passo: Passo }) {
   )
 }
 
-/** Os quatro primeiros passos do almoxarifado, com a contagem real do catálogo. */
-export function PrimeirosPassos() {
+/**
+ * Os quatro primeiros passos do catálogo, com a contagem real. Os passos de outras áreas
+ * (`children`, itens de lista) entram na sequência.
+ */
+export function PrimeirosPassos({ children }: { children?: ReactNode }) {
   const { data, isLoading, isError } = useResumoCatalogo()
 
   if (isError)
@@ -71,6 +75,7 @@ export function PrimeirosPassos() {
       {montarPassos(data).map((passo) => (
         <PassoLinha key={passo.numero} passo={passo} />
       ))}
+      {children}
     </ol>
   )
 }

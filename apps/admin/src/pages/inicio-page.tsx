@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
 import { Button, PageHeader } from '@becas/ui'
+import { PassosDoAlmoxarifado } from '@/features/almoxarifado/components/passos-do-almoxarifado'
 import { useAuth } from '@/features/auth'
 import { PrimeirosPassos } from '@/features/catalogo'
 
@@ -19,7 +20,9 @@ export function InicioPage() {
           ) : undefined
         }
       />
-      <PrimeirosPassos />
+      <PrimeirosPassos>
+        <PassosDoAlmoxarifado />
+      </PrimeirosPassos>
     </div>
   )
 }
