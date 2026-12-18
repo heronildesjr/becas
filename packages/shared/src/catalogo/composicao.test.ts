@@ -40,7 +40,7 @@ describe('descreverComposicao', () => {
       titulo: '1 × Beca',
       detalhes: [
         'Qualquer modelo',
-        'Cor fixa (qualquer cor)',
+        'Cor fixa sem cor escolhida: o painel conta qualquer cor',
         'Condição mínima: Usada (padrão do tipo)',
       ],
     })

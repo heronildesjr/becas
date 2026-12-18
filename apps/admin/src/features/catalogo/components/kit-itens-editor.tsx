@@ -250,6 +250,13 @@ export function KitItensEditor({
                   />
                   <SelectField
                     control={control}
+                    name={`itens.${i}.condicaoMin`}
+                    label="Condição mínima"
+                    options={opcoesCondicao}
+                    disabled={tipoId === ''}
+                  />
+                  <SelectField
+                    control={control}
                     name={`itens.${i}.regraCor`}
                     label="Cor"
                     options={OPCOES_COR}
@@ -265,11 +272,13 @@ export function KitItensEditor({
                       control={control}
                       name={`itens.${i}.corFixa`}
                       label="Cor fixa"
-                      placeholder="Qualquer cor"
+                      placeholder="Escolha a cor (vazio aceita qualquer)"
                       description={
                         tipoId === ''
                           ? 'Escolha o tipo de peça para ver as cores.'
-                          : 'Vazio aceita qualquer cor. A lista traz as cores já cadastradas nas variantes deste item.'
+                          : atual?.corFixa
+                            ? 'A lista traz as cores já cadastradas nas variantes deste item.'
+                            : 'Sem cor escolhida, o painel conta peças de qualquer cor como desta beca. Escolha a cor que o kit usa.'
                       }
                       textoVazio="Nenhuma variante deste item tem essa cor."
                       disabled={tipoId === ''}
@@ -290,14 +299,8 @@ export function KitItensEditor({
                       }}
                     />
                   )}
-                  <SelectField
-                    control={control}
-                    name={`itens.${i}.condicaoMin`}
-                    label="Condição mínima"
-                    options={opcoesCondicao}
-                    disabled={tipoId === ''}
-                  />
-                  <div className="sm:pt-6">
+                  {/* linha própria no fim do item: não pula de coluna com a cor fixa (F3-CATALOGO-02) */}
+                  <div className="sm:col-span-2">
                     <CheckboxField
                       control={control}
                       name={`itens.${i}.obrigatorio`}

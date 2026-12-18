@@ -28,7 +28,8 @@ export interface Composicao {
 function descreverCor(item: ItemComposicao): string {
   const cor = item.corFixa?.trim() ?? ''
   if (item.regraCor === 'FIXA' && cor !== '') return `Cor fixa: ${cor}`
-  if (item.regraCor === 'FIXA') return 'Cor fixa (qualquer cor)'
+  // sem cor escolhida, o painel soma peças de todas as cores como se fossem uma (F3-CATALOGO-01)
+  if (item.regraCor === 'FIXA') return 'Cor fixa sem cor escolhida: o painel conta qualquer cor'
   return `Cor ${ROTULO_REGRA_COR[item.regraCor].toLowerCase()}`
 }
 
