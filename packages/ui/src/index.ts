@@ -2,6 +2,7 @@ export { cn } from './lib/utils'
 
 export * from './components/ui'
 
+export { BarraDeValor, larguraDaBarra, type BarraDeValorProps } from './components/barra-de-valor'
 export { DataList, type Column } from './components/data-list'
 export {
   DetailHeader,
@@ -24,6 +25,7 @@ export {
   type RowAction,
   type TipoAcao,
 } from './components/row-actions'
+export { StatCard, type EstadoStatCard, type StatCardProps } from './components/stat-card'
 export { ThemeToggle } from './components/theme-toggle'
 export { ResumoRow, WizardFooter, WizardSteps, wizardFormProps } from './components/wizard'
 
