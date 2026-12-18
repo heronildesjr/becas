@@ -1,0 +1,161 @@
+# Compose de produção do gestao-becas (almoxarifado, v1). Runbook em deploy/README.md.
+#
+# Rodar de dentro de deploy/, com o deploy/.env preenchido a partir de deploy/producao.env.example:
+#   docker compose up -d --wait
+# O COMPOSE_FILE do .env escolhe como a borda (o Caddy do servidor) alcança o container `web`:
+#   compose.prod.yml:compose.borda-rede.yml       Caddy em container, rede externa compartilhada
+#   compose.prod.yml:compose.borda-loopback.yml   Caddy no host, porta só em 127.0.0.1
+#
+# Nenhuma porta publicada neste arquivo. Rede, volumes e containers são só deste projeto (D-015).
+name: becas
+
+x-log: &log
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: '5'
+
+x-ambiente-api: &ambiente-api
+  NODE_ENV: production
+  TZ: America/Fortaleza
+  NO_COLOR: '1'
+  DATABASE_URL: postgresql://becas:${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD}@postgres:5432/becas?schema=public
+  JWT_EQUIPE_SECRET: ${JWT_EQUIPE_SECRET:?defina JWT_EQUIPE_SECRET}
+  JWT_EQUIPE_ACCESS_TTL: ${JWT_EQUIPE_ACCESS_TTL:-15m}
+  REFRESH_TTL_DIAS: ${REFRESH_TTL_DIAS:-14}
+  ARQUIVOS_URL_SECRET: ${ARQUIVOS_URL_SECRET:?defina ARQUIVOS_URL_SECRET}
+  S3_ENDPOINT: http://minio:9000
+  S3_BUCKET: ${S3_BUCKET:-becas}
+  S3_REGION: us-east-1
+  S3_ACCESS_KEY: ${MINIO_ROOT_USER:?defina MINIO_ROOT_USER}
+  S3_SECRET_KEY: ${MINIO_ROOT_PASSWORD:?defina MINIO_ROOT_PASSWORD}
+
+services:
+  postgres:
+    # Major e base do Debian fixos: trocar a base troca a glibc e pode corromper a ordenação dos
+    # índices de texto. A imagem do backup usa a mesma base (backup/Dockerfile).
+    image: postgres:16-trixie
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: becas
+      POSTGRES_USER: becas
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD}
+      TZ: America/Fortaleza
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U becas -d becas']
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    networks: [interna]
+    logging: *log
+
+  minio:
+    image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z
+    restart: unless-stopped
+    command: server /data
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?defina MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?defina MINIO_ROOT_PASSWORD}
+      MINIO_BROWSER: 'off'
+    volumes:
+      - miniodata:/data
+    healthcheck:
+      test: ['CMD-SHELL', 'mc ready local || exit 1']
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    networks: [interna]
+    logging: *log
+
+  # Roda as migrations pendentes e termina. A API só sobe depois que ele sai com sucesso.
+  migrar:
+    image: becas-api:${BECAS_VERSAO:-latest}
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: api
+    command: ['./node_modules/.bin/prisma', 'migrate', 'deploy']
+    environment: *ambiente-api
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [interna]
+    logging: *log
+    restart: 'no'
+
+  api:
+    image: becas-api:${BECAS_VERSAO:-latest}
+    restart: unless-stopped
+    environment:
+      <<: *ambiente-api
+      API_PORT: '4710'
+      # Dois saltos na frente: o Caddy de borda e o Caddy interno (web). Ver D-118.
+      TRUST_PROXY: '2'
+    depends_on:
+      migrar:
+        condition: service_completed_successfully
+      minio:
+        condition: service_healthy
+    networks: [interna]
+    logging: *log
+
+  web:
+    image: becas-web:${BECAS_VERSAO:-latest}
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: web
+      args:
+        VITE_APP_NOME: ${APP_NOME:-Gestão de Becas}
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [interna]
+    logging: *log
+
+  # Backup diário cifrado (banco e fotos), retenção local e cópia fora do servidor. Ver backup/.
+  backup:
+    image: becas-backup:${BECAS_VERSAO:-latest}
+    build:
+      context: backup
+    restart: unless-stopped
+    environment:
+      TZ: America/Fortaleza
+      PGHOST: postgres
+      PGDATABASE: becas
+      PGUSER: becas
+      PGPASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD}
+      S3_BUCKET: ${S3_BUCKET:-becas}
+      RCLONE_CONFIG_MINIO_TYPE: s3
+      RCLONE_CONFIG_MINIO_PROVIDER: Minio
+      RCLONE_CONFIG_MINIO_ENDPOINT: http://minio:9000
+      RCLONE_CONFIG_MINIO_ACCESS_KEY_ID: ${MINIO_ROOT_USER:?defina MINIO_ROOT_USER}
+      RCLONE_CONFIG_MINIO_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:?defina MINIO_ROOT_PASSWORD}
+      BACKUP_AGE_DESTINATARIO: ${BACKUP_AGE_DESTINATARIO:?defina BACKUP_AGE_DESTINATARIO (chave pública do age)}
+      BACKUP_HORA: ${BACKUP_HORA:-03:00}
+      BACKUP_RETENCAO_DIAS: ${BACKUP_RETENCAO_DIAS:-14}
+      BACKUP_DESTINO: ${BACKUP_DESTINO:-}
+      BACKUP_DESTINO_RETENCAO_DIAS: ${BACKUP_DESTINO_RETENCAO_DIAS:-60}
+    # Remoto do rclone para a cópia fora do servidor (RCLONE_CONFIG_<NOME>_*). Opcional.
+    env_file:
+      - path: rclone.env
+        required: false
+    volumes:
+      - ${BACKUP_PASTA:-./backups}:/backups
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    networks: [interna]
+    logging: *log
+
+networks:
+  interna: {}
+
+volumes:
+  pgdata: {}
+  miniodata: {}

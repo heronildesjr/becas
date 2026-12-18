@@ -1,0 +1,14 @@
+# Borda em container: o Caddy do servidor alcança o `web` por uma rede Docker externa, compartilhada
+# só entre ele e este container. A rede é criada e ligada ao Caddy pelo humano (deploy/README.md §2).
+# No Caddyfile da borda: reverse_proxy becas-web:80
+services:
+  web:
+    networks:
+      interna: {}
+      borda:
+        aliases: [becas-web]
+
+networks:
+  borda:
+    external: true
+    name: ${BORDA_REDE:-becas_borda}

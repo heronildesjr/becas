@@ -1,0 +1,7 @@
+# Borda no host: o Caddy do servidor roda como serviço do sistema e alcança o `web` pelo loopback.
+# A porta escuta só em 127.0.0.1: nada fica exposto para fora do servidor (D-118, [REVISAR]).
+# No Caddyfile da borda: reverse_proxy 127.0.0.1:<WEB_PORTA>
+services:
+  web:
+    ports:
+      - '127.0.0.1:${WEB_PORTA:-4720}:80'

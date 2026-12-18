@@ -1,0 +1,19 @@
+# Bloco de site do gestao-becas para o Caddy de BORDA do servidor (o que já expõe 80/443).
+# Quem aplica é o humano (deploy/README.md §2): este arquivo só é copiado ou colado no Caddyfile da
+# borda. Troque o domínio de exemplo e deixe UMA das duas linhas de reverse_proxy.
+#
+# Não acrescente `header_up Host ...` nem mude o Host repassado: a API confere o cabeçalho Origin
+# do refresh e do logout contra o host original da requisição (Host e X-Forwarded-Host intactos).
+# O Caddy já envia X-Forwarded-For, X-Forwarded-Proto e X-Forwarded-Host por padrão.
+
+becas.exemplo.com.br {
+	encode zstd gzip
+
+	# Caddy de borda em container, ligado à rede externa becas_borda (compose.borda-rede.yml):
+	reverse_proxy becas-web:80
+
+	# Caddy de borda no host (compose.borda-loopback.yml), com a WEB_PORTA do deploy/.env:
+	# reverse_proxy 127.0.0.1:4720
+
+	header Strict-Transport-Security "max-age=31536000"
+}

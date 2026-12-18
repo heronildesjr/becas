@@ -1,0 +1,45 @@
+# Caddy interno do gestao-becas (container `web`). Não é o Caddy de borda do servidor: este só
+# escuta na rede do projeto, serve o admin estático e repassa /api para a API. TLS fica na borda.
+{
+	admin off
+	auto_https off
+	servers {
+		# A borda chega por uma rede privada do Docker. Confiar nela faz este Caddy acrescentar o
+		# próprio salto ao X-Forwarded-For em vez de sobrescrever: a API (TRUST_PROXY=2) lê o IP do
+		# cliente, que o limite de tentativas do login usa.
+		trusted_proxies static private_ranges
+	}
+}
+
+:80 {
+	log {
+		output stdout
+		format json
+	}
+
+	# Saúde do próprio container (healthcheck do Docker), sem passar pela API.
+	handle /saude {
+		respond "ok" 200
+	}
+
+	handle /api/* {
+		reverse_proxy {$API_UPSTREAM:api:4710}
+	}
+
+	handle {
+		header {
+			X-Content-Type-Options nosniff
+			X-Frame-Options DENY
+			Referrer-Policy no-referrer
+		}
+		root * /srv/admin
+		encode zstd gzip
+		# Arquivos com hash no nome nunca mudam; o resto (index.html e rotas do SPA) sempre revalida.
+		@hash path /assets/*
+		@semHash not path /assets/*
+		header @hash Cache-Control "public, max-age=31536000, immutable"
+		header @semHash Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+}

@@ -12,3 +12,7 @@ test-results
 
 # snapshots locais da skill de crítica (o registro oficial fica em docs/criticas)
 .impeccable/
+
+# produção: segredos e backups locais do deploy/
+deploy/rclone.env
+deploy/backups/

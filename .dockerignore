@@ -1,0 +1,16 @@
+# Contexto de build das imagens de produção (deploy/Dockerfile). Só entra o que o build precisa.
+**/node_modules
+**/dist
+**/coverage
+**/*.tsbuildinfo
+apps/api/src/generated
+.git
+.env
+.env.*
+**/.env
+docs
+deploy
+!deploy/web/Caddyfile
+.impeccable
+.claude
+test-results
