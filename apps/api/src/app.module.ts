@@ -12,6 +12,7 @@ import { PrismaModule } from './prisma/prisma.module'
 import { AlmoxarifadoModule } from './almoxarifado/almoxarifado.module'
 import { ArquivosModule } from './arquivos/arquivos.module'
 import { CatalogoModule } from './catalogo/catalogo.module'
+import { ComposicaoModule } from './composicao/composicao.module'
 import { UsuariosModule } from './usuarios/usuarios.module'
 
 @Module({
@@ -37,6 +38,7 @@ import { UsuariosModule } from './usuarios/usuarios.module'
     CatalogoModule,
     AlmoxarifadoModule,
     ArquivosModule,
+    ComposicaoModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: ErroFilter },
