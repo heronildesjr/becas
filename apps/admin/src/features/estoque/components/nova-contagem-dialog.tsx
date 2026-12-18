@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { LoaderCircle } from 'lucide-react'
-import { Controller, useForm } from 'react-hook-form'
+import { Controller, useForm, useWatch } from 'react-hook-form'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { z } from 'zod'
@@ -13,7 +13,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Label,
   SelectField,
   Switch,
   TextareaField,
@@ -59,9 +58,13 @@ function Formulario({ onFechar }: { onFechar: () => void }) {
     defaultValues: { localId: '', tipoPecaId: TODOS_OS_TIPOS, cega: true, obs: '' },
   })
   const cancelar = useDescarteProtegido(formState.isDirty, onFechar)
+  const [localId, tipoPecaId] = useWatch({ control, name: ['localId', 'tipoPecaId'] })
+  // os dois padrões juntos ("todo o almoxarifado" e "todos os tipos") não são um escopo: o botão
+  // espera e diz por quê, em vez de só recusar ao enviar (F3-INVENTARIO-03)
+  const semEscopo = localId === '' && tipoPecaId === TODOS_OS_TIPOS
 
   const opcoesTipo: SelectOption[] = [
-    { value: TODOS_OS_TIPOS, label: 'Todos os tipos de peça' },
+    { value: TODOS_OS_TIPOS, label: 'Todos os tipos (só com um local)' },
     ...tipos.itens.map((t) => ({ value: t.id, label: t.nome })),
   ]
 
@@ -85,6 +88,10 @@ function Formulario({ onFechar }: { onFechar: () => void }) {
 
   return (
     <form onSubmit={(e) => void enviar(e)} noValidate className="space-y-4">
+      <p className="text-sm text-pretty text-muted-foreground">
+        Escolha um local, um tipo de peça ou os dois. Sem local, a contagem vale para todo o
+        almoxarifado, só no tipo escolhido.
+      </p>
       <ComboboxField
         control={control}
         name="localId"
@@ -95,32 +102,36 @@ function Formulario({ onFechar }: { onFechar: () => void }) {
         options={opcoesDeLocais(locaisParaGuardar(locais.data ?? []))}
         podeLimpar
       />
-      <SelectField
-        control={control}
-        name="tipoPecaId"
-        label="Tipo de peça"
-        options={opcoesTipo}
-        description="Escolha um local, um tipo de peça ou os dois."
-      />
+      <SelectField control={control} name="tipoPecaId" label="Tipo de peça" options={opcoesTipo} />
       <Controller
         control={control}
         name="cega"
         render={({ field }) => (
-          <div className="flex items-start justify-between gap-4 rounded-lg border p-3">
-            <div className="space-y-1">
-              <Label htmlFor="contagem-cega">Contagem cega</Label>
-              <p id="contagem-cega-ajuda" className="text-xs text-pretty text-muted-foreground">
+          // a linha inteira liga e desliga, não só o interruptor de 36 px (F3-B-11)
+          <label
+            htmlFor="contagem-cega"
+            className="flex cursor-pointer items-start justify-between gap-4 rounded-lg border p-3"
+          >
+            <span className="space-y-1">
+              <span id="contagem-cega-rotulo" className="block text-sm font-medium">
+                Contagem cega
+              </span>
+              <span
+                id="contagem-cega-ajuda"
+                className="block text-xs text-pretty text-muted-foreground"
+              >
                 Quem conta não vê quantas peças o sistema espera, para não ser influenciado. Os
                 números aparecem ao encerrar.
-              </p>
-            </div>
+              </span>
+            </span>
             <Switch
               id="contagem-cega"
               checked={field.value}
               onCheckedChange={field.onChange}
+              aria-labelledby="contagem-cega-rotulo"
               aria-describedby="contagem-cega-ajuda"
             />
-          </div>
+          </label>
         )}
       />
       <TextareaField
@@ -130,11 +141,20 @@ function Formulario({ onFechar }: { onFechar: () => void }) {
         placeholder="Ex.: conferência antes da formatura"
         maxLength={500}
       />
+      {semEscopo && (
+        <p id="nova-contagem-porque" className="text-xs text-muted-foreground">
+          Escolha um local ou um tipo de peça para abrir a contagem.
+        </p>
+      )}
       <DialogFooter>
         <Button type="button" variant="outline" onClick={cancelar}>
           Cancelar
         </Button>
-        <Button type="submit" disabled={formState.isSubmitting}>
+        <Button
+          type="submit"
+          disabled={formState.isSubmitting || semEscopo}
+          aria-describedby={semEscopo ? 'nova-contagem-porque' : undefined}
+        >
           {formState.isSubmitting && <LoaderCircle className="animate-spin" aria-hidden />}
           Abrir contagem
         </Button>
