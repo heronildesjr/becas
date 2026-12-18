@@ -1,6 +1,8 @@
-import { Controller, Get, Param, Query } from '@nestjs/common'
+import { Controller, Get, Param, Query, Res } from '@nestjs/common'
+import type { Response } from 'express'
 import {
   PERMISSOES_ALMOXARIFADO,
+  PERMISSOES_ESTOQUE,
   listarMovimentosQuerySchema,
   listarSaldosQuerySchema,
   type ListarMovimentosQuery,
@@ -13,6 +15,7 @@ import {
 } from '@becas/shared'
 import { Papeis } from '../auth/decorators/papeis.decorator'
 import { UsuarioAtual } from '../auth/decorators/usuario-atual.decorator'
+import { prepararRespostaCsv } from '../comum/csv'
 import { IdPipe } from '../comum/id.pipe'
 import { ZodPipe } from '../comum/zod.pipe'
 import { MovimentosConsultaService } from './movimentos.service'
@@ -31,6 +34,18 @@ export class SaldosController {
     @Query(new ZodPipe(listarSaldosQuerySchema)) query: ListarSaldosQuery,
   ): Promise<Paginado<SaldoDaVariante>> {
     return this.saldos.listar(query)
+  }
+
+  // antes de ':varianteId', para não ser lida como id
+  @Papeis(...PERMISSOES_ESTOQUE.lerPainel)
+  @Get('exportar')
+  async exportar(
+    @Query(new ZodPipe(listarSaldosQuerySchema)) query: ListarSaldosQuery,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<string> {
+    const csv = await this.saldos.exportar(query)
+    prepararRespostaCsv(res, 'saldos')
+    return csv
   }
 
   @Get(':varianteId')

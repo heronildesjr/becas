@@ -1,6 +1,10 @@
 import { Injectable } from '@nestjs/common'
 import {
+  ROTULO_CONDICAO,
+  ROTULO_STATUS,
   chaveTexto,
+  gerarCsv,
+  type ColunaExportacaoCsv,
   descendentes,
   limiarPendente,
   normalizarCodigo,
@@ -11,6 +15,7 @@ import {
   type Unidade,
   type UnidadeResumo,
 } from '@becas/shared'
+import { exigirDentroDoTeto } from '../comum/csv'
 import { naoEncontrado } from '../comum/erro-api'
 import { montarPaginado, saltar } from '../comum/paginacao'
 import type { Prisma } from '../generated/prisma/client'
@@ -59,6 +64,77 @@ export class UnidadesService {
   constructor(private readonly prisma: PrismaService) {}
 
   async listar(query: ListarUnidadesQuery): Promise<Paginado<UnidadeResumo>> {
+    const { where, locais, apenasPendentes } = await this.filtroDaLista(query)
+    const [total, linhas] = await Promise.all([
+      this.prisma.unidade.count({ where }),
+      this.prisma.unidade.findMany({
+        where,
+        select: SELECAO_UNIDADE,
+        orderBy: this.ordenacao(query, apenasPendentes),
+        skip: saltar(query),
+        take: query.pageSize,
+      }),
+    ])
+    const rotulos = rotulosDosLocais(locais)
+    return montarPaginado(
+      query,
+      total,
+      linhas.map((l) => this.resumo(l, rotulos)),
+    )
+  }
+
+  /**
+   * CSV das unidades com os filtros e a ordem da lista, sem paginação, até 20 000 linhas (409 em
+   * `q` acima disso). Custo e lote só para quem lê custo (D-060): para o atendente as colunas nem
+   * existem.
+   */
+  async exportar(query: ListarUnidadesQuery, comCusto: boolean): Promise<string> {
+    const { where, locais, apenasPendentes } = await this.filtroDaLista(query)
+    exigirDentroDoTeto(await this.prisma.unidade.count({ where }))
+    const linhas = await this.prisma.unidade.findMany({
+      where,
+      select: SELECAO_UNIDADE,
+      orderBy: this.ordenacao(query, apenasPendentes),
+    })
+    const rotulos = rotulosDosLocais(locais)
+    const colunas: ColunaExportacaoCsv[] = [
+      { titulo: 'Código', tipo: 'texto' },
+      { titulo: 'Tipo de peça', tipo: 'texto' },
+      { titulo: 'Modelo', tipo: 'texto' },
+      { titulo: 'Tamanho', tipo: 'texto' },
+      { titulo: 'Cor', tipo: 'texto' },
+      { titulo: 'Condição', tipo: 'texto' },
+      { titulo: 'Status', tipo: 'texto' },
+      { titulo: 'Local', tipo: 'texto' },
+      { titulo: 'Usos', tipo: 'inteiro' },
+      { titulo: 'Adquirida em', tipo: 'data' },
+      ...(comCusto
+        ? ([
+            { titulo: 'Custo (R$)', tipo: 'centavos' },
+            { titulo: 'Lote', tipo: 'inteiro' },
+          ] as const)
+        : []),
+    ]
+    return gerarCsv(
+      colunas,
+      linhas.map((l) => [
+        l.codigo,
+        l.variante.modelo.tipoPeca.nome,
+        l.variante.modelo.nome,
+        l.variante.tamanho.rotulo,
+        l.variante.cor,
+        ROTULO_CONDICAO[l.condicao],
+        ROTULO_STATUS[l.status],
+        l.localId === null ? '' : (rotulos.get(l.localId) ?? ''),
+        l.usos,
+        dataCurta(l.adquiridaEm),
+        ...(comCusto ? [l.custo, l.loteItem?.lote.numero ?? null] : []),
+      ]),
+    )
+  }
+
+  /** O `where` da lista (e da exportação), a partir dos filtros da query. */
+  private async filtroDaLista(query: ListarUnidadesQuery) {
     const locais = await this.prisma.local.findMany({ select: SELECAO_LOCAL })
     const apenasPendentes = query.reavaliacao === true
     const busca = query.q.trim()
@@ -92,23 +168,7 @@ export class UnidadesService {
     }
     if (apenasPendentes) e.push(await filtroPendenteDeReavaliacao(this.prisma))
     const where: Prisma.UnidadeWhereInput = { AND: e }
-
-    const [total, linhas] = await Promise.all([
-      this.prisma.unidade.count({ where }),
-      this.prisma.unidade.findMany({
-        where,
-        select: SELECAO_UNIDADE,
-        orderBy: this.ordenacao(query, apenasPendentes),
-        skip: saltar(query),
-        take: query.pageSize,
-      }),
-    ])
-    const rotulos = rotulosDosLocais(locais)
-    return montarPaginado(
-      query,
-      total,
-      linhas.map((l) => this.resumo(l, rotulos)),
-    )
+    return { where, locais, apenasPendentes }
   }
 
   async porCodigo(texto: string): Promise<UnidadeResumo> {

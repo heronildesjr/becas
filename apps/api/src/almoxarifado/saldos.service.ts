@@ -1,7 +1,10 @@
 import { Injectable } from '@nestjs/common'
 import {
   CONDICOES,
+  ROTULO_CONDICAO,
+  ROTULO_STATUS,
   chaveTexto,
+  gerarCsv,
   descendentes,
   type Condicao,
   type ListarSaldosQuery,
@@ -9,6 +12,7 @@ import {
   type SaldoDaVariante,
   type SaldoDetalhe,
 } from '@becas/shared'
+import { exigirDentroDoTeto } from '../comum/csv'
 import { naoEncontrado } from '../comum/erro-api'
 import { montarPaginado, saltar } from '../comum/paginacao'
 import type { Prisma } from '../generated/prisma/client'
@@ -17,6 +21,7 @@ import {
   SELECAO_LOCAL,
   SELECAO_VARIANTE_DO_ESTOQUE,
   mapaDeNos,
+  type LinhaVarianteDoEstoque,
   rotulosDosLocais,
   varianteDoEstoque,
 } from './mapeadores'
@@ -33,6 +38,59 @@ export class SaldosService {
   constructor(private readonly prisma: PrismaService) {}
 
   async listar(query: ListarSaldosQuery): Promise<Paginado<SaldoDaVariante>> {
+    const { where, orderBy, ramo } = await this.filtroDaLista(query)
+    const [total, variantes] = await Promise.all([
+      this.prisma.variante.count({ where }),
+      this.prisma.variante.findMany({
+        where,
+        select: SELECAO_VARIANTE_DO_ESTOQUE,
+        orderBy,
+        skip: saltar(query),
+        take: query.pageSize,
+      }),
+    ])
+    return montarPaginado(query, total, await this.linhasDaLista(variantes, ramo))
+  }
+
+  /**
+   * CSV dos saldos com os filtros e a ordem da lista, sem paginação: uma linha por variante, com
+   * as peças por condição no almoxarifado e as que estão fora. Até 20 000 linhas (409 em `q`).
+   */
+  async exportar(query: ListarSaldosQuery): Promise<string> {
+    const { where, orderBy, ramo } = await this.filtroDaLista(query)
+    exigirDentroDoTeto(await this.prisma.variante.count({ where }))
+    const variantes = await this.prisma.variante.findMany({
+      where,
+      select: SELECAO_VARIANTE_DO_ESTOQUE,
+      orderBy,
+    })
+    const linhas = await this.linhasDaLista(variantes, ramo)
+    return gerarCsv(
+      [
+        { titulo: 'Tipo de peça', tipo: 'texto' },
+        { titulo: 'Modelo', tipo: 'texto' },
+        { titulo: 'Tamanho', tipo: 'texto' },
+        { titulo: 'Cor', tipo: 'texto' },
+        { titulo: 'No almoxarifado', tipo: 'inteiro' },
+        ...CONDICOES.map((c) => ({ titulo: ROTULO_CONDICAO[c], tipo: 'inteiro' as const })),
+        ...FORA.map((f) => ({ titulo: ROTULO_STATUS[f], tipo: 'inteiro' as const })),
+        { titulo: 'Locais', tipo: 'inteiro' },
+      ],
+      linhas.map((l) => [
+        l.variante.tipoPeca.nome,
+        l.variante.modelo.nome,
+        l.variante.tamanho.rotulo,
+        l.variante.cor,
+        l.emEstoque,
+        ...CONDICOES.map((c) => l.porCondicao[c]),
+        ...FORA.map((f) => l.fora[f]),
+        l.locais,
+      ]),
+    )
+  }
+
+  /** O `where` e a ordem da lista (e da exportação); `ramo` são os locais do filtro de local. */
+  private async filtroDaLista(query: ListarSaldosQuery) {
     // variante inativa com peça ainda no estoque continua na lista: some só quando zera
     const e: Prisma.VarianteWhereInput[] = [
       { modelo: { tipoPeca: { rastreio: 'QUANTIDADE' } } },
@@ -93,17 +151,14 @@ export class SaldosService {
               { corChave: 'asc' },
               { id: 'asc' },
             ]
+    return { where, orderBy, ramo }
+  }
 
-    const [total, variantes] = await Promise.all([
-      this.prisma.variante.count({ where }),
-      this.prisma.variante.findMany({
-        where,
-        select: SELECAO_VARIANTE_DO_ESTOQUE,
-        orderBy,
-        skip: saltar(query),
-        take: query.pageSize,
-      }),
-    ])
+  /** Peças por condição, fora e número de locais de cada variante da página. */
+  private async linhasDaLista(
+    variantes: LinhaVarianteDoEstoque[],
+    ramo: string[] | null,
+  ): Promise<SaldoDaVariante[]> {
     const ids = variantes.map((v) => v.id)
     // com filtro de local, as contas por condição e por local olham só o ramo escolhido
     const noRamo: Prisma.SaldoWhereInput = ramo === null ? {} : { localId: { in: ramo } }
@@ -143,7 +198,7 @@ export class SaldosService {
         locais: locais.filter((l) => l.varianteId === v.id).length,
       }
     })
-    return montarPaginado(query, total, linhas)
+    return linhas
   }
 
   /** Onde estão as peças de uma variante por quantidade (404 se não existe ou é por unidade). */

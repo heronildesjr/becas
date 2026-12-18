@@ -1,6 +1,10 @@
 import { Injectable } from '@nestjs/common'
 import {
   MAX_BALDES_NO_RETRATO,
+  ROTULO_CONDICAO,
+  ROTULO_SITUACAO_ITEM,
+  SITUACOES_ITEM,
+  gerarCsv,
   MAX_UNIDADES_NO_RETRATO,
   ROTULO_STATUS_CONTAGEM,
   chaveTexto,
@@ -52,6 +56,16 @@ import {
   travarBaldesParaLeitura,
   travarUnidadesParaLeitura,
 } from './retrato'
+
+/** Ordem dos grupos no relatório: o que pede ação primeiro, o que confere por último. */
+const ORDEM_RELATORIO: readonly SituacaoItem[] = [
+  'FALTA',
+  'SOBRA',
+  'LOCAL',
+  'ALTERADO',
+  'PENDENCIA',
+  'OK',
+]
 
 /** Escritas da contagem (D-065): serializável com nova tentativa. Abrir lê o retrato: 30 s. */
 const OPCOES_ESCRITA: OpcoesTransacao = { tentativas: 4, timeoutMs: 10_000, esperaMaximaMs: 5_000 }
@@ -324,6 +338,69 @@ export class ContagensService {
       filtradas.length,
       pagina.map((l) => itemParaApi(l, local, cega, classificados?.get(l.id) ?? null)),
     )
+  }
+
+  /**
+   * Relatório de divergências em CSV (todos os itens, agrupados pela situação). Na aprovada vale o
+   * que a aprovação gravou, texto incluído (migration 0011); em revisão ou aberta e não cega, a
+   * classificação de agora. Aberta e cega é 409: o relatório mostraria os números escondidos.
+   */
+  async relatorio(id: string): Promise<{ numero: number; csv: string }> {
+    const contagem = await this.prisma.contagem.findUnique({
+      where: { id },
+      select: { numero: true, status: true, cega: true },
+    })
+    if (!contagem) throw naoEncontrado('Contagem não encontrada')
+    if (ehCegaAberta(contagem)) {
+      const mensagem = `A contagem ${contagem.numero} está aberta e cega: encerre para ver o relatório.`
+      throw conflito(mensagem, [{ path: 'status', message: mensagem }])
+    }
+    const { data } = await this.listarItens(id, {
+      page: 1,
+      pageSize: MAX_UNIDADES_NO_RETRATO + MAX_BALDES_NO_RETRATO + 100_000,
+      q: '',
+      order: 'asc',
+    })
+    const ordem = (i: ItemContagem) =>
+      i.situacao === undefined ? SITUACOES_ITEM.length : ORDEM_RELATORIO.indexOf(i.situacao)
+    const itens = [...data].sort((a, b) => ordem(a) - ordem(b))
+    const csv = gerarCsv(
+      [
+        { titulo: 'Situação', tipo: 'texto' },
+        { titulo: 'Código', tipo: 'texto' },
+        { titulo: 'Tipo de peça', tipo: 'texto' },
+        { titulo: 'Modelo', tipo: 'texto' },
+        { titulo: 'Tamanho', tipo: 'texto' },
+        { titulo: 'Cor', tipo: 'texto' },
+        { titulo: 'Condição', tipo: 'texto' },
+        { titulo: 'Local no sistema', tipo: 'texto' },
+        { titulo: 'Local contado', tipo: 'texto' },
+        { titulo: 'Qtd no sistema', tipo: 'inteiro' },
+        { titulo: 'Qtd contada', tipo: 'inteiro' },
+        { titulo: 'Divergência', tipo: 'inteiro' },
+        { titulo: 'Observação', tipo: 'texto' },
+        { titulo: 'Contado por', tipo: 'texto' },
+        { titulo: 'Contado em', tipo: 'data' },
+      ],
+      itens.map((i) => [
+        i.situacao === undefined ? '' : ROTULO_SITUACAO_ITEM[i.situacao],
+        i.unidade?.codigo ?? '',
+        i.variante.tipoPeca.nome,
+        i.variante.modelo.nome,
+        i.variante.tamanho.rotulo,
+        i.variante.cor,
+        ROTULO_CONDICAO[i.condicao],
+        i.local?.caminho ?? '',
+        i.localContado?.caminho ?? '',
+        i.qtdSistema,
+        i.qtdContada,
+        i.divergencia,
+        i.texto,
+        i.contadoPor?.nome ?? '',
+        i.contadoEm,
+      ]),
+    )
+    return { numero: contagem.numero, csv }
   }
 
   // ---- escrita ----

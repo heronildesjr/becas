@@ -1,4 +1,5 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common'
+import { Body, Controller, Get, HttpCode, Param, Post, Query, Res } from '@nestjs/common'
+import type { Response } from 'express'
 import {
   PERMISSOES_ESTOQUE,
   abrirContagemSchema,
@@ -27,6 +28,7 @@ import {
 } from '@becas/shared'
 import { Papeis } from '../auth/decorators/papeis.decorator'
 import { UsuarioAtual } from '../auth/decorators/usuario-atual.decorator'
+import { prepararRespostaCsv } from '../comum/csv'
 import { IdPipe } from '../comum/id.pipe'
 import { ZodPipe } from '../comum/zod.pipe'
 import { AprovacaoService } from './aprovacao.service'
@@ -70,6 +72,17 @@ export class ContagensController {
     @Query(new ZodPipe(listarItensContagemQuerySchema)) query: ListarItensContagemQuery,
   ): Promise<Paginado<ItemContagem>> {
     return this.contagens.listarItens(id, query)
+  }
+
+  @Papeis(...PERMISSOES_ESTOQUE.contar)
+  @Get(':id/relatorio.csv')
+  async relatorio(
+    @Param('id', IdPipe) id: string,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<string> {
+    const { numero, csv } = await this.contagens.relatorio(id)
+    prepararRespostaCsv(res, `contagem-${numero}-divergencias`)
+    return csv
   }
 
   @Papeis(...PERMISSOES_ESTOQUE.contar)
