@@ -94,6 +94,18 @@ export async function semearEstoque(
     await variante('Jabô', 'Jabô de renda', 'Único', 'Branco'),
   ]
 
+  // as peças que os exemplos leem também são conferidas antes da primeira escrita (F3-REV-17):
+  // duas na Arara A (uma vira falta), e seis na Arara B (uma vai para a Arara A na aprovação e
+  // cinco são lidas na contagem aberta)
+  const disponiveisEm = (localId: string, status: ('DISPONIVEL' | 'SEPARADA')[]) =>
+    prisma.unidade.count({ where: { localId, status: { in: status } } })
+  if ((await disponiveisEm(araraA, ['DISPONIVEL', 'SEPARADA'])) < 2) {
+    throw new Error('A Arara A precisa de pelo menos duas peças com etiqueta para o exemplo.')
+  }
+  if ((await disponiveisEm(araraB, ['DISPONIVEL'])) < 6) {
+    throw new Error('A Arara B precisa de seis peças disponíveis para o exemplo.')
+  }
+
   const ler = async (contagemId: string, localId: string, codigos: readonly string[]) => {
     for (let i = 0; i < codigos.length; i += MAX_POR_LEITURA) {
       await s.contagens.ler(

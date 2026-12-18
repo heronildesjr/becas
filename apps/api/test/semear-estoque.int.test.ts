@@ -13,7 +13,7 @@ import { situacaoDosMinimos, soAlertas } from '../src/insights/minimos'
 import { AprovacaoService } from '../src/inventario/aprovacao.service'
 import { ContagensService } from '../src/inventario/contagens.service'
 import { PrismaService } from '../src/prisma/prisma.service'
-import { conferirConsistencia } from './almoxarifado-util'
+import { conferirConsistencia, mover } from './almoxarifado-util'
 import { criarApp, criarUsuario } from './helpers'
 
 describe('semearEstoque', () => {
@@ -103,6 +103,26 @@ describe('semearEstoque', () => {
     const segunda = await semearEstoque(servicos, 'test')
     expect(segunda.criado).toBe(false)
     expect(await totais()).toEqual(antes)
+  })
+
+  it('base sem as peças dos exemplos falha antes de escrever (F3-REV-17)', async () => {
+    await prepararBase()
+    const araraB = await prisma.local.findFirstOrThrow({ where: { nome: 'Arara B' } })
+    const naB = await prisma.unidade.findMany({
+      where: { localId: araraB.id, status: 'DISPONIVEL' },
+      select: { id: true },
+    })
+    const admin = await prisma.usuario.findFirstOrThrow({ where: { papel: 'ADMIN' } })
+    await mover(app, admin.id, {
+      tipo: 'ENVIO_HIGIENIZACAO',
+      unidades: naB.slice(5).map((u) => u.id),
+      saldos: [],
+      parametros: {},
+      motivo: null,
+      fotoIds: [],
+    })
+    await expect(semearEstoque(servicos, 'test')).rejects.toThrow('seis peças disponíveis')
+    expect(await prisma.contagem.count()).toBe(0)
   })
 
   it('recusa rodar em produção', async () => {
