@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { booleanoDeQuerySchema, listQuerySchema } from '../comum/listagem'
 import { chaveTexto, textoSchema } from '../comum/texto'
+import { MAX_ESTOQUE_MINIMO } from '../estoque/alertas'
 import { rastreioSchema } from './enums'
 
 export const LIMITE_VARIANTES_POR_LOTE = 200
@@ -46,13 +47,24 @@ export const gerarVariantesSchema = z
   })
 export type GerarVariantesInput = z.infer<typeof gerarVariantesSchema>
 
-export const atualizarVarianteSchema = z.object({ cor: corSchema, ativo: z.boolean() }).partial()
+/** RA-07: mínimo de peças aptas no acervo; nulo quer dizer "sem alerta" (D-099). */
+export const estoqueMinimoSchema = z
+  .number({ error: 'Informe o estoque mínimo' })
+  .int({ error: 'Use um número inteiro' })
+  .min(0, { error: 'O estoque mínimo não pode ser negativo' })
+  .max(MAX_ESTOQUE_MINIMO, { error: `O estoque mínimo máximo é ${MAX_ESTOQUE_MINIMO}` })
+  .nullable()
+
+export const atualizarVarianteSchema = z
+  .object({ cor: corSchema, ativo: z.boolean(), estoqueMinimo: estoqueMinimoSchema })
+  .partial()
 export type AtualizarVarianteInput = z.infer<typeof atualizarVarianteSchema>
 
 export const varianteSchema = z.object({
   id: z.uuid(),
   cor: z.string(),
   ativo: z.boolean(),
+  estoqueMinimo: z.number().int().nullable(),
   modelo: z.object({ id: z.uuid(), nome: z.string(), ativo: z.boolean() }),
   tipoPeca: z.object({
     id: z.uuid(),

@@ -112,6 +112,7 @@ export interface NovoItemKit {
   qtd?: number
   obrigatorio?: boolean
   regraCor?: RegraCor
+  corFixa?: string | null
   condicaoMin?: Condicao | null
 }
 
@@ -133,6 +134,9 @@ export async function criarKit(
           qtd: i.qtd ?? 1,
           obrigatorio: i.obrigatorio ?? true,
           regraCor: i.regraCor ?? 'FIXA',
+          corFixa: i.corFixa ?? null,
+          corFixaChave:
+            i.corFixa === undefined || i.corFixa === null ? null : chaveTexto(i.corFixa),
           condicaoMin: i.condicaoMin ?? null,
         })),
       },

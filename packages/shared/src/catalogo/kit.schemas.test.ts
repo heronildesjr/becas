@@ -11,7 +11,7 @@ function item(parcial: Record<string, unknown> = {}) {
     modeloId: null,
     qtd: 1,
     obrigatorio: true,
-    regraCor: 'FIXA',
+    regraCor: 'FIXA' as const,
     condicaoMin: null,
     ...parcial,
   }
@@ -79,5 +79,31 @@ describe('atualizarKitSchema', () => {
 describe('problemasDosItensDoKit', () => {
   it('devolve lista vazia para itens corretos', () => {
     expect(problemasDosItensDoKit([item()])).toEqual([])
+  })
+})
+
+describe('cor fixa do item (D-097)', () => {
+  const kit = (extra: Record<string, unknown>) => ({
+    nome: 'Kit',
+    descricao: null,
+    itens: [item(extra)],
+  })
+
+  it('ausente ou vazia vira null; com texto, espaços normalizados', () => {
+    expect(criarKitSchema.parse(kit({})).itens[0]?.corFixa).toBeNull()
+    expect(criarKitSchema.parse(kit({ corFixa: '   ' })).itens[0]?.corFixa).toBeNull()
+    expect(criarKitSchema.parse(kit({ corFixa: ' Azul  royal ' })).itens[0]?.corFixa).toBe(
+      'Azul royal',
+    )
+  })
+
+  it('em item por turma é recusada em itens.N.corFixa', () => {
+    const r = criarKitSchema.safeParse(kit({ regraCor: 'POR_TURMA', corFixa: 'Azul' }))
+    expect(r.success).toBe(false)
+    expect(r.error?.issues.map((i) => i.path.join('.'))).toContain('itens.0.corFixa')
+  })
+
+  it('acima de 40 caracteres é recusada', () => {
+    expect(criarKitSchema.safeParse(kit({ corFixa: 'x'.repeat(41) })).success).toBe(false)
   })
 })

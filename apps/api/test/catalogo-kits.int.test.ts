@@ -2,7 +2,14 @@ import type { NestExpressApplication } from '@nestjs/platform-express'
 import request from 'supertest'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { PrismaService } from '../src/prisma/prisma.service'
-import { criarGrade, criarKit, criarModelo, criarTipo, sessaoDe } from './catalogo-util'
+import {
+  criarGrade,
+  criarKit,
+  criarModelo,
+  criarTipo,
+  criarVariante,
+  sessaoDe,
+} from './catalogo-util'
 import { criarApp } from './helpers'
 
 interface ItemResposta {
@@ -13,6 +20,7 @@ interface ItemResposta {
   qtd: number
   obrigatorio: boolean
   regraCor: string
+  corFixa: string | null
   condicaoMin: string | null
 }
 interface KitResposta {
@@ -301,5 +309,110 @@ describe('catálogo: kits', () => {
       .get('/api/catalogo/kits/0198a000-0000-7000-8000-000000000000')
       .set('Authorization', admin)
     expect(nada.status).toBe(404)
+  })
+
+  describe('cor fixa do item (D-097)', () => {
+    async function comVariantes() {
+      const b = await base()
+      const tamanhoId = b.grade.tamanhos[0]?.id ?? ''
+      await criarVariante(app, { modeloId: b.mBeca.id, tamanhoId, cor: 'Preto' })
+      const mCapeloLuxo = await criarModelo(app, { tipoPecaId: b.capelo.id, nome: 'Luxo' })
+      await criarVariante(app, { modeloId: mCapeloLuxo.id, tamanhoId, cor: 'Branco' })
+      await criarVariante(app, { modeloId: b.mCapelo.id, tamanhoId, cor: 'Preto' })
+      return { ...b, mCapeloLuxo }
+    }
+
+    it('grava a cor e a chave normalizada; devolve a cor como escrita', async () => {
+      const { beca } = await comVariantes()
+      const res = await criar({
+        nome: 'Kit com cor',
+        descricao: null,
+        itens: [item(beca.id, { corFixa: '  PRÉTO ' })],
+      })
+      // a chave tira acento, caixa e espaços: "PRÉTO" casa com a variante Preto
+      expect(res.status).toBe(201)
+      const kit = res.body as KitResposta
+      expect(kit.itens[0]?.corFixa).toBe('PRÉTO')
+      const gravado = await app.get(PrismaService).kitItem.findFirstOrThrow({
+        where: { kitId: kit.id },
+      })
+      expect(gravado.corFixaChave).toBe('preto')
+    })
+
+    it('sem cor (ausente ou vazia) grava nulo e aceita qualquer cor', async () => {
+      const { beca, capelo } = await comVariantes()
+      const res = await criar({
+        nome: 'Kit sem cor',
+        descricao: null,
+        itens: [item(beca.id), item(capelo.id, { corFixa: '  ' })],
+      })
+      expect(res.status).toBe(201)
+      expect((res.body as KitResposta).itens.map((i) => i.corFixa)).toEqual([null, null])
+    })
+
+    it('cor fixa em item por turma dá 400 em itens.N.corFixa', async () => {
+      const { beca, capelo } = await comVariantes()
+      const res = await criar({
+        nome: 'Kit errado',
+        descricao: null,
+        itens: [item(beca.id), item(capelo.id, { regraCor: 'POR_TURMA', corFixa: 'Preto' })],
+      })
+      expect(res.status).toBe(400)
+      expect(detalhes(res)).toContainEqual({
+        path: 'itens.1.corFixa',
+        message: 'Cor fixa só vale para item de cor fixa',
+      })
+    })
+
+    it('cor sem variante candidata dá 409 em itens.N.corFixa; o modelo do item restringe', async () => {
+      const { beca, capelo, mCapelo } = await comVariantes()
+      const semCor = await criar({
+        nome: 'Kit verde',
+        descricao: null,
+        itens: [item(beca.id, { corFixa: 'Verde' })],
+      })
+      expect(semCor.status).toBe(409)
+      expect(detalhes(semCor)).toEqual([
+        { path: 'itens.0.corFixa', message: 'Nenhum modelo deste item tem a cor Verde' },
+      ])
+
+      // Branco existe no capelo Luxo, não no Clássico
+      const doModelo = await criar({
+        nome: 'Kit branco',
+        descricao: null,
+        itens: [item(beca.id), item(capelo.id, { modeloId: mCapelo.id, corFixa: 'Branco' })],
+      })
+      expect(doModelo.status).toBe(409)
+      expect(detalhes(doModelo)[0]?.path).toBe('itens.1.corFixa')
+
+      const qualquerModelo = await criar({
+        nome: 'Kit branco',
+        descricao: null,
+        itens: [item(beca.id), item(capelo.id, { corFixa: 'branco' })],
+      })
+      expect(qualquerModelo.status).toBe(201)
+    })
+
+    it('PATCH só de nome preserva a cor; PATCH com itens substitui', async () => {
+      const { beca } = await comVariantes()
+      const kit = await criarKit(app, { itens: [{ tipoPecaId: beca.id, corFixa: 'Preto' }] })
+      const nome = await alterar(kit.id, { nome: 'Renomeado' })
+      expect(nome.status).toBe(200)
+      expect((nome.body as KitResposta).itens[0]?.corFixa).toBe('Preto')
+      const itens = await alterar(kit.id, { itens: [item(beca.id)] })
+      expect(itens.status).toBe(200)
+      expect((itens.body as KitResposta).itens[0]?.corFixa).toBeNull()
+    })
+
+    it('ativar kit com cor sem variante dá 409', async () => {
+      const { beca } = await comVariantes()
+      const kit = await criarKit(app, {
+        ativo: false,
+        itens: [{ tipoPecaId: beca.id, corFixa: 'Roxo' }],
+      })
+      const res = await alterar(kit.id, { ativo: true })
+      expect(res.status).toBe(409)
+      expect(detalhes(res)[0]?.path).toBe('itens.0.corFixa')
+    })
   })
 })

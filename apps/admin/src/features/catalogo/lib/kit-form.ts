@@ -25,6 +25,8 @@ const itemFormSchema = z.object({
     .max(20, { error: 'A quantidade máxima é 20' }),
   obrigatorio: z.boolean(),
   regraCor: regraCorSchema,
+  /** Cor fixa do item (D-097); vazio aceita qualquer cor. Sem campo na tela ainda: só preserva. */
+  corFixa: z.string(),
   condicaoMin: z.union([z.literal(CONDICAO_PADRAO), condicaoMinimaSchema]),
 })
 
@@ -65,6 +67,7 @@ export function itemVazio(): ItemFormInput {
     qtd: 1,
     obrigatorio: true,
     regraCor: 'FIXA',
+    corFixa: '',
     condicaoMin: CONDICAO_PADRAO,
   }
 }
@@ -92,6 +95,7 @@ export function kitParaForm(kit: Kit): KitFormInput {
           qtd: item.qtd,
           obrigatorio: item.obrigatorio,
           regraCor: item.regraCor,
+          corFixa: item.corFixa ?? '',
           condicaoMin: herdada ? CONDICAO_PADRAO : minima.data,
         }
       }),
@@ -115,6 +119,7 @@ export function formParaApi(valores: KitFormValues): CriarKitInput {
       qtd: item.qtd,
       obrigatorio: item.obrigatorio,
       regraCor: item.regraCor,
+      corFixa: item.regraCor === 'FIXA' && item.corFixa.trim() !== '' ? item.corFixa : null,
       condicaoMin: item.condicaoMin === CONDICAO_PADRAO ? null : item.condicaoMin,
     })),
   }

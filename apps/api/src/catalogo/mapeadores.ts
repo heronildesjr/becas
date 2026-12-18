@@ -149,6 +149,7 @@ export const SELECAO_VARIANTE = {
   id: true,
   cor: true,
   ativo: true,
+  estoqueMinimo: true,
   criadoEm: true,
   modelo: {
     select: {
@@ -168,6 +169,7 @@ export function varianteParaApi(linha: LinhaVariante): Variante {
     id: linha.id,
     cor: linha.cor,
     ativo: linha.ativo,
+    estoqueMinimo: linha.estoqueMinimo,
     modelo: { id: linha.modelo.id, nome: linha.modelo.nome, ativo: linha.modelo.ativo },
     tipoPeca: linha.modelo.tipoPeca,
     tamanho: linha.tamanho,
@@ -189,6 +191,7 @@ export const SELECAO_KIT = {
       qtd: true,
       obrigatorio: true,
       regraCor: true,
+      corFixa: true,
       condicaoMin: true,
       tipoPeca: {
         select: { id: true, nome: true, rastreio: true, ativo: true, condicaoMinLocacao: true },

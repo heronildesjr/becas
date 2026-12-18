@@ -38,6 +38,7 @@ function kitDe(nome: string): Kit {
         qtd: 1,
         obrigatorio: false,
         regraCor: 'POR_TURMA',
+        corFixa: null,
         condicaoMin: null,
       },
       {
@@ -48,6 +49,7 @@ function kitDe(nome: string): Kit {
         qtd: 2,
         obrigatorio: true,
         regraCor: 'FIXA',
+        corFixa: null,
         condicaoMin: 'SEMINOVA',
       },
     ],
@@ -67,10 +69,26 @@ describe('kitParaForm e formParaApi', () => {
       qtd: 2,
       obrigatorio: true,
       regraCor: 'FIXA',
+      corFixa: null,
       condicaoMin: 'SEMINOVA',
     })
     expect(api.itens[1]).toMatchObject({ modeloId: null, condicaoMin: null })
     expect(api.descricao).toBeNull()
+  })
+
+  it('a cor fixa gravada volta para a API, e item por turma não leva cor', () => {
+    const kit = kitDe('Kit com cor')
+    const [porTurma, fixa] = kit.itens
+    if (!porTurma || !fixa) throw new Error('kit de teste sem itens')
+    const comCor = {
+      ...kit,
+      itens: [
+        { ...porTurma, corFixa: 'Azul' },
+        { ...fixa, corFixa: 'Preto' },
+      ],
+    }
+    const api = formParaApi(kitFormSchema.parse(kitParaForm(comCor)))
+    expect(api.itens.map((i) => i.corFixa)).toEqual(['Preto', null])
   })
 
   it('o corpo da API não leva id de item nem sentinela', () => {

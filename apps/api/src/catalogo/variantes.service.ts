@@ -130,6 +130,9 @@ export class VariantesService {
               ? {}
               : { cor: entrada.cor, corChave: chaveTexto(entrada.cor) }),
             ...(entrada.ativo === undefined ? {} : { ativo: entrada.ativo }),
+            ...(entrada.estoqueMinimo === undefined
+              ? {}
+              : { estoqueMinimo: entrada.estoqueMinimo }),
           },
           select: SELECAO_VARIANTE,
         })

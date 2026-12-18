@@ -216,4 +216,46 @@ describe('catálogo: variantes', () => {
       (await http().get('/api/catalogo/variantes?sort=x').set('Authorization', admin)).status,
     ).toBe(400)
   })
+
+  describe('estoque mínimo (RA-07)', () => {
+    async function variante() {
+      const { modelo, ids } = await base()
+      return criarVariante(app, { modeloId: modelo.id, tamanhoId: ids[0] ?? '', cor: 'Preto' })
+    }
+    const patch = (id: string, sessao: string, corpo: object) =>
+      http().patch(`/api/catalogo/variantes/${id}`).set('Authorization', sessao).send(corpo)
+
+    it('ADMIN e ALMOXARIFE definem e limpam o mínimo; a resposta traz o campo', async () => {
+      const v = await variante()
+      const definido = await patch(v.id, admin, { estoqueMinimo: 12 })
+      expect(definido.status).toBe(200)
+      expect(definido.body).toMatchObject({ estoqueMinimo: 12, cor: 'Preto' })
+
+      const almoxarife = await sessaoDe(app, 'ALMOXARIFE')
+      const limpo = await patch(v.id, almoxarife, { estoqueMinimo: null })
+      expect(limpo.status).toBe(200)
+      expect(limpo.body).toMatchObject({ estoqueMinimo: null })
+
+      const soCor = await patch(v.id, admin, { estoqueMinimo: 3 })
+      expect(soCor.status).toBe(200)
+      const renomeada = await patch(v.id, admin, { cor: 'Preto fosco' })
+      expect(renomeada.body).toMatchObject({ estoqueMinimo: 3 })
+    })
+
+    it('ATENDENTE recebe 403 antes da validação', async () => {
+      const v = await variante()
+      const atendente = await sessaoDe(app, 'ATENDENTE')
+      const res = await patch(v.id, atendente, { estoqueMinimo: -5 })
+      expect(res.status).toBe(403)
+    })
+
+    it('negativo, fracionário ou acima do teto dá 400 em estoqueMinimo', async () => {
+      const v = await variante()
+      for (const valor of [-1, 2.5, 100_001]) {
+        const res = await patch(v.id, admin, { estoqueMinimo: valor })
+        expect(res.status).toBe(400)
+        expect((res.body as ErroResposta).details?.[0]?.path).toBe('estoqueMinimo')
+      }
+    })
+  })
 })

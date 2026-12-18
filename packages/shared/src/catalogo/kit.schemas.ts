@@ -14,13 +14,23 @@ export const kitItemEntradaSchema = z.object({
     .max(20, { error: 'A quantidade máxima é 20' }),
   obrigatorio: z.boolean(),
   regraCor: regraCorSchema,
+  /** D-097: só em `FIXA`; vazio ou ausente aceita qualquer cor. */
+  corFixa: textoOpcionalSchema(40, 'A cor deve ter no máximo 40 caracteres')
+    .optional()
+    .transform((cor) => cor ?? null),
   condicaoMin: condicaoMinimaSchema.nullable(),
 })
 export type KitItemEntrada = z.infer<typeof kitItemEntradaSchema>
 
 /** Regras da lista de itens do kit que não dependem do banco. */
 export function problemasDosItensDoKit(
-  itens: { tipoPecaId: string; modeloId: string | null; obrigatorio: boolean }[],
+  itens: {
+    tipoPecaId: string
+    modeloId: string | null
+    obrigatorio: boolean
+    regraCor?: 'FIXA' | 'POR_TURMA'
+    corFixa?: string | null
+  }[],
 ): DetalheErro[] {
   const erros: DetalheErro[] = []
   if (itens.length > 0 && !itens.some((i) => i.obrigatorio)) {
@@ -44,12 +54,18 @@ export function problemasDosItensDoKit(
       })
     }
     pares.add(par)
+    if (item.regraCor === 'POR_TURMA' && item.corFixa !== undefined && item.corFixa !== null) {
+      erros.push({
+        path: `itens.${indice}.corFixa`,
+        message: 'Cor fixa só vale para item de cor fixa',
+      })
+    }
   })
   return erros
 }
 
 function aplicarProblemas(
-  dados: { itens?: { tipoPecaId: string; modeloId: string | null; obrigatorio: boolean }[] },
+  dados: { itens?: Parameters<typeof problemasDosItensDoKit>[0] },
   ctx: z.RefinementCtx,
 ): void {
   if (!dados.itens) return
@@ -110,6 +126,8 @@ export const kitSchema = z.object({
       qtd: z.number().int(),
       obrigatorio: z.boolean(),
       regraCor: regraCorSchema,
+      /** Cor exigida no item `FIXA`; nula aceita qualquer cor. */
+      corFixa: z.string().nullable(),
       condicaoMin: condicaoSchema.nullable(),
     }),
   ),

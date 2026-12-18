@@ -77,6 +77,58 @@ async function validarItens(db: Db, itens: KitItemEntrada[], kitAtivo: boolean):
   if (kitAtivo && inativos.length > 0) {
     throw conflito('Um kit ativo só pode usar tipos de peça e modelos ativos', inativos)
   }
+  await validarCores(db, itens)
+}
+
+/**
+ * D-097: a cor fixa de um item precisa existir em alguma variante do tipo (ou do modelo, quando o
+ * item tem modelo), em qualquer estado; senão o item nunca teria peça candidata (409).
+ */
+async function validarCores(db: Db, itens: KitItemEntrada[]): Promise<void> {
+  const comCor = itens.flatMap((item, indice) =>
+    item.corFixa === null ? [] : [{ item, indice, chave: chaveTexto(item.corFixa) }],
+  )
+  if (comCor.length === 0) return
+  const variantes = await db.variante.findMany({
+    where: {
+      corChave: { in: [...new Set(comCor.map((c) => c.chave))] },
+      modelo: { tipoPecaId: { in: [...new Set(comCor.map((c) => c.item.tipoPecaId))] } },
+    },
+    select: { corChave: true, modeloId: true, modelo: { select: { tipoPecaId: true } } },
+  })
+  const semVariante: DetalheErro[] = []
+  for (const { item, indice, chave } of comCor) {
+    const existe = variantes.some(
+      (v) =>
+        v.corChave === chave &&
+        v.modelo.tipoPecaId === item.tipoPecaId &&
+        (item.modeloId === null || v.modeloId === item.modeloId),
+    )
+    if (!existe) {
+      semVariante.push({
+        path: `itens.${indice}.corFixa`,
+        message: `Nenhum modelo deste item tem a cor ${item.corFixa ?? ''}`,
+      })
+    }
+  }
+  if (semVariante.length > 0) {
+    throw conflito(semVariante[0]?.message ?? 'Cor sem variante', semVariante)
+  }
+}
+
+/** O item como vai ao banco: a cor fixa leva a chave junto (D-043). */
+function itemParaGravar(item: KitItemEntrada, ordem: number) {
+  return {
+    tipoPecaId: item.tipoPecaId,
+    modeloId: item.modeloId,
+    qtd: item.qtd,
+    obrigatorio: item.obrigatorio,
+    regraCor: item.regraCor,
+    corFixa: item.corFixa,
+    corFixaChave: item.corFixa === null ? null : chaveTexto(item.corFixa),
+    condicaoMin: item.condicaoMin,
+    ordem,
+  }
 }
 
 @Injectable()
@@ -122,7 +174,7 @@ export class KitsService {
             nome: entrada.nome,
             nomeChave,
             descricao: entrada.descricao,
-            itens: { create: entrada.itens.map((item, ordem) => ({ ...item, ordem })) },
+            itens: { create: entrada.itens.map(itemParaGravar) },
           },
           select: SELECAO_KIT,
         })
@@ -162,6 +214,7 @@ export class KitsService {
               qtd: i.qtd,
               obrigatorio: i.obrigatorio,
               regraCor: i.regraCor,
+              corFixa: i.corFixa,
               condicaoMin: null,
             })),
             true,
@@ -171,7 +224,10 @@ export class KitsService {
         if (entrada.itens !== undefined) {
           await tx.kitItem.deleteMany({ where: { kitId: id } })
           await tx.kitItem.createMany({
-            data: entrada.itens.map((item, ordem) => ({ ...item, ordem, kitId: id })),
+            data: entrada.itens.map((item, ordem) => ({
+              ...itemParaGravar(item, ordem),
+              kitId: id,
+            })),
           })
         }
         const gravado = await tx.kit.update({

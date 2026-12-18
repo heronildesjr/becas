@@ -13,6 +13,7 @@ function item(nome: string, extra: Partial<Kit['itens'][number]> = {}): Kit['ite
     qtd: 1,
     obrigatorio: true,
     regraCor: 'FIXA',
+    corFixa: null,
     condicaoMin: null,
     ...extra,
   }
