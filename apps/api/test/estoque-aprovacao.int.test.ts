@@ -450,6 +450,85 @@ describe('estoque: aprovação da contagem', () => {
       expect(resultado.contagem.resumo).toMatchObject({ OK: 1, SOBRA: 0, ALTERADO: 0 })
     })
 
+    it('aprovação espera a saída em voo da peça faltante, repete e a deixa como ALTERADO', async () => {
+      const [faltante] = c.becasA
+      if (faltante === undefined) throw new Error('cenário')
+      const contagem = await abrirContagem(rotas, admin, {
+        localId: c.araraA,
+        tipoPecaId: c.tipoBeca,
+      })
+      await rotas.encerrar(admin, contagem.id)
+      const voo = movimentoEmVoo(app, c.usuarioId, {
+        tipo: 'SAIDA',
+        unidades: [faltante],
+        saldos: [],
+        parametros: { destino: 'EM_USO' },
+        motivo: null,
+        fotoIds: [],
+      })
+      await voo.dentro
+      const aprovando = acompanhar(rotas.aprovar(admin, contagem.id))
+      await esperar(500)
+      // o motor da aprovação pede a mesma linha da unidade: espera a saída confirmar
+      expect(aprovando.estado.respondeu).toBe(false)
+      voo.soltar()
+      await voo.fim
+      const res = await aprovando.resultado
+      expect(res.status, JSON.stringify(res.body)).toBe(200)
+      const corpo = res.body as ResultadoAprovacao
+      // na nova tentativa a aprovação vê a saída depois da marca e deixa a peça fora do ajuste
+      expect(corpo.foraDoAjuste.alterados).toBe(1)
+      expect(corpo.movimentos.faltas).toBe(2)
+      expect(await unidade(faltante)).toEqual({ status: 'EM_USO', localId: null })
+      const item = await prisma().contagemItem.findFirstOrThrow({
+        where: { contagemId: contagem.id, unidadeId: faltante },
+      })
+      expect(item.situacao).toBe('ALTERADO')
+    })
+
+    it('ler uma unidade com uma saída dela em voo: a leitura espera a trava e marca depois', async () => {
+      const [lida] = c.becasA
+      if (lida === undefined) throw new Error('cenário')
+      // unidade esperada (está no retrato): a leitura só atualiza o item, sem checar a FK
+      const contagem = await abrirContagem(rotas, admin, {
+        localId: c.araraA,
+        tipoPecaId: c.tipoBeca,
+        cega: false,
+      })
+      const codigo = await codigoDe(app, lida)
+      const voo = movimentoEmVoo(app, c.usuarioId, {
+        tipo: 'SAIDA',
+        unidades: [lida],
+        saldos: [],
+        parametros: { destino: 'EM_USO' },
+        motivo: null,
+        fotoIds: [],
+      })
+      await voo.dentro
+      const lendo = acompanhar(rotas.ler(admin, contagem.id, c.araraA, [codigo]))
+      await esperar(400)
+      // a leitura trava a linha da unidade (FOR SHARE) antes de ler a marca: espera a saída
+      expect(lendo.estado.respondeu).toBe(false)
+      voo.soltar()
+      await voo.fim
+      const res = await lendo.resultado
+      expect(res.status, JSON.stringify(res.body)).toBe(200)
+      const saidaSeq = await prisma().movimento.findFirstOrThrow({
+        where: { tipo: 'SAIDA', unidadeId: lida },
+        select: { seq: true },
+      })
+      const item = await prisma().contagemItem.findFirstOrThrow({
+        where: { contagemId: contagem.id, unidadeId: lida },
+      })
+      expect(item.seqContagem).toBeGreaterThanOrEqual(saidaSeq.seq)
+
+      // lida depois da saída: a peça está em uso, é pendência (caso 7), não alteração nem sobra
+      await rotas.encerrar(admin, contagem.id)
+      const resultado = await aprovar(contagem.id)
+      expect(resultado.foraDoAjuste).toEqual({ alterados: 0, pendencias: 1 })
+      expect(await unidade(lida)).toEqual({ status: 'EM_USO', localId: null })
+    })
+
     it('balde sem linha em saldo: transferência em voo para ele deixa o item ALTERADO, sem falta', async () => {
       const contagem = await abrirContagem(rotas, admin, {
         localId: c.araraA,
