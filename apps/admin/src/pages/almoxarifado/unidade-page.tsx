@@ -21,6 +21,7 @@ import {
   Skeleton,
 } from '@becas/ui'
 import {
+  AcoesDaUnidade,
   CondicaoBadge,
   FotoVisualizador,
   FotosDaUnidade,
@@ -30,10 +31,12 @@ import {
   formatarDataCivil,
   fotosDoLivro,
   indiceDaFoto,
+  useAcoesDeMovimento,
   useMovimentosDaUnidade,
   usePodeNoAlmoxarifado,
   useUnidade,
 } from '@/features/almoxarifado'
+import { useAuth } from '@/features/auth'
 import { formatarData } from '@/lib/formato'
 import { isNaoEncontrado } from '@/lib/http-error'
 
@@ -117,6 +120,8 @@ function Dados({ unidade, podeLerEntradas }: { unidade: Unidade; podeLerEntradas
 function Conteudo({ unidade }: { unidade: Unidade }) {
   const podeOperar = usePodeNoAlmoxarifado('operar')
   const podeLerEntradas = usePodeNoAlmoxarifado('lerEntradas')
+  const { usuario } = useAuth()
+  const { abrir, dialogos } = useAcoesDeMovimento()
   const livro = useMovimentosDaUnidade(unidade.id)
   const [fotoAberta, setFotoAberta] = useState<number | null>(null)
   const movimentos = livro.data?.pages.flatMap((p) => p.data) ?? []
@@ -197,17 +202,21 @@ function Conteudo({ unidade }: { unidade: Unidade }) {
         }
         actions={
           podeOperar ? (
-            <Button asChild variant="outline">
-              <Link to={`/almoxarifado/etiquetas?codigos=${unidade.codigo}`}>
-                <Printer aria-hidden />
-                Imprimir etiqueta
-              </Link>
-            </Button>
+            <>
+              <AcoesDaUnidade unidade={unidade} papel={usuario?.papel} abrir={abrir} />
+              <Button asChild variant="outline">
+                <Link to={`/almoxarifado/etiquetas?codigos=${unidade.codigo}`}>
+                  <Printer aria-hidden />
+                  Imprimir etiqueta
+                </Link>
+              </Button>
+            </>
           ) : undefined
         }
       />
       {unidade.status === 'BAIXADA' && <AvisoDeBaixa baixa={baixa} />}
       <DetailTabs abas={abas} rotulo="Seções da unidade" />
+      {dialogos}
       <FotoVisualizador
         fotos={fotos}
         indice={fotoAberta}

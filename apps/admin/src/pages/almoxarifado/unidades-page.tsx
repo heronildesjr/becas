@@ -1,4 +1,12 @@
-import { Eye, ListFilter, PackagePlus, Printer, X } from 'lucide-react'
+import {
+  ArrowLeftRight,
+  ClipboardCheck,
+  Eye,
+  ListFilter,
+  PackagePlus,
+  Printer,
+  X,
+} from 'lucide-react'
 import { Link, useNavigate } from 'react-router'
 import {
   CONDICOES,
@@ -25,15 +33,18 @@ import {
   type Column,
   type FilterOption,
 } from '@becas/ui'
+import { useAuth } from '@/features/auth'
 import { TODOS, useTodasGrades, useTodosModelos, useTodosTipos } from '@/features/catalogo'
 import {
   CondicaoBadge,
   FILTROS_UNIDADES,
   StatusBadge,
   TEXTO_BAIXADAS,
+  acoesDaUnidade,
   contarFiltrosDoPopover,
   filtrosSaneados,
   selosDeFiltros,
+  useAcoesDeMovimento,
   useLocais,
   useLote,
   usePodeNoAlmoxarifado,
@@ -74,6 +85,8 @@ export function UnidadesPage() {
   const filtros = filtrosSaneados(controls.filters)
   const { data, isLoading, isError, isFetching } = useUnidades({ ...controls.query, ...filtros })
   const podeOperar = usePodeNoAlmoxarifado('operar')
+  const { usuario } = useAuth()
+  const { abrir, dialogos } = useAcoesDeMovimento()
   const podeLerEntradas = usePodeNoAlmoxarifado('lerEntradas')
   const tipos = useTodosTipos()
   const modelos = useTodosModelos()
@@ -176,6 +189,16 @@ export function UnidadesPage() {
                     icon: Printer,
                     onClick: () => void navegar(`/almoxarifado/etiquetas?codigos=${u.codigo}`),
                   },
+                  ...acoesDaUnidade(u, usuario?.papel)
+                    .filter(
+                      (a) => a.tipo === 'TRANSFERENCIA_LOCAL' || a.tipo === 'MUDANCA_CONDICAO',
+                    )
+                    .map((a) => ({
+                      tipo: 'extra' as const,
+                      label: `${a.rotulo}: ${u.codigo}`,
+                      icon: a.tipo === 'TRANSFERENCIA_LOCAL' ? ArrowLeftRight : ClipboardCheck,
+                      onClick: () => abrir(a.tipo, u),
+                    })),
                 ]
               : []),
           ]}
@@ -338,6 +361,7 @@ export function UnidadesPage() {
           </ul>
         )}
       </div>
+      {dialogos}
     </div>
   )
 }
