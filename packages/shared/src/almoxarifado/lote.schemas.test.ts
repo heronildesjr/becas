@@ -16,6 +16,7 @@ function item(extra: Record<string, unknown> = {}): Record<string, unknown> {
     qtd: 2,
     custoUnit: 8500,
     codigos: null,
+    rastreioEsperado: 'UNITARIO',
     corrigeBaixaId: null,
     ...extra,
   }
@@ -41,6 +42,16 @@ describe('loteItemEntradaSchema', () => {
     expect(loteItemEntradaSchema.safeParse(item()).success).toBe(true)
     const r = loteItemEntradaSchema.parse(item({ codigos: ['ac-0412', ' ac-0413 '], qtd: 2 }))
     expect(r.codigos).toEqual(['AC-0412', 'AC-0413'])
+  })
+
+  it('rastreioEsperado é obrigatório e só aceita os dois rastreios', () => {
+    const semCampo: Record<string, unknown> = item()
+    delete semCampo.rastreioEsperado
+    expect(caminhos(loteItemEntradaSchema.safeParse(semCampo))).toEqual(['rastreioEsperado'])
+    expect(loteItemEntradaSchema.safeParse(item({ rastreioEsperado: 'OUTRO' })).success).toBe(false)
+    expect(loteItemEntradaSchema.safeParse(item({ rastreioEsperado: 'QUANTIDADE' })).success).toBe(
+      true,
+    )
   })
 
   it('exige um código para cada peça, com a mensagem do plano', () => {

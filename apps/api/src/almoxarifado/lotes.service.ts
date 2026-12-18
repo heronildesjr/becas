@@ -111,6 +111,7 @@ export class LotesService {
             itens: entrada.itens.map((item, ordem) => ({
               loteItemId: idDoItem.get(ordem) ?? '',
               varianteId: item.varianteId,
+              rastreioEsperado: item.rastreioEsperado,
               condicao: item.condicao,
               localId: item.localId,
               qtd: item.qtd,

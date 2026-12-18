@@ -3,6 +3,7 @@ import type {
   Condicao,
   MotivoBaixa,
   ParametrosMovimento,
+  Rastreio,
   TipoMovimentoManual,
 } from '@becas/shared'
 import type { Prisma } from '../../generated/prisma/client'
@@ -11,6 +12,8 @@ import type { Prisma } from '../../generated/prisma/client'
 export interface ItemDeEntrada {
   loteItemId: string
   varianteId: string
+  /** Rastreio que o chamador viu ao montar o item; diferente do atual, a entrada é recusada (409). */
+  rastreioEsperado: Rastreio
   condicao: Condicao
   localId: string
   qtd: number

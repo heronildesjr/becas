@@ -218,27 +218,36 @@ describe('almoxarifado: concorrência', () => {
         select: { modelo: { select: { tipoPecaId: true } } },
       })
     ).modelo.tipoPecaId
+    // a tela viu o tipo por quantidade: a entrada carrega esse rastreio como esperado
     const [entrada, troca] = await Promise.all([
-      tentar(() => darEntrada(app, c, { varianteId: c.quantidade, localId: c.salaA, qtd: 4 })),
+      tentar(() =>
+        darEntrada(app, c, {
+          varianteId: c.quantidade,
+          localId: c.salaA,
+          qtd: 4,
+          rastreioEsperado: 'QUANTIDADE',
+        }),
+      ),
       request(app.getHttpServer())
         .patch(`/api/catalogo/tipos/${tipoId}`)
         .set('Authorization', admin)
         .send({ rastreio: 'UNITARIO', limiaresReavaliacao: [10] }),
     ])
     expect([200, 409]).toContain(troca.status)
+    // nunca os dois sucessos: ou a entrada vence e a troca é recusada, ou a troca vence e a entrada é recusada
+    expect(entrada.ok && troca.status === 200).toBe(false)
     const { unidades, saldos } = await estoqueDe(app, c.quantidade)
-    if (entrada.ok && troca.status === 200) {
-      // a troca veio antes da entrada: as 4 peças nasceram como unidades
-      expect(unidades).toHaveLength(4)
-      expect(saldos).toHaveLength(0)
-    }
-    if (troca.status === 409) {
+    if (entrada.ok) {
+      expect(troca.status).toBe(409)
       expect((troca.body as { details?: { path: string }[] }).details?.[0]?.path).toBe('rastreio')
-    }
-    if (entrada.ok && troca.status === 409) {
       expect(saldos.reduce((soma, s) => soma + s.qtd, 0)).toBe(4)
+      expect(unidades).toHaveLength(0)
+    } else {
+      expect(entrada.status).toBe(409)
+      expect(troca.status).toBe(200)
+      expect(saldos).toHaveLength(0)
+      expect(unidades).toHaveLength(0)
     }
-    if (!entrada.ok) expect(entrada.status).toBe(409)
     // a consistência (no afterEach) confere que o livro bate com o rastreio final
   })
 

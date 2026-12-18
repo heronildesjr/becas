@@ -1,6 +1,12 @@
 import type { NestExpressApplication } from '@nestjs/platform-express'
 import { expect } from 'vitest'
-import { chaveTexto, type Condicao, type TipoLocal, type TipoMovimentoManual } from '@becas/shared'
+import {
+  chaveTexto,
+  type Condicao,
+  type Rastreio,
+  type TipoLocal,
+  type TipoMovimentoManual,
+} from '@becas/shared'
 import { AlmoxarifadoService } from '../src/almoxarifado/almoxarifado.service'
 import { verificarConsistencia } from '../src/almoxarifado/consistencia'
 import type { Comando, Contexto } from '../src/almoxarifado/motor/comandos'
@@ -97,10 +103,19 @@ export async function darEntrada(
     codigos?: string[] | null
     custoUnit?: number | null
     corrigeBaixaId?: string | null
+    rastreioEsperado?: Rastreio
     em?: Date
   },
 ) {
   const prisma = app.get(PrismaService)
+  const rastreioEsperado =
+    dados.rastreioEsperado ??
+    (
+      await prisma.variante.findUniqueOrThrow({
+        where: { id: dados.varianteId },
+        select: { modelo: { select: { tipoPeca: { select: { rastreio: true } } } } },
+      })
+    ).modelo.tipoPeca.rastreio
   const tipo = dados.tipo ?? 'ENTRADA_COMPRA'
   const condicao = dados.condicao ?? 'NOVA'
   const lote = await prisma.loteEntrada.create({
@@ -130,6 +145,7 @@ export async function darEntrada(
         {
           loteItemId: item.id,
           varianteId: dados.varianteId,
+          rastreioEsperado,
           condicao,
           localId: dados.localId,
           qtd: dados.qtd,

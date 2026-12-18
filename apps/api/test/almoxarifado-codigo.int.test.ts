@@ -96,6 +96,7 @@ describe('almoxarifado: código da unidade', () => {
               {
                 loteItemId: lote.itens[0]?.id ?? '',
                 varianteId: c.unitaria,
+                rastreioEsperado: 'UNITARIO',
                 condicao: 'NOVA',
                 localId: c.salaA,
                 qtd: 2,

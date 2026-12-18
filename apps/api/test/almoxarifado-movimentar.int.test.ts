@@ -700,6 +700,7 @@ describe('almoxarifado: movimentar', () => {
                 {
                   loteItemId: lote.itens[0]?.id ?? '',
                   varianteId: c.quantidade,
+                  rastreioEsperado: 'QUANTIDADE',
                   condicao: 'NOVA',
                   localId: c.salaA,
                   qtd: 3,

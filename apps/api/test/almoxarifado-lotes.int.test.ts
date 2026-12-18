@@ -15,6 +15,7 @@ import { criarApp } from './helpers'
 
 interface ItemLote {
   varianteId: string
+  rastreioEsperado: string
   condicao: string
   localId: string
   qtd: number
@@ -70,6 +71,10 @@ describe('almoxarifado: lotes de entrada', () => {
 
   const item = (sobrescritas: Partial<ItemLote> = {}): ItemLote => ({
     varianteId: c.unitaria,
+    rastreioEsperado:
+      sobrescritas.varianteId === c.quantidade || sobrescritas.varianteId === c.quantidadeB
+        ? 'QUANTIDADE'
+        : 'UNITARIO',
     condicao: 'NOVA',
     localId: c.salaA,
     qtd: 1,
@@ -89,6 +94,23 @@ describe('almoxarifado: lotes de entrada', () => {
   const criar = (corpo: object, token = admin) =>
     http().post('/api/almoxarifado/lotes').set('Authorization', token).send(corpo)
   const erro = (corpo: unknown) => corpo as ErroResposta
+
+  describe('rastreio esperado', () => {
+    it('rastreio diferente do atual é 409 em itens.N.varianteId', async () => {
+      const res = await criar(lote([item({ rastreioEsperado: 'QUANTIDADE' })]))
+      expect(res.status).toBe(409)
+      expect(erro(res.body).details?.[0]).toMatchObject({ path: 'itens.0.varianteId' })
+      expect(erro(res.body).details?.[0]?.message).toContain('O controle desta peça mudou para')
+      expect(await prisma().loteEntrada.count()).toBe(0)
+    })
+
+    it('rastreioEsperado ausente é 400', async () => {
+      const semCampo: Record<string, unknown> = { ...item() }
+      delete semCampo.rastreioEsperado
+      const res = await criar(lote([semCampo as unknown as ItemLote]))
+      expect(res.status).toBe(400)
+    })
+  })
 
   describe('compra', () => {
     it('cria o lote, as unidades e o saldo, e devolve o detalhe', async () => {

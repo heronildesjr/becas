@@ -23,6 +23,11 @@ const obsSchema = textoOpcionalSchema(500, 'A observação deve ter no máximo 5
 export const loteItemEntradaSchema = z
   .object({
     varianteId: z.uuid({ error: 'Escolha a variante' }),
+    /**
+     * O controle da peça (por unidade ou por quantidade) que a tela mostrava ao montar o item. Se o
+     * tipo mudou de rastreio enquanto o lote era preenchido, a entrada é recusada com 409.
+     */
+    rastreioEsperado: rastreioSchema,
     condicao: condicaoSchema,
     localId: z.uuid({ error: 'Escolha o local' }),
     qtd: z

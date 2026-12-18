@@ -2,6 +2,7 @@ import {
   MAX_QTD_SALDO_POR_ITEM,
   MAX_UNIDADES_POR_ITEM,
   MAX_UNIDADES_POR_LOTE,
+  ROTULO_RASTREIO,
   calcularTransicao,
 } from '@becas/shared'
 import type { Db } from '../mapeadores'
@@ -43,6 +44,12 @@ export async function executarEntrada(
     if (variante === undefined) {
       falhas.invalido(`${caminho}.varianteId`, 'Variante não encontrada.')
       return
+    }
+    if (item.rastreioEsperado !== variante.rastreio) {
+      falhas.conflitante(
+        `${caminho}.varianteId`,
+        `O controle desta peça mudou para ${ROTULO_RASTREIO[variante.rastreio]} enquanto você preenchia. Revise o lote.`,
+      )
     }
     if (!variante.ativa) {
       falhas.conflitante(
