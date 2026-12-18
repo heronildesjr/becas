@@ -732,7 +732,10 @@ async function telasImportar(page) {
   }
   const verPrevia = async () => {
     await page.getByRole('button', { name: 'Ver prévia' }).click()
-    await page.getByText('Linhas lidas').waitFor({ timeout: 15_000 })
+    await page
+      .getByText(/linhas? lidas?/)
+      .first()
+      .waitFor({ timeout: 15_000 })
   }
   await fluxo('importar-1', arquivoOk, async () => undefined)()
   await fluxo('importar-previa-erros', arquivoErros, verPrevia)()

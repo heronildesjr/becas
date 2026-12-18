@@ -475,13 +475,14 @@ export function MovimentacaoPorLeitura({ ativa = true }: { ativa?: boolean }) {
         <div className="flex flex-wrap items-center gap-2">
           {resumo.comProblema > 0 && (
             <>
-              <Button type="button" variant="outline" onClick={verProblema}>
+              <Button type="button" variant="outline" size="sm" onClick={verProblema}>
                 <TriangleAlert aria-hidden />
                 Ver o problema
               </Button>
               <Button
                 type="button"
                 variant="outline"
+                size="sm"
                 onClick={removerComProblema}
                 disabled={emEnvio}
               >
