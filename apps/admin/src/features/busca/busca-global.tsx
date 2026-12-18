@@ -25,10 +25,10 @@ import {
   useDebouncedValue,
 } from '@becas/ui'
 import { useSair } from '@/features/auth'
-import { useBuscaCatalogo } from '@/features/catalogo'
+import { useBuscaCatalogo } from '@/features/catalogo/api/consultas.api'
 import { useBuscaAlmoxarifado } from '@/features/almoxarifado/api/busca.api'
-import { buscarUnidadePorCodigo } from '@/features/almoxarifado/api/unidades.api'
-import { codigoDaBusca } from '@/features/almoxarifado/lib/busca-codigo'
+import { buscarUnidadePorCodigo } from '@/features/almoxarifado/api/unidade-por-codigo'
+import { codigoDoEnter } from '@/features/almoxarifado/lib/busca-codigo'
 import { ErroApi } from '@/lib/http-error'
 import type { SecaoNav } from '@/layouts/nav'
 
@@ -94,9 +94,12 @@ export function BuscaGlobal({ secoes }: { secoes: readonly SecaoNav[] }) {
 
   function aoTeclar(e: TeclaReact<HTMLInputElement>) {
     if (e.key !== 'Enter') return
-    const codigo = codigoDaBusca(texto)
-    // Palavras do menu e das ações têm prioridade: só vira leitura de código o que não casa com elas.
-    if (codigo === null || paginas.length > 0 || acoes.length > 0) return
+    // Nunca rouba a seleção do cmdk: com resultado na lista, só um código completo vira leitura.
+    const codigo = codigoDoEnter(texto, {
+      temResultados: total > 0,
+      codigosAchados: unidades.map((u) => u.codigo),
+    })
+    if (codigo === null) return
     e.preventDefault()
     void buscarUnidadePorCodigo(codigo).then(
       (unidade) => ir(`/almoxarifado/unidades/${unidade.id}`),
