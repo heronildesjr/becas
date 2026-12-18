@@ -118,6 +118,8 @@ export const blocoValorSchema = z.object({
       condicao: condicaoSchema,
       pecas: z.number().int(),
       centavos: z.number().int(),
+      /** Peças da linha sem custo conhecido: zero e desconhecido não são a mesma coisa. */
+      pecasSemCusto: z.number().int(),
     }),
   ),
   totalCentavos: z.number().int(),
@@ -266,5 +268,7 @@ export const resumoEstoqueSchema = z.object({
   pecas: z.number().int(),
   /** Soma do custo do acervo; ausente para o atendente. */
   valorAcervo: z.number().int().optional(),
+  /** Peças sem custo conhecido, fora da soma; ausente para o atendente. */
+  pecasSemCusto: z.number().int().optional(),
 })
 export type ResumoEstoque = z.infer<typeof resumoEstoqueSchema>

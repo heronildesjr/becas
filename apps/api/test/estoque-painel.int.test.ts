@@ -16,7 +16,7 @@ import {
 } from '@becas/shared'
 import request from 'supertest'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { mesesEntre } from '../src/insights/painel.service'
+import { corteDeMeses, mesesEntre } from '../src/insights/painel.service'
 import { PrismaService } from '../src/prisma/prisma.service'
 import { conferirConsistencia, criarLocal, darEntrada, mover } from './almoxarifado-util'
 import { criarGrade, criarModelo, criarTipo, criarVariante, sessaoDe } from './catalogo-util'
@@ -277,10 +277,12 @@ describe('estoque: painel', () => {
       contagensAbertas: 0,
       pecas: 25,
       valorAcervo: 30800,
+      pecasSemCusto: 2,
     })
     const doAtendente = await bloco(atendente, 'resumo')
     expect(doAtendente.status).toBe(200)
     expect(doAtendente.body).not.toHaveProperty('valorAcervo')
+    expect(doAtendente.body).not.toHaveProperty('pecasSemCusto')
     expect((doAtendente.body as ResumoEstoque).pecas).toBe(25)
   })
 
@@ -403,6 +405,8 @@ describe('estoque: painel', () => {
     ])
     expect(b.totalCentavos).toBe(30800)
     expect(b.pecasSemCusto).toBe(2)
+    // F3-PAINEL-02: a linha diz quantas ficaram sem custo (as duas becas usadas)
+    expect(b.linhas.map((l) => l.pecasSemCusto)).toEqual([0, 2, 0, 0, 0])
     expect(b.amostra.pecas).toBe(25)
     expect((await bloco(atendente, 'valor')).status).toBe(403)
     expect((await bloco(atendente, 'valor', { meses: 'x' })).status).toBe(403)
@@ -449,6 +453,53 @@ describe('estoque: painel', () => {
     ])
     expect(b.pecasPorQuantidade).toEqual({ higienizacao: 0, manutencao: 0 })
     expect(b.amostra.pecas).toBe(2)
+  })
+
+  it('fila: mudar a condição dentro da manutenção não zera os dias (F3-REV-11)', async () => {
+    await mover(app, ids.usuario, {
+      tipo: 'MUDANCA_CONDICAO',
+      unidades: [ids.m1],
+      saldos: [],
+      parametros: { condicaoPara: 'USADA' },
+      motivo: 'Reavaliada na oficina',
+      fotoIds: [],
+    })
+    const b = await ler<BlocoFila>('fila')
+    expect(b.unidades.find((u) => u.id === ids.m1)?.dias).toBe(10)
+  })
+
+  it('perdas: a baixa de peça já extraviada não conta de novo (F3-REV-12)', async () => {
+    await mover(app, ids.usuario, {
+      tipo: 'BAIXA',
+      unidades: [ids.p1],
+      saldos: [],
+      motivoBaixa: 'EXTRAVIO',
+      motivo: 'Dada como perdida',
+      fotoIds: [],
+    })
+    const b = await ler<BlocoPerdas>('perdas')
+    expect(b.linhas.map((l) => [l.modelo.nome, l.origem, l.qtd])).toEqual([
+      ['Beca tradicional', 'EXTRAVIO', 1],
+      ['Faixa de cetim', 'BAIXA', 1],
+    ])
+  })
+
+  it('corte de meses no fuso, sem estourar o fim do mês (F3-REV-18)', () => {
+    // 31/03 às 09:00 em Fortaleza menos 1 mês: 28/02 às 09:00
+    expect(corteDeMeses(1, new Date('2027-03-31T12:00:00.000Z')).toISOString()).toBe(
+      '2027-02-28T12:00:00.000Z',
+    )
+    // 01/04 às 02:00 UTC ainda é 31/03 em Fortaleza: o corte é 28/02 às 23:00 de lá
+    expect(corteDeMeses(1, new Date('2027-04-01T02:00:00.000Z')).toISOString()).toBe(
+      '2027-03-01T02:00:00.000Z',
+    )
+    // ano bissexto e mais de 12 meses
+    expect(corteDeMeses(1, new Date('2028-03-31T15:30:00.000Z')).toISOString()).toBe(
+      '2028-02-29T15:30:00.000Z',
+    )
+    expect(corteDeMeses(14, new Date('2027-01-15T12:00:00.000Z')).toISOString()).toBe(
+      '2025-11-15T12:00:00.000Z',
+    )
   })
 
   it('perdas: baixa por motivo, extravio e falta de inventário; custo só para A e M', async () => {

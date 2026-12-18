@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common'
 import {
   CONDICOES,
   FAIXAS_FILA,
+  FUSO,
   MESES_PADRAO_BLOCO,
   ORIGENS_PERDA,
   STATUS_DO_RECORTE,
@@ -47,11 +48,37 @@ function percentual(parte: number, total: number): number {
   return total <= 0 ? 0 : Math.round((parte / total) * 1000) / 10
 }
 
-/** `agora` menos `meses` meses, no relógio do servidor. */
+const RELOGIO_DO_FUSO = new Intl.DateTimeFormat('en-US', {
+  timeZone: FUSO,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hourCycle: 'h23',
+})
+
+/**
+ * `agora` menos `meses` meses no relógio do fuso: 31/03 menos 1 mês é 28/02 (ou 29), não 03/03
+ * (F3-REV-18). O deslocamento do fuso é o de `agora` (America/Fortaleza não tem horário de verão).
+ */
 export function corteDeMeses(meses: number, agora: Date = new Date()): Date {
-  const corte = new Date(agora)
-  corte.setMonth(corte.getMonth() - meses)
-  return corte
+  const partes = new Map(RELOGIO_DO_FUSO.formatToParts(agora).map((p) => [p.type, p.value]))
+  const n = (tipo: Intl.DateTimeFormatPartTypes) => Number(partes.get(tipo) ?? 0)
+  const [ano, mes, dia, hora, minuto, segundo] = [
+    n('year'),
+    n('month') - 1,
+    n('day'),
+    n('hour'),
+    n('minute'),
+    n('second'),
+  ]
+  const ms = agora.getUTCMilliseconds()
+  const deslocamento = Date.UTC(ano, mes, dia, hora, minuto, segundo, ms) - agora.getTime()
+  const ultimoDia = new Date(Date.UTC(ano, mes - meses + 1, 0)).getUTCDate()
+  const corte = Date.UTC(ano, mes - meses, Math.min(dia, ultimoDia), hora, minuto, segundo, ms)
+  return new Date(corte - deslocamento)
 }
 
 /** Meses inteiros entre duas datas `YYYY-MM-DD` (a primeira antes da segunda). */
@@ -108,7 +135,9 @@ export class PainelService {
       presos,
       contagensAbertas: contagens,
       pecas,
-      ...(valor === null ? {} : { valorAcervo: valor.totalCentavos }),
+      ...(valor === null
+        ? {}
+        : { valorAcervo: valor.totalCentavos, pecasSemCusto: valor.pecasSemCusto }),
     }
   }
 
@@ -374,7 +403,13 @@ export class PainelService {
       const chave = `${tipoId}|${condicao}`
       let l = linhas.get(chave)
       if (!l) {
-        l = { tipoPeca: { id: tipoId, nome: tipoNome }, condicao, pecas: 0, centavos: 0 }
+        l = {
+          tipoPeca: { id: tipoId, nome: tipoNome },
+          condicao,
+          pecas: 0,
+          centavos: 0,
+          pecasSemCusto: 0,
+        }
         linhas.set(chave, l)
       }
       return l
@@ -384,6 +419,7 @@ export class PainelService {
       const l = linha(u.tipo_id, u.tipo_nome, u.condicao)
       l.pecas += paraNumero(u.pecas)
       l.centavos += paraNumero(u.centavos)
+      l.pecasSemCusto += paraNumero(u.sem_custo)
       semCusto += paraNumero(u.sem_custo)
     }
     for (const q of quantidades) {
@@ -391,8 +427,10 @@ export class PainelService {
       const qtd = paraNumero(q.qtd)
       l.pecas += qtd
       const medio = custoMedio.get(q.variante_id)
-      if (medio === undefined) semCusto += qtd
-      else l.centavos += Math.round(medio * qtd)
+      if (medio === undefined) {
+        semCusto += qtd
+        l.pecasSemCusto += qtd
+      } else l.centavos += Math.round(medio * qtd)
     }
     const ordem = new Map(CONDICOES.map((c, i) => [c, i]))
     const saida = [...linhas.values()].sort(
@@ -485,7 +523,9 @@ export class PainelService {
       periodo: { de: corteTexto, ate: hojeNoFuso(agora) },
       amostra: {
         pecas,
-        descricao: `${plural(pecas, 'peça', 'peças')} sem movimento desde ${corteTexto.split('-').reverse().join('/')}${truncado}`,
+        // F3-REV-19: o saldo não guarda data por peça; a variante conta pela saída dela, desde o
+        // primeiro movimento, mesmo que parte das peças tenha entrado depois
+        descricao: `${plural(pecas, 'peça', 'peças')} sem movimento desde ${corteTexto.split('-').reverse().join('/')}${truncado}${pecasSaldo > 0 ? '; por quantidade, a data é da variante, não de cada peça' : ''}`,
       },
       meses,
       unidades: unidades.map((u) => ({
@@ -525,7 +565,9 @@ export class PainelService {
         Prisma.sql`SELECT u.id, u.codigo, m.nome AS modelo, t.rotulo AS tamanho, v.cor,
             u.status::text AS status,
             (SELECT MAX(mv.em) FROM movimento mv
-              WHERE mv.unidade_id = u.id AND mv.status_para = u.status) AS desde
+              WHERE mv.unidade_id = u.id AND mv.status_para = u.status
+                -- só a entrada no status: mudar a condição lá dentro não zera os dias (F3-REV-11)
+                AND mv.status_de IS DISTINCT FROM mv.status_para) AS desde
           FROM unidade u
           JOIN variante v ON v.id = u.variante_id
           JOIN modelo m ON m.id = v.modelo_id
@@ -723,6 +765,9 @@ export class PainelService {
           JOIN modelo m ON m.id = v.modelo_id
           LEFT JOIN unidade u ON u.id = mv.unidade_id
           WHERE mv.em >= ${corte}
+            -- a baixa de uma peça já extraviada não é perda nova: ela já contou no extravio ou na
+            -- falta de inventário (F3-REV-12)
+            AND NOT (mv.tipo = 'BAIXA' AND mv.status_de = 'EXTRAVIADA')
             AND (mv.tipo IN ('BAIXA', 'EXTRAVIO')
               OR (mv.tipo = 'AJUSTE_INVENTARIO' AND mv.status_para = 'EXTRAVIADA'))
           GROUP BY m.id, m.nome, 3, mv.motivo_baixa, mv.variante_id`,
