@@ -8,7 +8,7 @@ import {
   type Paginado,
 } from '@becas/shared'
 import { conflito, naoEncontrado, validacao } from '../comum/erro-api'
-import { ehUnicidade } from '../comum/prisma-erros'
+import { ehUnicidadeEm } from '../comum/prisma-erros'
 import { montarPaginado, saltar } from '../comum/paginacao'
 import { transacionarSerializavel } from '../comum/transacao'
 import type { Prisma } from '../generated/prisma/client'
@@ -98,7 +98,7 @@ export class LotesService {
       return await this.gravarNaTransacao(entrada, usuarioId, importacao, em)
     } catch (erro) {
       // o índice único do hash decide quando dois envios do mesmo arquivo chegam juntos
-      if (importacao !== undefined && ehUnicidade(erro)) {
+      if (importacao !== undefined && ehUnicidadeEm(erro, 'importacao_hash')) {
         const mensagem = 'Este arquivo já foi importado.'
         throw conflito(mensagem, [{ path: 'arquivo', message: mensagem }])
       }

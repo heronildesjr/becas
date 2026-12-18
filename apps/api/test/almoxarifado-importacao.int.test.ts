@@ -237,6 +237,14 @@ describe('almoxarifado: importação por CSV', () => {
     const repetido = await enviar('', corrigido)
     expect(repetido.status).toBe(400) // o código AC-0412 já está numa unidade
     expect((repetido.body as Erro).details?.[0]?.path).toBe('linhas.2.codigo')
+    // o mesmo código em forma de URL e com caixa baixa também é achado como já usado
+    const comoUrl = arquivo(
+      'Beca;Beca tradicional;M;Preta;Usada;1;https://exemplo.local/u/ac-0412;Sala A;',
+    )
+    const porUrl = await enviar('previa', comoUrl)
+    expect((porUrl.body as Previa).linhas[0]?.erros[0]?.mensagem).toBe(
+      'Já existe uma unidade com este código.',
+    )
   })
 
   it('dois envios simultâneos do mesmo arquivo: um lote só', async () => {

@@ -17,6 +17,7 @@ import {
   interpretarCondicao,
   interpretarQuantidade,
   normalizarCsv,
+  normalizarCodigo,
   normalizarEspacos,
   rotuloCaminho,
   separarCaminhoLocal,
@@ -29,8 +30,9 @@ import {
   type PreviaImportacao,
   type Rastreio,
 } from '@becas/shared'
-import { conflito, validacao } from '../comum/erro-api'
+import { ErroApi, conflito, validacao } from '../comum/erro-api'
 import { PrismaService } from '../prisma/prisma.service'
+import { traduzirDetalhesDoLote } from './importacao-erros'
 import { LotesService } from './lotes.service'
 import { SELECAO_LOCAL, ativoEfetivo, rotulosDosLocais, type LinhaLocal } from './mapeadores'
 
@@ -65,6 +67,8 @@ export interface Analise {
   previa: PreviaImportacao
   /** O lote montado a partir do arquivo; `null` se algo impede a importação. */
   lote: CriarLoteInput | null
+  /** As linhas do arquivo que formaram cada item do lote (mesma ordem de `lote.itens`). */
+  linhasPorItem: number[][]
 }
 
 function ehRegistroComInfo(valor: unknown): valor is { info: { lines: number }; record: string[] } {
@@ -180,7 +184,8 @@ export class ImportacaoService {
       }
     }
 
-    const itens = this.agrupar(linhas)
+    const grupos = this.agrupar(linhas)
+    const itens = grupos.map((g) => g.item)
     const comErro = linhas.filter((l) => l.dados === null)
     const lote = this.montarLote(query, itens, problemasGerais, comErro.length)
 
@@ -215,7 +220,7 @@ export class ImportacaoService {
           .map((l) => l.previa),
       ].sort((a, b) => a.numero - b.numero),
     }
-    return { hash, previa, lote }
+    return { hash, previa, lote, linhasPorItem: grupos.map((g) => g.linhas) }
   }
 
   /** A prévia: o que o arquivo faria, sem gravar. */
@@ -225,7 +230,7 @@ export class ImportacaoService {
 
   /** Revalida tudo e grava tudo ou nada. Linha inválida: 400 com o número da linha e a coluna. */
   async importar(texto: string, query: ImportarLoteQuery, usuarioId: string): Promise<Lote> {
-    const { hash, previa, lote } = await this.analisar(texto, query)
+    const { hash, previa, lote, linhasPorItem } = await this.analisar(texto, query)
     if (previa.jaImportado !== null) {
       throw conflito(mensagemJaImportado(previa.jaImportado.numero, previa.jaImportado.em), [
         {
@@ -245,7 +250,20 @@ export class ImportacaoService {
       ].slice(0, MAX_LINHAS_COM_ERRO_NA_PREVIA)
       throw validacao('O arquivo tem problemas. Nada foi importado.', detalhes)
     }
-    return this.lotes.criar(lote, usuarioId, { hash, arquivo: query.arquivoNome ?? null })
+    try {
+      return await this.lotes.criar(lote, usuarioId, { hash, arquivo: query.arquivoNome ?? null })
+    } catch (erro) {
+      // o lote fala em itens.N; quem importou precisa da linha e da coluna do arquivo
+      if (erro instanceof ErroApi && erro.detalhes !== undefined) {
+        throw new ErroApi(
+          erro.getStatus(),
+          erro.codigo,
+          erro.message,
+          traduzirDetalhesDoLote(erro.detalhes, linhasPorItem),
+        )
+      }
+      throw erro
+    }
   }
 
   // ---- leitura do arquivo ----
@@ -326,7 +344,7 @@ export class ImportacaoService {
   ): Promise<Set<string>> {
     if (indice === undefined) return new Set()
     const codigos = registros
-      .map((r) => normalizarEspacos(r.celulas[indice] ?? '').toUpperCase())
+      .map((r) => normalizarCodigo(normalizarEspacos(r.celulas[indice] ?? '')))
       .filter((c) => c !== '')
     if (codigos.length === 0) return new Set()
     const existentes = await this.prisma.unidade.findMany({
@@ -488,7 +506,7 @@ export class ImportacaoService {
    * Linhas sem código com a mesma (variante, condição, local, custo) viram um item de quantidades
    * somadas; linhas com código da mesma chave viram um item com a lista de códigos.
    */
-  private agrupar(linhas: readonly LinhaAnalisada[]): ItemAgrupado[] {
+  private agrupar(linhas: readonly LinhaAnalisada[]): { item: ItemAgrupado; linhas: number[] }[] {
     const grupos = new Map<string, { item: ItemAgrupado; linhas: LinhaAnalisada[] }>()
     for (const linha of linhas) {
       const d = linha.dados
@@ -520,7 +538,7 @@ export class ImportacaoService {
         grupo.linhas.push(linha)
       }
     }
-    const itens: ItemAgrupado[] = []
+    const itens: { item: ItemAgrupado; linhas: number[] }[] = []
     for (const { item, linhas: doGrupo } of grupos.values()) {
       // peça com etiqueta passa do limite por item: acusa em todas as linhas do grupo
       if (item.rastreioEsperado === 'UNITARIO' && item.qtd > MAX_UNIDADES_POR_ITEM) {
@@ -532,7 +550,7 @@ export class ImportacaoService {
           })
           linha.dados = null
         }
-      } else itens.push(item)
+      } else itens.push({ item, linhas: doGrupo.map((l) => l.previa.numero) })
     }
     return itens
   }
