@@ -22,7 +22,14 @@ describe('Etiqueta', () => {
     expect(html).toContain('B0000018')
     expect(html).toContain('Beca tradicional M Preto')
     expect(html).toContain(IMAGENS.qr)
-    // Uma linha só: o texto da peça trunca em vez de quebrar.
+    // Até duas linhas: o modelo não é cortado no meio da palavra nos modelos de 21 e de 33.
+    expect(html).toContain('line-clamp-2')
+  })
+
+  it('no modelo de 65 a peça fica numa linha só', () => {
+    const html = renderToStaticMarkup(
+      <Etiqueta modelo="A4_65" codigo="B0000018" peca="Beca tradicional M Preto" barras={false} />,
+    )
     expect(html).toContain('truncate')
   })
 

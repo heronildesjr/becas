@@ -53,7 +53,12 @@ export {
 export { MovimentacaoPorQuantidade } from './components/movimentacao-por-quantidade'
 export { useResumoAlmoxarifado } from './api/resumo.api'
 export { contagemCurta, nomeDoItemComContagem } from './lib/contador-menu'
-export { descreverLimiar, descreverPendentes, vizinhoNaFila } from './lib/reavaliacao'
+export {
+  descreverFila,
+  descreverLimiar,
+  descreverPendentes,
+  vizinhoNaFila,
+} from './lib/reavaliacao'
 export { TEXTO_REAVALIAR_DEPOIS, podeReavaliar } from './lib/reavaliacao'
 export { useUnidadesParaEtiquetas } from './api/unidades.api'
 export { FolhaDeEtiquetas, type EtiquetaParaImprimir } from './components/folha-de-etiquetas'
