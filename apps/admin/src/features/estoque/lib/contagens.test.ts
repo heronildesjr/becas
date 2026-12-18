@@ -6,6 +6,7 @@ import {
   divergenciasDaLista,
   estaCega,
   locaisDaContagem,
+  progressoCurto,
   progressoDaLista,
 } from './contagens'
 import type { Local } from '@becas/shared'
@@ -51,34 +52,59 @@ describe('descreverProgresso', () => {
     )
   })
 
-  it('fora da cega, com o esperado e os encontrados', () => {
+  it('fora da cega: numerador só com o esperado, encontrados à parte (F3-INVENTARIO-01)', () => {
     expect(
       descreverProgresso({
-        unidadesLidas: 3,
+        unidadesLidas: 10,
         baldesContados: 1,
-        unidadesEsperadas: 12,
+        unidadesEsperadas: 15,
         baldesEsperados: 4,
         encontrados: 2,
+        unidadesEsperadasLidas: 9,
+        baldesEsperadosContados: 0,
+        unidadesEncontradas: 1,
+        baldesEncontrados: 1,
       }),
-    ).toBe('3 de 12 peças lidas, 1 de 4 grupos contados, 2 encontrados fora do previsto')
+    ).toBe(
+      '9 de 15 peças esperadas lidas, 0 de 4 grupos contados, 1 peça e 1 grupo encontrados fora do previsto',
+    )
   })
 
-  it('zero encontrados não aparece', () => {
+  it('sem nada esperado de um tipo, não escreve "de 0" (F3-B-07)', () => {
     expect(
       descreverProgresso({
         unidadesLidas: 0,
-        baldesContados: 0,
+        baldesContados: 1,
         unidadesEsperadas: 1,
         baldesEsperados: 0,
-        encontrados: 0,
+        encontrados: 1,
+        unidadesEsperadasLidas: 0,
+        baldesEsperadosContados: 0,
+        unidadesEncontradas: 0,
+        baldesEncontrados: 1,
       }),
-    ).toBe('0 de 1 peça lida, 0 de 0 grupos contados')
+    ).toBe('0 de 1 peça esperada lida, 1 grupo encontrado fora do previsto')
+  })
+
+  it('curto, para a lista', () => {
+    expect(
+      progressoCurto({
+        unidadesLidas: 10,
+        baldesContados: 2,
+        unidadesEsperadas: 15,
+        baldesEsperados: 11,
+        unidadesEsperadasLidas: 9,
+        baldesEsperadosContados: 2,
+        unidadesEncontradas: 1,
+        baldesEncontrados: 0,
+      }),
+    ).toBe('9/15 peças · 2/11 grupos · 1 fora do previsto')
   })
 })
 
 describe('progressoDaLista e divergenciasDaLista', () => {
   it('sem progresso (cega aberta) explica por quê', () => {
-    expect(progressoDaLista(resumo({}))).toBe('Contagem cega: números só depois de encerrar')
+    expect(progressoDaLista(resumo({}))).toBe('Cega: números depois de encerrar')
     expect(divergenciasDaLista(resumo({}))).toBe('-')
   })
 
@@ -88,7 +114,7 @@ describe('progressoDaLista e divergenciasDaLista', () => {
       progresso: { unidadesLidas: 2, baldesContados: 0, unidadesEsperadas: 2, baldesEsperados: 0 },
       divergencias: 0,
     })
-    expect(progressoDaLista(r)).toBe('2 de 2 peças lidas, 0 de 0 grupos contados')
+    expect(progressoDaLista(r)).toBe('2/2 peças')
     expect(divergenciasDaLista(r)).toBe('Nenhuma')
     expect(divergenciasDaLista({ ...r, divergencias: 3 })).toBe('3')
   })

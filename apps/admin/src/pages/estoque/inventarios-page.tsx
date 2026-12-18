@@ -74,6 +74,9 @@ export function InventariosPage() {
     {
       key: 'progresso',
       header: 'Progresso',
+      // frase curta que quebra linha: não empurra as colunas nem trunca no card (F3-INVENTARIO-04)
+      className: 'min-w-36 max-w-56 whitespace-normal',
+      quebrarNoCard: true,
       render: (c) => (
         <span className={c.progresso === undefined ? 'text-muted-foreground' : undefined}>
           {progressoDaLista(c)}

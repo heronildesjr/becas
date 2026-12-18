@@ -36,36 +36,71 @@ export function estaCega(contagem: Pick<ContagemResumo, 'status' | 'cega'>): boo
   return contagem.status === 'ABERTA' && contagem.cega
 }
 
-function parte(feitos: number, esperados: number | undefined, um: string, varios: string): string {
-  if (esperados === undefined) return pluralizar(feitos, um, varios)
-  return `${feitos} de ${pluralizar(esperados, um, varios)}`
+/** "1 peça e 2 grupos encontrados fora do previsto"; nada quando não houve. */
+function foraDoPrevisto(unidades: number, grupos: number): string | null {
+  const partes = [
+    unidades > 0 ? pluralizar(unidades, 'peça', 'peças') : null,
+    grupos > 0 ? pluralizar(grupos, 'grupo', 'grupos') : null,
+  ].filter((p): p is string => p !== null)
+  if (partes.length === 0) return null
+  const total = unidades + grupos
+  return `${partes.join(' e ')} ${total === 1 ? 'encontrado' : 'encontrados'} fora do previsto`
 }
 
 /**
- * "3 de 12 peças lidas, 1 de 4 grupos contados, 2 encontrados fora do previsto". Na cega aberta só
- * vêm os numeradores, sem o que era esperado nem os encontrados.
+ * Progresso por extenso: "9 de 15 peças esperadas lidas, 2 de 11 grupos contados, 1 peça
+ * encontrada fora do previsto". O numerador conta só o esperado; o que apareceu fora do previsto
+ * vem à parte; parte sem nada esperado não aparece (nada de "de 0", F3-INVENTARIO-01). Na cega
+ * aberta só vêm os numeradores, que somam esperado e encontrado.
  */
 export function descreverProgresso(progresso: ProgressoContagem): string {
-  const partes = [
-    parte(progresso.unidadesLidas, progresso.unidadesEsperadas, 'peça lida', 'peças lidas'),
-    parte(progresso.baldesContados, progresso.baldesEsperados, 'grupo contado', 'grupos contados'),
-  ]
-  if (progresso.encontrados !== undefined && progresso.encontrados > 0) {
-    partes.push(
-      pluralizar(
-        progresso.encontrados,
-        'encontrado fora do previsto',
-        'encontrados fora do previsto',
-      ),
-    )
+  const { unidadesEsperadas, baldesEsperados } = progresso
+  if (unidadesEsperadas === undefined || baldesEsperados === undefined) {
+    return [
+      pluralizar(progresso.unidadesLidas, 'peça lida', 'peças lidas'),
+      pluralizar(progresso.baldesContados, 'grupo contado', 'grupos contados'),
+    ].join(', ')
   }
-  return partes.join(', ')
+  const lidas = progresso.unidadesEsperadasLidas ?? progresso.unidadesLidas
+  const contados = progresso.baldesEsperadosContados ?? progresso.baldesContados
+  const partes = [
+    unidadesEsperadas > 0
+      ? `${lidas} de ${pluralizar(unidadesEsperadas, 'peça esperada lida', 'peças esperadas lidas')}`
+      : null,
+    baldesEsperados > 0
+      ? `${contados} de ${pluralizar(baldesEsperados, 'grupo contado', 'grupos contados')}`
+      : null,
+    foraDoPrevisto(
+      progresso.unidadesEncontradas ?? progresso.unidadesLidas - lidas,
+      progresso.baldesEncontrados ?? progresso.baldesContados - contados,
+    ),
+  ].filter((p): p is string => p !== null)
+  return partes.length > 0 ? partes.join(', ') : 'Nada esperado neste escopo'
+}
+
+/** Progresso curto, para a lista e o card: "9/15 peças · 2/11 grupos · 1 fora do previsto". */
+export function progressoCurto(progresso: ProgressoContagem): string {
+  const { unidadesEsperadas, baldesEsperados } = progresso
+  if (unidadesEsperadas === undefined || baldesEsperados === undefined) {
+    return `${pluralizar(progresso.unidadesLidas, 'peça lida', 'peças lidas')} · ${pluralizar(progresso.baldesContados, 'grupo', 'grupos')}`
+  }
+  const lidas = progresso.unidadesEsperadasLidas ?? progresso.unidadesLidas
+  const contados = progresso.baldesEsperadosContados ?? progresso.baldesContados
+  const fora =
+    (progresso.unidadesEncontradas ?? progresso.unidadesLidas - lidas) +
+    (progresso.baldesEncontrados ?? progresso.baldesContados - contados)
+  const partes = [
+    unidadesEsperadas > 0 ? `${lidas}/${unidadesEsperadas} peças` : null,
+    baldesEsperados > 0 ? `${contados}/${baldesEsperados} grupos` : null,
+    fora > 0 ? `${fora} fora do previsto` : null,
+  ].filter((p): p is string => p !== null)
+  return partes.length > 0 ? partes.join(' · ') : 'Nada esperado'
 }
 
 /** Progresso para a lista: na cega aberta ele não vem, e a tela diz por quê. */
 export function progressoDaLista(contagem: ContagemResumo): string {
-  if (contagem.progresso === undefined) return 'Contagem cega: números só depois de encerrar'
-  return descreverProgresso(contagem.progresso)
+  if (contagem.progresso === undefined) return 'Cega: números depois de encerrar'
+  return progressoCurto(contagem.progresso)
 }
 
 /** Divergências da lista: só existem fora da cega aberta e depois de alguma classificação. */
