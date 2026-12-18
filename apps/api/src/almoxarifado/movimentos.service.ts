@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common'
-import type { ListarMovimentosQuery, Movimento, Paginado } from '@becas/shared'
+import type { ListarMovimentosQuery, Movimento, Paginado, PapelEquipe } from '@becas/shared'
 import { naoEncontrado } from '../comum/erro-api'
 import { montarPaginado, saltar } from '../comum/paginacao'
 import type { Prisma } from '../generated/prisma/client'
@@ -66,22 +66,40 @@ export class MovimentosConsultaService {
           ? { fotos: { some: {} } }
           : { fotos: { none: {} } }),
     }
-    return this.paginar(this.prisma, where, query)
+    return this.paginar(this.prisma, where, query, false)
   }
 
   /** Linha do tempo de uma unidade (404 se ela não existe). */
-  async daUnidade(unidadeId: string, query: ListarMovimentosQuery): Promise<Paginado<Movimento>> {
+  async daUnidade(
+    unidadeId: string,
+    query: ListarMovimentosQuery,
+    papel: PapelEquipe,
+  ): Promise<Paginado<Movimento>> {
     const existe = await this.prisma.unidade.findUnique({
       where: { id: unidadeId },
       select: { id: true },
     })
     if (!existe) throw naoEncontrado('Unidade não encontrada')
-    return this.paginar(this.prisma, { unidadeId, ...this.filtroDeFotos(query) }, query)
+    return this.paginar(
+      this.prisma,
+      { unidadeId, ...this.filtroDeFotos(query) },
+      query,
+      papel === 'ATENDENTE',
+    )
   }
 
   /** Movimentos de uma variante de peça por quantidade (a existência é conferida por quem chama). */
-  daVariante(varianteId: string, query: ListarMovimentosQuery): Promise<Paginado<Movimento>> {
-    return this.paginar(this.prisma, { varianteId, ...this.filtroDeFotos(query) }, query)
+  daVariante(
+    varianteId: string,
+    query: ListarMovimentosQuery,
+    papel: PapelEquipe,
+  ): Promise<Paginado<Movimento>> {
+    return this.paginar(
+      this.prisma,
+      { varianteId, ...this.filtroDeFotos(query) },
+      query,
+      papel === 'ATENDENTE',
+    )
   }
 
   private filtroDeFotos(query: ListarMovimentosQuery): Prisma.MovimentoWhereInput {
@@ -93,6 +111,7 @@ export class MovimentosConsultaService {
     db: Db,
     where: Prisma.MovimentoWhereInput,
     query: ListarMovimentosQuery,
+    ocultarLote: boolean,
   ): Promise<Paginado<Movimento>> {
     const [total, linhas, locais] = await Promise.all([
       db.movimento.count({ where }),
@@ -109,11 +128,15 @@ export class MovimentosConsultaService {
     return montarPaginado(
       query,
       total,
-      linhas.map((l) => this.paraApi(l, rotulos)),
+      linhas.map((l) => this.paraApi(l, rotulos, ocultarLote)),
     )
   }
 
-  private paraApi(linha: LinhaMovimento, rotulos: ReadonlyMap<string, string>): Movimento {
+  private paraApi(
+    linha: LinhaMovimento,
+    rotulos: ReadonlyMap<string, string>,
+    ocultarLote: boolean,
+  ): Movimento {
     const local = (id: string | null) =>
       id === null ? null : { id, caminho: rotulos.get(id) ?? '' }
     return {
@@ -134,7 +157,8 @@ export class MovimentosConsultaService {
       motivo: linha.motivo,
       motivoBaixa: linha.motivoBaixa,
       origemRef: linha.origemRef,
-      lote: linha.loteItem?.lote ?? null,
+      // a origem da compra não é do atendente, igual à ficha da unidade
+      lote: ocultarLote ? null : (linha.loteItem?.lote ?? null),
       fotos: linha.fotos.map((f) => ({ id: f.arquivoId, url: this.arquivos.urlDe(f.arquivoId) })),
     }
   }

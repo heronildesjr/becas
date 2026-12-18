@@ -131,12 +131,21 @@ describe('almoxarifado: consulta de saldos', () => {
     await saldoOp('SAIDA', 2)
     const res = await get(`/api/almoxarifado/saldos/${c.quantidade}/movimentos`)
     expect(res.status).toBe(200)
-    const corpo = res.body as { data: { tipo: string; qtd: number; unidade: unknown }[] }
+    const corpo = res.body as {
+      data: { tipo: string; qtd: number; unidade: unknown; lote: unknown }[]
+    }
     expect(corpo.data.map((m) => [m.tipo, m.qtd])).toEqual([
       ['SAIDA', 2],
       ['ENTRADA_COMPRA', 6],
     ])
     expect(corpo.data[0]?.unidade).toBeNull()
+    // o lote da entrada não aparece para o atendente
+    expect(corpo.data[1]?.lote).toBeNull()
+    const doAdmin = await http()
+      .get(`/api/almoxarifado/saldos/${c.quantidade}/movimentos`)
+      .set('Authorization', await sessaoDe(app, 'ADMIN'))
+    const linhasAdmin = (doAdmin.body as { data: { lote: { numero: number } | null }[] }).data
+    expect(linhasAdmin[1]?.lote?.numero).toEqual(expect.any(Number))
     expect((await get(`/api/almoxarifado/saldos/${c.unitaria}/movimentos`)).status).toBe(404)
   })
 })

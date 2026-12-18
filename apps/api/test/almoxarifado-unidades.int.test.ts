@@ -33,6 +33,7 @@ interface MovimentoLinha {
   motivo: string | null
   fotos: { id: string; url: string }[]
   localPara: { caminho: string } | null
+  lote: { id: string; numero: number } | null
 }
 
 describe('almoxarifado: consulta de unidades', () => {
@@ -249,6 +250,13 @@ describe('almoxarifado: consulta de unidades', () => {
       'ENTRADA_COMPRA',
     ])
     expect(corpo.data[0]?.localPara?.caminho).toBe('Sala B')
+    // a entrada vem de um lote: o atendente não vê qual
+    expect(corpo.data[2]?.lote).toBeNull()
+    const doAdmin = await http()
+      .get(`/api/almoxarifado/unidades/${id}/movimentos`)
+      .set('Authorization', admin)
+    const linhasAdmin = (doAdmin.body as { data: MovimentoLinha[] }).data
+    expect(linhasAdmin[2]?.lote).not.toBeNull()
     expect(corpo.data[1]?.motivo).toBe('Mancha na barra')
     expect(corpo.data[1]?.fotos[0]?.url).toMatch(
       new RegExp(`^/api/arquivos/${foto.id}/conteudo\\?exp=\\d+&sig=[0-9a-f]{64}$`),

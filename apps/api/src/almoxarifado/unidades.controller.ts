@@ -51,7 +51,8 @@ export class UnidadesController {
   linhaDoTempo(
     @Param('id', IdPipe) id: string,
     @Query(new ZodPipe(listarMovimentosQuerySchema)) query: ListarMovimentosQuery,
+    @UsuarioAtual() usuario: UsuarioSessao,
   ): Promise<Paginado<Movimento>> {
-    return this.movimentos.daUnidade(id, query)
+    return this.movimentos.daUnidade(id, query, usuario.papel)
   }
 }
