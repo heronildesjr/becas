@@ -36,3 +36,9 @@ export { locaisDaContagem } from './lib/contagens'
 export { ContagemPorLeitura } from './components/contagem-por-leitura'
 export { ContagemPorQuantidade } from './components/contagem-por-quantidade'
 export { EncerrarContagemDialog } from './components/encerrar-contagem-dialog'
+export {
+  AprovarContagemDialog,
+  CancelarContagemDialog,
+  ReabrirContagemDialog,
+} from './components/acoes-da-contagem-dialogos'
+export { Divergencias, ItemDivergente } from './components/divergencias'

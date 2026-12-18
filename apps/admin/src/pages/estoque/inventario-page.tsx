@@ -18,9 +18,13 @@ import {
 } from '@becas/ui'
 import { useAuth } from '@/features/auth'
 import {
+  AprovarContagemDialog,
+  CancelarContagemDialog,
   ContagemPorLeitura,
   ContagemPorQuantidade,
+  Divergencias,
   EncerrarContagemDialog,
+  ReabrirContagemDialog,
   StatusContagemBadge,
   acoesDaContagem,
   descreverEscopo,
@@ -118,9 +122,10 @@ function Conteudo({ contagem }: { contagem: Contagem }) {
   const { usuario } = useAuth()
   const [leituras, setLeituras] = useState<LeituraDaSessao[]>([])
   const [dialogo, setDialogo] = useState<AcaoContagem | null>(null)
-  const acoes = usuario
-    ? acoesDaContagem(contagem.status, usuario.papel).filter((a) => a.acao === 'encerrar')
-    : []
+  const acoes = usuario ? acoesDaContagem(contagem.status, usuario.papel) : []
+  const motivos = acoes.filter((a) => a.motivo !== null)
+  const abrirOuFechar = (acao: AcaoContagem) => (aberto: boolean) =>
+    setDialogo(aberto ? acao : null)
 
   const abas = [
     ...(contagem.status === 'ABERTA'
@@ -132,7 +137,25 @@ function Conteudo({ contagem }: { contagem: Contagem }) {
           },
         ]
       : []),
-    { id: 'dados', rotulo: 'Dados', conteudo: <Dados contagem={contagem} /> },
+    ...(contagem.status === 'CANCELADA'
+      ? [{ id: 'dados', rotulo: 'Dados', conteudo: <Dados contagem={contagem} /> }]
+      : []),
+    {
+      id: 'divergencias',
+      rotulo: 'Divergências',
+      ...(contagem.resumo && contagem.status !== 'CANCELADA'
+        ? {
+            contagem: Object.entries(contagem.resumo).reduce(
+              (soma, [situacao, total]) => (situacao === 'OK' ? soma : soma + total),
+              0,
+            ),
+          }
+        : {}),
+      conteudo: <Divergencias contagem={contagem} />,
+    },
+    ...(contagem.status === 'CANCELADA'
+      ? []
+      : [{ id: 'dados', rotulo: 'Dados', conteudo: <Dados contagem={contagem} /> }]),
   ]
 
   return (
@@ -151,19 +174,27 @@ function Conteudo({ contagem }: { contagem: Contagem }) {
         }
         actions={
           acoes.length > 0 ? (
-            <>
-              {acoes.map((a) => (
-                <Button
-                  key={a.acao}
-                  type="button"
-                  variant={a.destaque ? 'default' : 'outline'}
-                  disabled={!a.habilitada}
-                  onClick={() => setDialogo(a.acao)}
-                >
-                  {a.rotulo}
-                </Button>
+            <div className="flex flex-col items-start gap-1 sm:items-end">
+              <div className="flex flex-wrap items-center gap-2">
+                {acoes.map((a) => (
+                  <Button
+                    key={a.acao}
+                    type="button"
+                    variant={a.destaque ? 'default' : 'outline'}
+                    disabled={!a.habilitada}
+                    aria-describedby={a.motivo ? `motivo-${a.acao}` : undefined}
+                    onClick={() => setDialogo(a.acao)}
+                  >
+                    {a.rotulo}
+                  </Button>
+                ))}
+              </div>
+              {motivos.map((a) => (
+                <p key={a.acao} id={`motivo-${a.acao}`} className="text-xs text-muted-foreground">
+                  {a.motivo}
+                </p>
               ))}
-            </>
+            </div>
           ) : undefined
         }
       />
@@ -171,7 +202,22 @@ function Conteudo({ contagem }: { contagem: Contagem }) {
       <EncerrarContagemDialog
         contagem={contagem}
         aberto={dialogo === 'encerrar'}
-        onOpenChange={(aberto) => setDialogo(aberto ? 'encerrar' : null)}
+        onOpenChange={abrirOuFechar('encerrar')}
+      />
+      <AprovarContagemDialog
+        contagem={contagem}
+        aberto={dialogo === 'aprovar'}
+        onOpenChange={abrirOuFechar('aprovar')}
+      />
+      <ReabrirContagemDialog
+        contagem={contagem}
+        aberto={dialogo === 'reabrir'}
+        onOpenChange={abrirOuFechar('reabrir')}
+      />
+      <CancelarContagemDialog
+        contagem={contagem}
+        aberto={dialogo === 'cancelar'}
+        onOpenChange={abrirOuFechar('cancelar')}
       />
     </DetailPage>
   )

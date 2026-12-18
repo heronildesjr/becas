@@ -22,6 +22,15 @@ export function ehCondicaoMantida(
   return m.tipo === 'MUDANCA_CONDICAO' && m.condicaoDe !== null && m.condicaoDe === m.condicaoPara
 }
 
+const PREFIXO_CONTAGEM = 'contagem:'
+
+/** Id da contagem de inventário que gerou o movimento (`origemRef = contagem:<id>`), ou nulo. */
+export function contagemDaOrigem(origemRef: string | null): string | null {
+  if (!origemRef?.startsWith(PREFIXO_CONTAGEM)) return null
+  const id = origemRef.slice(PREFIXO_CONTAGEM.length).trim()
+  return id === '' ? null : id
+}
+
 export function tituloDoMovimento(
   m: Pick<Movimento, 'tipo' | 'condicaoDe' | 'condicaoPara'>,
 ): string {

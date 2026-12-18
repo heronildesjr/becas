@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Movimento } from '@becas/shared'
 import {
+  contagemDaOrigem,
   ehCondicaoMantida,
   legendaDaFoto,
   mudancasDoMovimento,
@@ -156,5 +157,19 @@ describe('fotosDoLivro', () => {
     expect(fotos[2]?.movimentoId).toBe(velho.id)
     expect(indiceDaFoto(fotos, f(3).id)).toBe(2)
     expect(indiceDaFoto(fotos, 'nada')).toBe(-1)
+  })
+})
+
+describe('contagemDaOrigem', () => {
+  it('lê o id da contagem no origemRef da aprovação', () => {
+    expect(contagemDaOrigem('contagem:0190f3c2-8a4e-7b1a-9c3d-2f6e5a4b3c21')).toBe(
+      '0190f3c2-8a4e-7b1a-9c3d-2f6e5a4b3c21',
+    )
+  })
+
+  it('outra origem, vazio ou nulo dá nulo', () => {
+    expect(contagemDaOrigem('pedido:1')).toBeNull()
+    expect(contagemDaOrigem('contagem:')).toBeNull()
+    expect(contagemDaOrigem(null)).toBeNull()
   })
 })
