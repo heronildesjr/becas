@@ -1,10 +1,5 @@
-import { PageHeader } from '@becas/ui'
+import { EntradaWizard } from '@/features/almoxarifado'
 
 export function EntradaNovaPage() {
-  return (
-    <div className="space-y-6">
-      <PageHeader title="Nova entrada" description="Dar entrada em um lote de peças" />
-      <p className="text-sm text-muted-foreground">Esta tela ainda será montada.</p>
-    </div>
-  )
+  return <EntradaWizard />
 }

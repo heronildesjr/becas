@@ -19,3 +19,7 @@ export {
   montarArvore,
   seloInativo,
 } from './lib/arvore-locais'
+export { useLote, useLotes, useCriarLote } from './api/lotes.api'
+export { EntradaWizard } from './components/entrada-wizard'
+export { ROTULO_CONTROLE, pluralizar } from './lib/rotulos'
+export { formatarDataCivil } from './lib/datas'
