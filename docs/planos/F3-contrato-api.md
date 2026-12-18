@@ -83,7 +83,8 @@ ItemContagem = {
   id, origem?: 'ESPERADO' | 'ENCONTRADO', rastreio, variante: VarianteDoEstoque,
   unidade: { id, codigo } | null, condicao,
   local?: { id, caminho } | null, localContado: { id, caminho } | null,
-  qtdSistema?, qtdContada: number | null, contadoEm, contadoPor,
+  qtdSistema?, qtdContada: number | null,
+  contadoEm, contadoPor,   // nulos no zero posto ao encerrar: ninguém contou (F3-EXPORTAR-03)
   situacao?: 'OK' | 'FALTA' | 'SOBRA' | 'LOCAL' | 'PENDENCIA' | 'ALTERADO',
   divergencia?: number | null, texto?: string | null,
 }
@@ -147,7 +148,7 @@ Regras de cálculo do painel (como implementado):
 | Rota | Arquivo | Colunas |
 |---|---|---|
 | `unidades/exportar` | `unidades-AAAA-MM-DD.csv` | Código; Tipo de peça; Modelo; Tamanho; Cor; Condição; Status; Local; Usos; Adquirida em; e, só A M, Custo (R$) e Lote |
-| `saldos/exportar` | `saldos-AAAA-MM-DD.csv` | uma linha por variante: Tipo de peça; Modelo; Tamanho; Cor; No almoxarifado; uma coluna por condição; Em uso; Em higienização; Em manutenção; Locais |
+| `saldos/exportar` | `saldos-AAAA-MM-DD.csv` | uma linha por variante: Tipo de peça; Modelo; Tamanho; Cor; Em estoque; uma coluna por condição; Em uso; Em higienização; Em manutenção; Qtd. de locais |
 | `contagens/:id/relatorio.csv` | `contagem-N-divergencias-AAAA-MM-DD.csv` | Situação; Código; Tipo de peça; Modelo; Tamanho; Cor; Condição; Local no sistema; Local contado; Qtd no sistema; Qtd contada; Divergência; Observação (o `texto` gravado na aprovação); Contado por; Contado em |
 
 O relatório ordena por situação (Falta, Sobra, Local diferente, Mudou durante a contagem, Pendência, Confere; sem situação por último).

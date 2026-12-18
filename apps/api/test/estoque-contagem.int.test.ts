@@ -1,6 +1,12 @@
 import type { NestExpressApplication } from '@nestjs/platform-express'
 import request from 'supertest'
-import type { Contagem, ContagemResumo, Paginado, ResultadoLeituras } from '@becas/shared'
+import type {
+  Contagem,
+  ContagemResumo,
+  ItemContagem,
+  Paginado,
+  ResultadoLeituras,
+} from '@becas/shared'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { AlmoxarifadoService } from '../src/almoxarifado/almoxarifado.service'
 import { PrismaService } from '../src/prisma/prisma.service'
@@ -428,6 +434,15 @@ describe('estoque: contagem de inventário', () => {
         where: { contagemId: contagem.id, zeradoNoEncerramento: true, qtdContada: 0 },
       })
       expect(zerados).toBe(6) // 5 unidades não lidas e o balde de Arara B
+      // o zero do encerramento não foi contado por ninguém (F3-EXPORTAR-03)
+      const itensApi = (await rotas.itens(admin, contagem.id)).body as Paginado<ItemContagem>
+      const naoContados = itensApi.data.filter((i) => i.qtdContada === 0)
+      expect(naoContados).toHaveLength(6)
+      for (const item of naoContados) {
+        expect(item.contadoPor).toBeNull()
+        expect(item.contadoEm).toBeNull()
+      }
+      expect(itensApi.data.find((i) => i.qtdContada === 10)?.contadoPor).not.toBeNull()
 
       const reaberta = await rotas.reabrir(admin, contagem.id)
       expect(reaberta.status).toBe(200)

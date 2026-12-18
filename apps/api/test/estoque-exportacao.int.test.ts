@@ -140,7 +140,7 @@ describe('estoque: exportação csv', () => {
     )
     const linhas = linhasDe(res.body as string)
     expect(linhas).toEqual([
-      'Tipo de peça;Modelo;Tamanho;Cor;No almoxarifado;Nova;Seminova;Usada;Desgastada;Inservível;Em uso;Em higienização;Em manutenção;Locais',
+      'Tipo de peça;Modelo;Tamanho;Cor;Em estoque;Nova;Seminova;Usada;Desgastada;Inservível;Em uso;Em higienização;Em manutenção;Qtd. de locais',
       'Faixa;Faixa de cetim;M;Azul;12;7;0;5;0;0;3;0;0;2',
     ])
   })

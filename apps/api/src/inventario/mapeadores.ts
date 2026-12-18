@@ -52,6 +52,7 @@ export const SELECAO_ITEM = {
   qtdContada: true,
   seqContagem: true,
   contadoEm: true,
+  zeradoNoEncerramento: true,
   qtdSistemaFinal: true,
   divergencia: true,
   situacao: true,
@@ -107,8 +108,10 @@ export function itemParaApi(
     // na aprovação); sem ela, o do retrato (F3-INVENTARIO-02)
     ...(cegaAberta ? {} : { qtdSistema: classificado?.qtdSistemaFinal ?? linha.qtdSistema }),
     qtdContada: linha.qtdContada,
-    contadoEm: linha.contadoEm?.toISOString() ?? null,
-    contadoPor: linha.contadoPor,
+    // o zero posto ao encerrar não foi contado por ninguém: quem encerrou não "contou" a falta
+    // (F3-EXPORTAR-03)
+    contadoEm: linha.zeradoNoEncerramento ? null : (linha.contadoEm?.toISOString() ?? null),
+    contadoPor: linha.zeradoNoEncerramento ? null : linha.contadoPor,
     ...(classificado === null
       ? {}
       : {

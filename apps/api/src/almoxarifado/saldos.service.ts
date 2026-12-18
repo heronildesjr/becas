@@ -71,10 +71,10 @@ export class SaldosService {
         { titulo: 'Modelo', tipo: 'texto' },
         { titulo: 'Tamanho', tipo: 'texto' },
         { titulo: 'Cor', tipo: 'texto' },
-        { titulo: 'No almoxarifado', tipo: 'inteiro' },
+        { titulo: 'Em estoque', tipo: 'inteiro' },
         ...CONDICOES.map((c) => ({ titulo: ROTULO_CONDICAO[c], tipo: 'inteiro' as const })),
         ...FORA.map((f) => ({ titulo: ROTULO_STATUS[f], tipo: 'inteiro' as const })),
-        { titulo: 'Locais', tipo: 'inteiro' },
+        { titulo: 'Qtd. de locais', tipo: 'inteiro' },
       ],
       linhas.map((l) => [
         l.variante.tipoPeca.nome,
