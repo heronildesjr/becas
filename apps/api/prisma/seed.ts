@@ -3,6 +3,9 @@ import { PrismaClient } from '../src/generated/prisma/client'
 import { criarServicosDoSeed, semearAlmoxarifado } from '../src/almoxarifado/semear-almoxarifado'
 import { semearCatalogo } from '../src/catalogo/semear-catalogo'
 import { validarEnv } from '../src/config/env'
+import { semearEstoque } from '../src/estoque/semear-estoque'
+import { AprovacaoService } from '../src/inventario/aprovacao.service'
+import { ContagensService } from '../src/inventario/contagens.service'
 import { lerEntradaSeed, semearAdmin } from '../src/usuarios/semear-admin'
 
 try {
@@ -40,6 +43,24 @@ async function principal(): Promise<void> {
         for (const aviso of r.avisos) console.warn(aviso)
       } finally {
         await servicos.prisma.$disconnect()
+      }
+    }
+    if (process.env.SEED_ESTOQUE_EXEMPLO === 'true') {
+      const { prisma: db, almoxarifado } = criarServicosDoSeed(validarEnv(process.env))
+      try {
+        const contagens = new ContagensService(db)
+        const r = await semearEstoque({
+          prisma: db,
+          contagens,
+          aprovacao: new AprovacaoService(db, almoxarifado, contagens),
+        })
+        console.log(
+          r.criado
+            ? `Estoque de exemplo: ${r.contagens} contagens e ${r.minimos} mínimos (${r.abaixoDoMinimo} abaixo).`
+            : 'Estoque de exemplo: já tem contagem, nada a fazer.',
+        )
+      } finally {
+        await db.$disconnect()
       }
     }
   } finally {
