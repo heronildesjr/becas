@@ -17,19 +17,23 @@ enum PapelEquipe {
 }
 
 model Usuario {
-  id            String         @id @default(uuid(7)) @db.Uuid
-  nome          String
-  email         String         @unique
-  senhaHash     String         @map("senha_hash")
-  papel         PapelEquipe
-  ativo         Boolean        @default(true)
-  ultimoLoginEm DateTime?      @map("ultimo_login_em") @db.Timestamptz(3)
-  criadoEm      DateTime       @default(now()) @map("criado_em") @db.Timestamptz(3)
-  atualizadoEm  DateTime       @updatedAt @map("atualizado_em") @db.Timestamptz(3)
-  sessoes       SessaoEquipe[]
-  movimentos    Movimento[]
-  lotesCriados  LoteEntrada[]
-  arquivos      Arquivo[]
+  id                  String         @id @default(uuid(7)) @db.Uuid
+  nome                String
+  email               String         @unique
+  senhaHash           String         @map("senha_hash")
+  papel               PapelEquipe
+  ativo               Boolean        @default(true)
+  ultimoLoginEm       DateTime?      @map("ultimo_login_em") @db.Timestamptz(3)
+  criadoEm            DateTime       @default(now()) @map("criado_em") @db.Timestamptz(3)
+  atualizadoEm        DateTime       @updatedAt @map("atualizado_em") @db.Timestamptz(3)
+  sessoes             SessaoEquipe[]
+  movimentos          Movimento[]
+  lotesCriados        LoteEntrada[]
+  arquivos            Arquivo[]
+  contagensAbertas    Contagem[]     @relation("ContagemAbertaPor")
+  contagensAprovadas  Contagem[]     @relation("ContagemAprovadaPor")
+  contagensCanceladas Contagem[]     @relation("ContagemCanceladaPor")
+  itensContados       ContagemItem[] @relation("ContagemItemContadoPor")
 
   @@map("usuario")
 }
@@ -106,21 +110,22 @@ model Tamanho {
 }
 
 model TipoPeca {
-  id                  String    @id @default(uuid(7)) @db.Uuid
+  id                  String     @id @default(uuid(7)) @db.Uuid
   nome                String
-  nomeChave           String    @unique @map("nome_chave")
+  nomeChave           String     @unique @map("nome_chave")
   rastreio            Rastreio
-  gradeId             String    @map("grade_id") @db.Uuid
-  condicaoMinLocacao  Condicao  @default(USADA) @map("condicao_min_locacao")
-  limiaresReavaliacao Int[]     @default([]) @map("limiares_reavaliacao")
-  prepDias            Int       @default(1) @map("prep_dias")
-  higienizacaoDias    Int       @default(2) @map("higienizacao_dias")
-  ativo               Boolean   @default(true)
-  criadoEm            DateTime  @default(now()) @map("criado_em") @db.Timestamptz(3)
-  atualizadoEm        DateTime  @updatedAt @map("atualizado_em") @db.Timestamptz(3)
-  grade               Grade     @relation(fields: [gradeId], references: [id], onDelete: Restrict)
+  gradeId             String     @map("grade_id") @db.Uuid
+  condicaoMinLocacao  Condicao   @default(USADA) @map("condicao_min_locacao")
+  limiaresReavaliacao Int[]      @default([]) @map("limiares_reavaliacao")
+  prepDias            Int        @default(1) @map("prep_dias")
+  higienizacaoDias    Int        @default(2) @map("higienizacao_dias")
+  ativo               Boolean    @default(true)
+  criadoEm            DateTime   @default(now()) @map("criado_em") @db.Timestamptz(3)
+  atualizadoEm        DateTime   @updatedAt @map("atualizado_em") @db.Timestamptz(3)
+  grade               Grade      @relation(fields: [gradeId], references: [id], onDelete: Restrict)
   modelos             Modelo[]
   kitItens            KitItem[]
+  contagens           Contagem[]
 
   @@index([gradeId])
   @@map("tipo_peca")
@@ -144,21 +149,24 @@ model Modelo {
 }
 
 model Variante {
-  id           String      @id @default(uuid(7)) @db.Uuid
-  modeloId     String      @map("modelo_id") @db.Uuid
-  tamanhoId    String      @map("tamanho_id") @db.Uuid
-  cor          String
-  corChave     String      @map("cor_chave")
-  ativo        Boolean     @default(true)
-  criadoEm     DateTime    @default(now()) @map("criado_em") @db.Timestamptz(3)
-  atualizadoEm DateTime    @updatedAt @map("atualizado_em") @db.Timestamptz(3)
-  modelo       Modelo      @relation(fields: [modeloId], references: [id], onDelete: Restrict)
-  tamanho      Tamanho     @relation(fields: [tamanhoId], references: [id], onDelete: Restrict)
-  unidades     Unidade[]
-  saldos       Saldo[]
-  saldosFora   SaldoFora[]
-  loteItens    LoteItem[]
-  movimentos   Movimento[]
+  id            String         @id @default(uuid(7)) @db.Uuid
+  modeloId      String         @map("modelo_id") @db.Uuid
+  tamanhoId     String         @map("tamanho_id") @db.Uuid
+  cor           String
+  corChave      String         @map("cor_chave")
+  // RA-07: mínimo de peças aptas (acervo); nulo quer dizer "sem alerta" (D-099).
+  estoqueMinimo Int?           @map("estoque_minimo")
+  ativo         Boolean        @default(true)
+  criadoEm      DateTime       @default(now()) @map("criado_em") @db.Timestamptz(3)
+  atualizadoEm  DateTime       @updatedAt @map("atualizado_em") @db.Timestamptz(3)
+  modelo        Modelo         @relation(fields: [modeloId], references: [id], onDelete: Restrict)
+  tamanho       Tamanho        @relation(fields: [tamanhoId], references: [id], onDelete: Restrict)
+  unidades      Unidade[]
+  saldos        Saldo[]
+  saldosFora    SaldoFora[]
+  loteItens     LoteItem[]
+  movimentos    Movimento[]
+  contagemItems ContagemItem[]
 
   @@unique([modeloId, tamanhoId, corChave])
   @@index([tamanhoId])
@@ -179,18 +187,21 @@ model Kit {
 }
 
 model KitItem {
-  id          String    @id @default(uuid(7)) @db.Uuid
-  kitId       String    @map("kit_id") @db.Uuid
-  ordem       Int
-  tipoPecaId  String    @map("tipo_peca_id") @db.Uuid
-  modeloId    String?   @map("modelo_id") @db.Uuid
-  qtd         Int       @default(1)
-  obrigatorio Boolean   @default(true)
-  regraCor    RegraCor  @default(FIXA) @map("regra_cor")
-  condicaoMin Condicao? @map("condicao_min")
-  kit         Kit       @relation(fields: [kitId], references: [id], onDelete: Cascade)
-  tipoPeca    TipoPeca  @relation(fields: [tipoPecaId], references: [id], onDelete: Restrict)
-  modelo      Modelo?   @relation(fields: [modeloId], references: [id], onDelete: Restrict)
+  id           String    @id @default(uuid(7)) @db.Uuid
+  kitId        String    @map("kit_id") @db.Uuid
+  ordem        Int
+  tipoPecaId   String    @map("tipo_peca_id") @db.Uuid
+  modeloId     String?   @map("modelo_id") @db.Uuid
+  qtd          Int       @default(1)
+  obrigatorio  Boolean   @default(true)
+  regraCor     RegraCor  @default(FIXA) @map("regra_cor")
+  // D-097: cor exigida no item FIXA; nula aceita qualquer cor. A chave segue a D-043.
+  corFixa      String?   @map("cor_fixa")
+  corFixaChave String?   @map("cor_fixa_chave")
+  condicaoMin  Condicao? @map("condicao_min")
+  kit          Kit       @relation(fields: [kitId], references: [id], onDelete: Cascade)
+  tipoPeca     TipoPeca  @relation(fields: [tipoPecaId], references: [id], onDelete: Restrict)
+  modelo       Modelo?   @relation(fields: [modeloId], references: [id], onDelete: Restrict)
 
   @@index([kitId, ordem])
   @@index([tipoPecaId])
@@ -258,21 +269,25 @@ enum TipoLote {
 }
 
 model Local {
-  id             String      @id @default(uuid(7)) @db.Uuid
-  paiId          String?     @map("pai_id") @db.Uuid
-  nome           String
-  nomeChave      String      @map("nome_chave")
-  tipo           TipoLocal
-  ativo          Boolean     @default(true)
-  criadoEm       DateTime    @default(now()) @map("criado_em") @db.Timestamptz(3)
-  atualizadoEm   DateTime    @updatedAt @map("atualizado_em") @db.Timestamptz(3)
-  pai            Local?      @relation("ArvoreDeLocais", fields: [paiId], references: [id], onDelete: Restrict)
-  filhos         Local[]     @relation("ArvoreDeLocais")
-  unidades       Unidade[]
-  saldos         Saldo[]
-  loteItens      LoteItem[]
-  movimentosDe   Movimento[] @relation("MovimentoLocalDe")
-  movimentosPara Movimento[] @relation("MovimentoLocalPara")
+  id              String          @id @default(uuid(7)) @db.Uuid
+  paiId           String?         @map("pai_id") @db.Uuid
+  nome            String
+  nomeChave       String          @map("nome_chave")
+  tipo            TipoLocal
+  ativo           Boolean         @default(true)
+  criadoEm        DateTime        @default(now()) @map("criado_em") @db.Timestamptz(3)
+  atualizadoEm    DateTime        @updatedAt @map("atualizado_em") @db.Timestamptz(3)
+  pai             Local?          @relation("ArvoreDeLocais", fields: [paiId], references: [id], onDelete: Restrict)
+  filhos          Local[]         @relation("ArvoreDeLocais")
+  unidades        Unidade[]
+  saldos          Saldo[]
+  loteItens       LoteItem[]
+  movimentosDe    Movimento[]     @relation("MovimentoLocalDe")
+  movimentosPara  Movimento[]     @relation("MovimentoLocalPara")
+  contagens       Contagem[]
+  contagensDoRamo ContagemLocal[]
+  itensContagem   ContagemItem[]  @relation("ContagemItemLocal")
+  itensContados   ContagemItem[]  @relation("ContagemItemLocalContado")
 
   // Entre irmãos com pai. Para as raízes (pai nulo não colide em índice único) a regra fica no service (D-052).
   @@unique([paiId, nomeChave])
@@ -336,25 +351,26 @@ model LoteItem {
 
 // Projeção do livro para tipos UNITARIO. Só o AlmoxarifadoService.movimentar() escreve aqui.
 model Unidade {
-  id                    String        @id @default(uuid(7)) @db.Uuid
+  id                    String         @id @default(uuid(7)) @db.Uuid
   // Fonte dos códigos gerados: o valor da sequência nunca se repete, nem com transação desfeita.
-  numero                Int           @unique @default(autoincrement())
-  codigo                String        @unique
-  varianteId            String        @map("variante_id") @db.Uuid
+  numero                Int            @unique @default(autoincrement())
+  codigo                String         @unique
+  varianteId            String         @map("variante_id") @db.Uuid
   condicao              Condicao
-  status                StatusUnidade @default(DISPONIVEL)
-  localId               String?       @map("local_id") @db.Uuid
-  loteItemId            String?       @map("lote_item_id") @db.Uuid
+  status                StatusUnidade  @default(DISPONIVEL)
+  localId               String?        @map("local_id") @db.Uuid
+  loteItemId            String?        @map("lote_item_id") @db.Uuid
   custo                 Int?
-  usos                  Int           @default(0)
-  usosNaUltimaAvaliacao Int           @default(0) @map("usos_na_ultima_avaliacao")
-  adquiridaEm           DateTime      @map("adquirida_em") @db.Date
-  criadoEm              DateTime      @default(now()) @map("criado_em") @db.Timestamptz(3)
-  atualizadoEm          DateTime      @updatedAt @map("atualizado_em") @db.Timestamptz(3)
-  variante              Variante      @relation(fields: [varianteId], references: [id], onDelete: Restrict)
-  local                 Local?        @relation(fields: [localId], references: [id], onDelete: Restrict)
-  loteItem              LoteItem?     @relation(fields: [loteItemId], references: [id], onDelete: Restrict)
+  usos                  Int            @default(0)
+  usosNaUltimaAvaliacao Int            @default(0) @map("usos_na_ultima_avaliacao")
+  adquiridaEm           DateTime       @map("adquirida_em") @db.Date
+  criadoEm              DateTime       @default(now()) @map("criado_em") @db.Timestamptz(3)
+  atualizadoEm          DateTime       @updatedAt @map("atualizado_em") @db.Timestamptz(3)
+  variante              Variante       @relation(fields: [varianteId], references: [id], onDelete: Restrict)
+  local                 Local?         @relation(fields: [localId], references: [id], onDelete: Restrict)
+  loteItem              LoteItem?      @relation(fields: [loteItemId], references: [id], onDelete: Restrict)
   movimentos            Movimento[]
+  contagemItems         ContagemItem[]
 
   @@index([varianteId])
   @@index([localId])
@@ -454,4 +470,113 @@ model MovimentoFoto {
   @@id([movimentoId, arquivoId])
   @@index([arquivoId])
   @@map("movimento_foto")
+}
+
+// ---- Inventário (F3) ----
+
+enum StatusContagem {
+  ABERTA
+  EM_REVISAO
+  APROVADA
+  CANCELADA
+
+  @@map("status_contagem")
+}
+
+enum OrigemItemContagem {
+  ESPERADO
+  ENCONTRADO
+
+  @@map("origem_item_contagem")
+}
+
+enum SituacaoItemContagem {
+  OK
+  FALTA
+  SOBRA
+  LOCAL
+  PENDENCIA
+  ALTERADO
+
+  @@map("situacao_item_contagem")
+}
+
+// Contagem de inventário (RA-06, D-090). Escopo por local (com descendentes, congelados em
+// contagem_local) e/ou tipo de peça. Só escreve nas tabelas de contagem: o ajuste vai pelo motor.
+model Contagem {
+  id                 String          @id @default(uuid(7)) @db.Uuid
+  numero             Int             @unique @default(autoincrement())
+  status             StatusContagem  @default(ABERTA)
+  localId            String?         @map("local_id") @db.Uuid
+  tipoPecaId         String?         @map("tipo_peca_id") @db.Uuid
+  cega               Boolean         @default(true)
+  obs                String?
+  // max(movimento.seq) na abertura: a marca dos itens ainda não contados (D-091).
+  seqAbertura        Int             @map("seq_abertura")
+  abertaPorId        String          @map("aberta_por_id") @db.Uuid
+  abertaEm           DateTime        @default(now()) @map("aberta_em") @db.Timestamptz(3)
+  encerradaEm        DateTime?       @map("encerrada_em") @db.Timestamptz(3)
+  aprovadaPorId      String?         @map("aprovada_por_id") @db.Uuid
+  aprovadaEm         DateTime?       @map("aprovada_em") @db.Timestamptz(3)
+  operacaoAjusteId   String?         @map("operacao_ajuste_id") @db.Uuid
+  canceladaPorId     String?         @map("cancelada_por_id") @db.Uuid
+  canceladaEm        DateTime?       @map("cancelada_em") @db.Timestamptz(3)
+  motivoCancelamento String?         @map("motivo_cancelamento")
+  local              Local?          @relation(fields: [localId], references: [id], onDelete: Restrict)
+  tipoPeca           TipoPeca?       @relation(fields: [tipoPecaId], references: [id], onDelete: Restrict)
+  abertaPor          Usuario         @relation("ContagemAbertaPor", fields: [abertaPorId], references: [id], onDelete: Restrict)
+  aprovadaPor        Usuario?        @relation("ContagemAprovadaPor", fields: [aprovadaPorId], references: [id], onDelete: Restrict)
+  canceladaPor       Usuario?        @relation("ContagemCanceladaPor", fields: [canceladaPorId], references: [id], onDelete: Restrict)
+  locais             ContagemLocal[]
+  itens              ContagemItem[]
+
+  @@index([status])
+  @@map("contagem")
+}
+
+// O ramo do local congelado na abertura: local criado ou movido depois não entra.
+model ContagemLocal {
+  contagemId String   @map("contagem_id") @db.Uuid
+  localId    String   @map("local_id") @db.Uuid
+  contagem   Contagem @relation(fields: [contagemId], references: [id], onDelete: Restrict)
+  local      Local    @relation(fields: [localId], references: [id], onDelete: Restrict)
+
+  @@id([contagemId, localId])
+  @@index([localId])
+  @@map("contagem_local")
+}
+
+// Um item por unidade ou por balde (variante x condição x local). Unicidade por índices parciais
+// na migration 0010.
+model ContagemItem {
+  id                   String                @id @default(uuid(7)) @db.Uuid
+  contagemId           String                @map("contagem_id") @db.Uuid
+  origem               OrigemItemContagem
+  varianteId           String                @map("variante_id") @db.Uuid
+  unidadeId            String?               @map("unidade_id") @db.Uuid
+  condicao             Condicao
+  // Local do retrato; no balde encontrado, o contado.
+  localId              String?               @map("local_id") @db.Uuid
+  localContadoId       String?               @map("local_contado_id") @db.Uuid
+  qtdSistema           Int                   @map("qtd_sistema")
+  qtdContada           Int?                  @map("qtd_contada")
+  // max(movimento.seq) quando foi contado (§2.3 do plano da F3).
+  seqContagem          Int?                  @map("seq_contagem")
+  contadoPorId         String?               @map("contado_por_id") @db.Uuid
+  contadoEm            DateTime?             @map("contado_em") @db.Timestamptz(3)
+  // O reabrir desfaz só os zeros gravados no encerramento.
+  zeradoNoEncerramento Boolean               @default(false) @map("zerado_no_encerramento")
+  qtdSistemaFinal      Int?                  @map("qtd_sistema_final")
+  divergencia          Int?
+  situacao             SituacaoItemContagem?
+  contagem             Contagem              @relation(fields: [contagemId], references: [id], onDelete: Restrict)
+  variante             Variante              @relation(fields: [varianteId], references: [id], onDelete: Restrict)
+  unidade              Unidade?              @relation(fields: [unidadeId], references: [id], onDelete: Restrict)
+  local                Local?                @relation("ContagemItemLocal", fields: [localId], references: [id], onDelete: Restrict)
+  localContado         Local?                @relation("ContagemItemLocalContado", fields: [localContadoId], references: [id], onDelete: Restrict)
+  contadoPor           Usuario?              @relation("ContagemItemContadoPor", fields: [contadoPorId], references: [id], onDelete: Restrict)
+
+  @@index([contagemId])
+  @@index([unidadeId])
+  @@map("contagem_item")
 }
