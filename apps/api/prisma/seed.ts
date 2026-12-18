@@ -1,6 +1,8 @@
 import { PrismaPg } from '@prisma/adapter-pg'
 import { PrismaClient } from '../src/generated/prisma/client'
+import { criarServicosDoSeed, semearAlmoxarifado } from '../src/almoxarifado/semear-almoxarifado'
 import { semearCatalogo } from '../src/catalogo/semear-catalogo'
+import { validarEnv } from '../src/config/env'
 import { lerEntradaSeed, semearAdmin } from '../src/usuarios/semear-admin'
 
 try {
@@ -25,6 +27,20 @@ async function principal(): Promise<void> {
       console.log(
         `Catálogo de exemplo: ${criados.grades} grades, ${criados.tipos} tipos, ${criados.modelos} modelos, ${criados.variantes} variantes e ${criados.kits} kits criados.`,
       )
+    }
+    if (process.env.SEED_ALMOXARIFADO_EXEMPLO === 'true') {
+      const servicos = criarServicosDoSeed(validarEnv(process.env))
+      try {
+        const r = await semearAlmoxarifado(servicos)
+        console.log(
+          r.criado
+            ? `Almoxarifado de exemplo: ${r.locais} locais, ${r.fornecedores} fornecedores, ${r.lotes} lotes, ${r.unidades} unidades, ${r.pecasEmSaldo} peças em saldo, ${r.movimentos} movimentos e ${r.fotos} fotos.`
+            : 'Almoxarifado de exemplo: já tem dados, nada a fazer.',
+        )
+        for (const aviso of r.avisos) console.warn(aviso)
+      } finally {
+        await servicos.prisma.$disconnect()
+      }
     }
   } finally {
     await prisma.$disconnect()

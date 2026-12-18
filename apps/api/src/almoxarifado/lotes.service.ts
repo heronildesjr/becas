@@ -82,8 +82,9 @@ export class LotesService {
     entrada: CriarLoteInput,
     usuarioId: string,
     importacao?: { hash: string; arquivo: string | null },
+    em?: Date,
   ): Promise<Lote> {
-    const loteId = await this.gravar(entrada, usuarioId, importacao)
+    const loteId = await this.gravar(entrada, usuarioId, importacao, em)
     return this.buscar(loteId)
   }
 
@@ -91,9 +92,10 @@ export class LotesService {
     entrada: CriarLoteInput,
     usuarioId: string,
     importacao?: { hash: string; arquivo: string | null },
+    em?: Date,
   ): Promise<string> {
     try {
-      return await this.gravarNaTransacao(entrada, usuarioId, importacao)
+      return await this.gravarNaTransacao(entrada, usuarioId, importacao, em)
     } catch (erro) {
       // o índice único do hash decide quando dois envios do mesmo arquivo chegam juntos
       if (importacao !== undefined && ehUnicidade(erro)) {
@@ -108,6 +110,7 @@ export class LotesService {
     entrada: CriarLoteInput,
     usuarioId: string,
     importacao?: { hash: string; arquivo: string | null },
+    em?: Date,
   ): Promise<string> {
     return transacionarSerializavel(
       this.prisma,
@@ -155,7 +158,7 @@ export class LotesService {
               corrigeBaixaId: item.corrigeBaixaId,
             })),
           },
-          { usuarioId, tx },
+          { usuarioId, tx, ...(em === undefined ? {} : { em }) },
         )
         return lote.id
       },
