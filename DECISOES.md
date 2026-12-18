@@ -723,3 +723,12 @@ D-001 a D-016 vêm da semente em `CONTEXT.md` §5.
 - Alternativa descartada: Mandar todos os P2 e P3 para EVOLUCOES
 - Fase: F2
 - Marca: -
+
+## D-091: Movimentos continuam durante a contagem; item mexido depois da sua marca fica fora do ajuste como "mudou durante a contagem"
+
+- Decisão: O almoxarifado não para durante a contagem. Cada item guarda a marca (`seq_contagem`, o `max(movimento.seq)` de quando foi contado, ou o `seq_abertura` se não foi); item tocado por movimento com `seq` maior que a marca fica `ALTERADO`, fora do ajuste, e pede recontagem. A gravação da leitura e do número trava a linha contada (`FOR SHARE` em `unidade` ou `saldo`) antes de ler a marca, porque a ordem do `seq` não é a de confirmação; `classificarItem` é total (nenhuma ação fora da tabela do §2.4 do plano da F3). Balde sem linha em `saldo` não tem o que travar: a gravação usa para ele a marca conservadora (`seq_contagem = seq_abertura`), e qualquer movimento no balde depois da abertura o deixa `ALTERADO` (F3-REV-01; sem advisory lock). Enquanto a contagem está aberta, item ainda não contado fica sem situação e fora do resumo, salvo se já mexeu depois da marca (`ALTERADO`). Unidade esperada e não encontrada que se moveu dentro do escopo depois da abertura fica `ALTERADO` e pede uma nova contagem: reabrir não resolve, porque a peça não lida continua sem leitura (F3-REV-05; nenhuma ação nova)
+- Motivo: Bloquear o escopo pararia devoluções e transferências da sala por horas; com a marca, nenhum ajuste se baseia em número velho e a aprovação nunca é barrada por quem movimentou no meio
+- Risco residual declarado: um movimento que reservou o `seq` antes da abertura e ainda está em voo quando a contagem grava o número de um balde sem linha em `saldo` tem `seq` menor que a marca conservadora; ao confirmar, a contagem não o vê como alteração. A janela é a de uma transação do motor aberta durante a abertura da contagem (milissegundos no uso normal); a contagem seguinte do balde corrige
+- Alternativa descartada: Bloquear movimentos no escopo enquanto a contagem está aberta; travar por `pg_advisory_xact_lock` o balde sem linha (exigiria o motor tomar a mesma trava em todo movimento de saldo)
+- Fase: F3
+- Marca: [REVISAR]
