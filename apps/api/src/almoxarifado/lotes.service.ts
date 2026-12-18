@@ -7,7 +7,8 @@ import {
   type LoteResumo,
   type Paginado,
 } from '@becas/shared'
-import { naoEncontrado, validacao } from '../comum/erro-api'
+import { conflito, naoEncontrado, validacao } from '../comum/erro-api'
+import { ehUnicidade } from '../comum/prisma-erros'
 import { montarPaginado, saltar } from '../comum/paginacao'
 import { transacionarSerializavel } from '../comum/transacao'
 import type { Prisma } from '../generated/prisma/client'
@@ -77,8 +78,38 @@ export class LotesService {
    * Grava o lote e dá entrada das peças pelo motor, tudo na mesma transação: o lote que falha
    * não deixa nem o cabeçalho. A transação é repetida em conflito de serialização.
    */
-  async criar(entrada: CriarLoteInput, usuarioId: string): Promise<Lote> {
-    const loteId = await transacionarSerializavel(
+  async criar(
+    entrada: CriarLoteInput,
+    usuarioId: string,
+    importacao?: { hash: string; arquivo: string | null },
+  ): Promise<Lote> {
+    const loteId = await this.gravar(entrada, usuarioId, importacao)
+    return this.buscar(loteId)
+  }
+
+  private async gravar(
+    entrada: CriarLoteInput,
+    usuarioId: string,
+    importacao?: { hash: string; arquivo: string | null },
+  ): Promise<string> {
+    try {
+      return await this.gravarNaTransacao(entrada, usuarioId, importacao)
+    } catch (erro) {
+      // o índice único do hash decide quando dois envios do mesmo arquivo chegam juntos
+      if (importacao !== undefined && ehUnicidade(erro)) {
+        const mensagem = 'Este arquivo já foi importado.'
+        throw conflito(mensagem, [{ path: 'arquivo', message: mensagem }])
+      }
+      throw erro
+    }
+  }
+
+  private gravarNaTransacao(
+    entrada: CriarLoteInput,
+    usuarioId: string,
+    importacao?: { hash: string; arquivo: string | null },
+  ): Promise<string> {
+    return transacionarSerializavel(
       this.prisma,
       async (tx) => {
         await this.conferirReferencias(tx, entrada)
@@ -89,6 +120,9 @@ export class LotesService {
             fornecedorId: entrada.fornecedorId,
             obs: entrada.obs,
             criadoPorId: usuarioId,
+            ...(importacao === undefined
+              ? {}
+              : { importacaoHash: importacao.hash, importacaoArquivo: importacao.arquivo }),
           },
           select: { id: true },
         })
@@ -127,7 +161,6 @@ export class LotesService {
       },
       OPCOES_ENTRADA,
     )
-    return this.buscar(loteId)
   }
 
   /**

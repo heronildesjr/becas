@@ -5,6 +5,7 @@ import { ConsultasController } from './consultas.controller'
 import { ConsultasService } from './consultas.service'
 import { FornecedoresController } from './fornecedores.controller'
 import { FornecedoresService } from './fornecedores.service'
+import { ImportacaoService } from './importacao.service'
 import { LocaisController } from './locais.controller'
 import { LocaisService } from './locais.service'
 import { LotesController } from './lotes.controller'
@@ -32,6 +33,7 @@ import { UnidadesService } from './unidades.service'
     LocaisService,
     FornecedoresService,
     LotesService,
+    ImportacaoService,
     MovimentosConsultaService,
     UnidadesService,
     SaldosService,
