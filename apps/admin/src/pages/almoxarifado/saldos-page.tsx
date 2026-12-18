@@ -135,7 +135,7 @@ export function SaldosPage() {
     <div className="space-y-6">
       <PageHeader
         title="Saldos"
-        description="Peças controladas por quantidade: capelos, faixas e o que não leva etiqueta"
+        description="Peças sem etiqueta, controladas por quantidade (as com etiqueta ficam em Unidades)"
         actions={
           <ExportarCsvButton
             nomeArquivo="saldos"

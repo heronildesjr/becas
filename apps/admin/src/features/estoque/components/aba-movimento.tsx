@@ -185,11 +185,12 @@ function BlocoFila() {
                         destaque={f.faixa === '31+' && f[status] > 0}
                       />
                     ))}
-                    {/* a barra escura sozinha não diz por que se destaca (F3-PAINEL-11) */}
+                    {/* a barra escura sozinha não diz por que se destaca (F3-PAINEL-11); sem
+                    "parada", que no bloco de cima é outra coisa (F4-PAINEL-01) */}
                     {paradas > 0 && (
                       <p className="text-sm font-medium">
-                        {paradas} {paradas === 1 ? 'peça parada' : 'peças paradas'} há mais de 30
-                        dias
+                        {paradas} {paradas === 1 ? 'peça' : 'peças'} há mais de 30 dias{' '}
+                        {status === 'higienizacao' ? 'em higienização' : 'em manutenção'}
                       </p>
                     )}
                   </div>

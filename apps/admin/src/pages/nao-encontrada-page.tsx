@@ -8,6 +8,7 @@ export function NaoEncontradaPage() {
       className="py-16"
       icon={SearchX}
       title="Página não encontrada"
+      titleAs="h1"
       description="O endereço não existe ou foi movido."
       action={
         <Button asChild variant="outline">

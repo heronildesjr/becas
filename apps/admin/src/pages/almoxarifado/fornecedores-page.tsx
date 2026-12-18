@@ -69,7 +69,7 @@ export function FornecedoresPage() {
           <Link
             to={`/almoxarifado/entradas?fornecedorId=${f.id}`}
             aria-label={`${f.totalLotes} ${f.totalLotes === 1 ? 'lote' : 'lotes'} de ${f.nome}`}
-            className="underline-offset-4 hover:underline"
+            className="inline-flex min-h-6 min-w-6 items-center justify-center underline decoration-muted-foreground/50 underline-offset-4 hover:decoration-current focus-visible:decoration-current pointer-coarse:min-h-10 pointer-coarse:min-w-10"
           >
             {f.totalLotes}
           </Link>

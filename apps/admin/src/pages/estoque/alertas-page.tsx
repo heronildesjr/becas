@@ -93,7 +93,7 @@ export function AlertasPage() {
           id={`minimo-${a.variante.id}`}
           type="button"
           variant="link"
-          className="h-auto p-0 tabular-nums"
+          className="h-auto min-h-6 min-w-6 p-0 tabular-nums pointer-coarse:min-h-10 pointer-coarse:min-w-10"
           aria-label={`Mínimo ${a.minimo}. Definir o mínimo de ${a.variante.rotulo}`}
           onClick={() => definirMinimo(a)}
         >
