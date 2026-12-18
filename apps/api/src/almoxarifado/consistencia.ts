@@ -9,6 +9,7 @@ import {
   type MovimentoDoLivro,
   type ParametrosMovimento,
 } from '@becas/shared'
+import type { PrismaClient } from '../generated/prisma/client'
 import type { Db } from './mapeadores'
 
 export interface Divergencia {
@@ -24,6 +25,21 @@ export interface Divergencia {
 export interface ResultadoConsistencia {
   ok: boolean
   divergencias: Divergencia[]
+}
+
+/**
+ * Roda `verificarConsistencia` numa foto única do banco: transação `RepeatableRead` somente leitura.
+ * Sem isso, cada leitura veria um instante diferente e um movimento gravado no meio da conferência
+ * viraria divergência falsa. Serve a quem confere um banco que continua recebendo movimentos.
+ */
+export function verificarConsistenciaEmFoto(prisma: PrismaClient): Promise<ResultadoConsistencia> {
+  return prisma.$transaction(
+    async (tx) => {
+      await tx.$executeRaw`SET TRANSACTION READ ONLY`
+      return verificarConsistencia(tx)
+    },
+    { isolationLevel: 'RepeatableRead', timeout: 120_000, maxWait: 10_000 },
+  )
 }
 
 /**

@@ -12,7 +12,10 @@ import {
   type TipoMovimentoManual,
 } from '@becas/shared'
 import { AlmoxarifadoService } from '../src/almoxarifado/almoxarifado.service'
-import { verificarConsistencia } from '../src/almoxarifado/consistencia'
+import {
+  verificarConsistencia,
+  verificarConsistenciaEmFoto,
+} from '../src/almoxarifado/consistencia'
 import { PrismaService } from '../src/prisma/prisma.service'
 import { criarCenario, darEntrada, mover, type Cenario } from './almoxarifado-util'
 import { criarApp } from './helpers'
@@ -209,6 +212,11 @@ describe('almoxarifado: consistência movimentos x projeção', () => {
       const r = await verificar()
       expect(r, `depois do passo ${i + 1}`).toEqual({ ok: true, divergencias: [] })
     }
+  })
+
+  it('a conferência em foto única (RepeatableRead, somente leitura) fecha igual', async () => {
+    await darEntrada(app, c, { varianteId: c.unitaria, localId: c.salaA, qtd: 2 })
+    expect(await verificarConsistenciaEmFoto(prisma())).toEqual({ ok: true, divergencias: [] })
   })
 
   describe('adulteração por SQL cru: a verificação acusa exatamente o campo adulterado', () => {

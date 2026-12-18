@@ -1,5 +1,5 @@
 import { PrismaPg } from '@prisma/adapter-pg'
-import { verificarConsistencia } from '../src/almoxarifado/consistencia'
+import { verificarConsistenciaEmFoto } from '../src/almoxarifado/consistencia'
 import { PrismaClient } from '../src/generated/prisma/client'
 
 try {
@@ -18,7 +18,7 @@ async function principal(): Promise<void> {
       prisma.unidade.count(),
       prisma.movimento.count(),
     ])
-    const resultado = await verificarConsistencia(prisma)
+    const resultado = await verificarConsistenciaEmFoto(prisma)
     if (resultado.ok) {
       console.log(
         `Estoque consistente: ${unidades} unidades e ${movimentos} movimentos conferidos.`,
