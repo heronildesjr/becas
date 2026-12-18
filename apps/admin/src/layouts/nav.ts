@@ -136,6 +136,7 @@ export const SECOES_NAV: readonly SecaoNav[] = [
         label: 'Alertas',
         icon: BellRing,
         papeis: PERMISSOES_ESTOQUE.lerAlertas,
+        contador: 'alertas',
       },
     ],
   },

@@ -75,14 +75,14 @@ describe('filtrarPorPapel', () => {
     expect(rotasDe('ATENDENTE')).toHaveLength(10)
   })
 
-  it('só Reavaliação leva contador, e o atendente nem enxerga o item', () => {
+  it('só Reavaliação e Alertas levam contador, e o atendente não enxerga nenhum dos dois', () => {
     const comContador = (papel: 'ADMIN' | 'ALMOXARIFE' | 'ATENDENTE') =>
       filtrarPorPapel(SECOES_NAV, papel)
         .flatMap((s) => s.itens)
         .filter((i) => i.contador !== undefined)
         .map((i) => i.to)
-    expect(comContador('ADMIN')).toEqual(['/almoxarifado/reavaliacao'])
-    expect(comContador('ALMOXARIFE')).toEqual(['/almoxarifado/reavaliacao'])
+    expect(comContador('ADMIN')).toEqual(['/almoxarifado/reavaliacao', '/estoque/alertas'])
+    expect(comContador('ALMOXARIFE')).toEqual(['/almoxarifado/reavaliacao', '/estoque/alertas'])
     expect(comContador('ATENDENTE')).toEqual([])
   })
 

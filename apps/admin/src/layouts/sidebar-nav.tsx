@@ -13,6 +13,7 @@ import {
 // caminhos diretos (não o barrel): o shell não deve puxar telas e etiquetas para o chunk de entrada
 import { useResumoAlmoxarifado } from '@/features/almoxarifado/api/resumo.api'
 import { contagemCurta, nomeDoItemComContagem } from '@/features/almoxarifado/lib/contador-menu'
+import { useResumoEstoque } from '@/features/estoque/api/painel.api'
 import { deveRecolherGrupos, grupoDaRota, itemDaRota, type ItemNav, type SecaoNav } from './nav'
 
 const CLASSE_ITEM =
@@ -87,10 +88,15 @@ export function SidebarNav({ secoes, recolhida, onNavegar }: Props) {
   }
 
   const recolherGrupos = deveRecolherGrupos(secoes)
-  const temContador = secoes.some((secao) => secao.itens.some((i) => i.contador !== undefined))
-  const resumo = useResumoAlmoxarifado({ enabled: temContador })
-  const contagemDe = (item: ItemNav): number | undefined =>
-    item.contador === 'reavaliacoes' ? resumo.data?.reavaliacoesPendentes : undefined
+  const temContador = (tipo: ItemNav['contador']) =>
+    secoes.some((secao) => secao.itens.some((i) => i.contador === tipo))
+  const resumo = useResumoAlmoxarifado({ enabled: temContador('reavaliacoes') })
+  const resumoEstoque = useResumoEstoque({ enabled: temContador('alertas') })
+  const contagemDe = (item: ItemNav): number | undefined => {
+    if (item.contador === 'reavaliacoes') return resumo.data?.reavaliacoesPendentes
+    if (item.contador === 'alertas') return resumoEstoque.data?.abaixoDoMinimo
+    return undefined
+  }
   const aberto = (chave: string) => ajustes[chave] ?? (!recolherGrupos || chave === grupoAtual)
 
   return (
