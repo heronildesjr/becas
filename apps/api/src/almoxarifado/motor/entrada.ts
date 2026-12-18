@@ -34,7 +34,11 @@ export async function executarEntrada(
   contexto: Contexto,
 ): Promise<Resultado> {
   const falhas = new Falhas()
-  const fatos = await carregarFatos(tx, [...new Set(itens.map((i) => i.varianteId))])
+  const fatos = await carregarFatos(
+    tx,
+    [...new Set(itens.map((i) => i.varianteId))],
+    itens.map((i) => i.localId),
+  )
 
   const planejados: ItemPlanejadoDeEntrada[] = []
   let totalUnidades = 0
@@ -163,7 +167,10 @@ async function conferirCodigos(
   }
 }
 
-/** Correção de baixa: a baixa existe, é da mesma variante e ainda não foi corrigida. */
+/**
+ * Correção de baixa: a baixa existe, é da mesma variante, ainda não foi corrigida e a quantidade não
+ * passa da que foi baixada (em unidade, a schema do shared já exige 1).
+ */
 async function conferirCorrecoes(
   tx: Db,
   planejados: ItemPlanejadoDeEntrada[],
@@ -177,7 +184,7 @@ async function conferirCorrecoes(
   const [baixas, jaCorrigidas] = await Promise.all([
     tx.movimento.findMany({
       where: { id: { in: ids }, tipo: 'BAIXA' },
-      select: { id: true, varianteId: true },
+      select: { id: true, varianteId: true, qtd: true },
     }),
     tx.movimento.findMany({
       where: { origemRef: { in: ids.map(refDeCorrecao) }, tipo: 'ENTRADA_LEGADO' },
@@ -197,6 +204,11 @@ async function conferirCorrecoes(
       falhas.invalido(path, 'A baixa é de outra variante.')
     } else if (corrigidas.has(refDeCorrecao(baixaId)) || vistas.has(baixaId)) {
       falhas.conflitante(path, 'Esta baixa já foi corrigida por uma entrada.')
+    } else if (p.item.qtd > baixa.qtd) {
+      falhas.conflitante(
+        `${p.caminho}.qtd`,
+        `A baixa foi de ${baixa.qtd} ${baixa.qtd === 1 ? 'peça' : 'peças'}: a correção não pode passar disso.`,
+      )
     }
     vistas.add(baixaId)
   }

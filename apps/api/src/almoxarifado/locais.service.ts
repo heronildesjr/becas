@@ -172,7 +172,7 @@ export class LocaisService {
 
   async atualizar(id: string, entrada: AtualizarLocalInput): Promise<Local> {
     try {
-      return await transacionarSerializavel(
+      const { gravado, todos } = await transacionarSerializavel(
         this.prisma,
         async (tx) => {
           const linhas = await tx.local.findMany({ select: SELECAO_LOCAL })
@@ -230,15 +230,17 @@ export class LocaisService {
             },
             select: SELECAO_LOCAL,
           })
-          const todos = linhas.map((l) => (l.id === id ? gravado : l))
-          return localParaApi(
-            gravado,
-            new Map(todos.map((l) => [l.id, l])),
-            mapaDeNos(todos),
-            await contagensPorLocal(tx),
-          )
+          return { gravado, todos: linhas.map((l) => (l.id === id ? gravado : l)) }
         },
         { tentativas: 4 },
+      )
+      // as contagens (unidades e saldos) são lidas depois do commit: dentro da transação serializável
+      // criariam dependência de leitura com cada movimento do estoque
+      return localParaApi(
+        gravado,
+        new Map(todos.map((l) => [l.id, l])),
+        mapaDeNos(todos),
+        await contagensPorLocal(this.prisma),
       )
     } catch (erro) {
       if (ehUnicidade(erro)) throw nomeRepetido()

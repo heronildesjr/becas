@@ -45,7 +45,10 @@ export const loteItemEntradaSchema = z
         error: `No máximo ${MAX_UNIDADES_POR_ITEM} códigos por item`,
       })
       .nullable(),
-    /** Só em lote de acervo: o movimento de baixa que esta entrada corrige. */
+    /**
+     * Só em lote de acervo: o movimento de baixa que esta entrada corrige. Cada baixa só é corrigida
+     * uma vez. Em peça por quantidade, `qtd` vai de 1 até a quantidade da baixa.
+     */
     corrigeBaixaId: z.uuid({ error: 'Baixa inválida' }).nullable(),
   })
   .superRefine((item, ctx) => {
@@ -67,10 +70,12 @@ export const loteItemEntradaSchema = z
       }
       vistos.add(codigo)
     })
-    if (item.corrigeBaixaId !== null && item.qtd !== 1) {
+    // peça por unidade: uma baixa é de uma peça, a correção também. Por quantidade, de 1 até a
+    // quantidade da baixa (a conferência com a baixa é do motor)
+    if (item.corrigeBaixaId !== null && item.rastreioEsperado === 'UNITARIO' && item.qtd !== 1) {
       ctx.addIssue({
         code: 'custom',
-        message: 'A correção de baixa vale para uma peça por vez',
+        message: 'A correção de baixa de uma peça com etiqueta vale para uma peça por vez',
         path: ['qtd'],
       })
     }

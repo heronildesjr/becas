@@ -123,6 +123,24 @@ function idsDasVariantes(
   return [...ids]
 }
 
+/** Locais citados pelos alvos: o de origem, o de destino e o atual de cada unidade. */
+function idsDosLocais(
+  alvos: Alvo[],
+  unidades: ReadonlyMap<string, { localId: string | null }>,
+): string[] {
+  const ids: string[] = []
+  const somar = (id: string | null | undefined): void => {
+    if (id !== null && id !== undefined) ids.push(id)
+  }
+  for (const a of alvos) {
+    somar(a.pedido.parametros.localParaId)
+    if (a.tipo === 'unidade') somar(unidades.get(a.unidadeId)?.localId)
+    else if (a.tipo === 'saldo') somar(a.alvo.localDeId)
+    else somar(a.sobra.localParaId)
+  }
+  return ids
+}
+
 /** Fotos: só em tipo que aceita, enviadas por quem movimenta e ainda não ligadas a movimento. */
 async function conferirFotos(
   tx: Db,
@@ -195,7 +213,11 @@ export async function executarOperacao(
 
   // 1 e 2: unidades travadas em ordem de id; depois os fatos do catálogo e dos locais
   const unidades = await travarUnidades(tx, idsDasUnidades(alvos))
-  const fatos = await carregarFatos(tx, idsDasVariantes(alvos, unidades))
+  const fatos = await carregarFatos(
+    tx,
+    idsDasVariantes(alvos, unidades),
+    idsDosLocais(alvos, unidades),
+  )
 
   // 3: conferência de cada alvo
   const passos: Passo[] = []

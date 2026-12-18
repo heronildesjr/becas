@@ -1,6 +1,12 @@
 import { Prisma } from '../../generated/prisma/client'
 import type { Condicao, Rastreio, StatusUnidade } from '@becas/shared'
-import { chaveFora, chaveSaldo, statusTemLocal } from '@becas/shared'
+import {
+  STATUS_UNIDADE,
+  chaveFora,
+  chaveSaldo,
+  indiceCondicao,
+  statusTemLocal,
+} from '@becas/shared'
 import { SELECAO_LOCAL, type Db, type LinhaLocal } from '../mapeadores'
 
 /** Estado de uma unidade lida já com a trava de linha. */
@@ -99,8 +105,32 @@ export async function travarUnidades(db: Db, ids: string[]): Promise<Map<string,
   )
 }
 
-/** Variantes citadas, com o rastreio e se estão ativas. */
-export async function carregarFatos(db: Db, varianteIds: string[]): Promise<Fatos> {
+/** Os locais citados e todos os ancestrais deles: o bastante para o caminho e o "ativo efetivo". */
+async function carregarLocais(db: Db, localIds: string[]): Promise<LinhaLocal[]> {
+  if (localIds.length === 0) return []
+  const ramo = await db.$queryRaw<{ id: string }[]>(
+    Prisma.sql`WITH RECURSIVE ramo AS (
+        SELECT id, pai_id FROM local WHERE id = ANY(${localIds}::uuid[])
+        UNION
+        SELECT l.id, l.pai_id FROM local l JOIN ramo r ON l.id = r.pai_id
+      )
+      SELECT id FROM ramo`,
+  )
+  return db.local.findMany({
+    where: { id: { in: ramo.map((r) => r.id) } },
+    select: SELECAO_LOCAL,
+  })
+}
+
+/**
+ * Variantes citadas (rastreio, se estão ativas) e só os locais citados com seus ancestrais: ler a
+ * árvore inteira em transação serializável criaria dependência com qualquer mudança em outro local.
+ */
+export async function carregarFatos(
+  db: Db,
+  varianteIds: string[],
+  localIds: string[],
+): Promise<Fatos> {
   const [variantes, locais] = await Promise.all([
     varianteIds.length === 0
       ? []
@@ -116,7 +146,7 @@ export async function carregarFatos(db: Db, varianteIds: string[]): Promise<Fato
             },
           },
         }),
-    db.local.findMany({ select: SELECAO_LOCAL }),
+    carregarLocais(db, [...new Set(localIds)]),
   ])
   return {
     variantes: new Map(
@@ -134,6 +164,21 @@ export async function carregarFatos(db: Db, varianteIds: string[]): Promise<Fato
   }
 }
 
+const compararTexto = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
+
+/** Mesma ordem do `ORDER BY` das consultas: condição e status pela ordem do enum, ids como texto. */
+function compararBaldes(a: Balde, b: Balde): number {
+  const porVariante = compararTexto(a.varianteId, b.varianteId)
+  if (porVariante !== 0) return porVariante
+  const porCondicao = indiceCondicao(a.condicao) - indiceCondicao(b.condicao)
+  if (porCondicao !== 0) return porCondicao
+  if (a.tipo === 'saldo' && b.tipo === 'saldo') return compararTexto(a.localId, b.localId)
+  if (a.tipo === 'fora' && b.tipo === 'fora') {
+    return STATUS_UNIDADE.indexOf(a.status) - STATUS_UNIDADE.indexOf(b.status)
+  }
+  return 0
+}
+
 interface SaldoCru {
   variante_id: string
   condicao: Condicao
@@ -149,8 +194,9 @@ interface ForaCru {
 
 /**
  * Garante a linha dos baldes de destino (`INSERT ... ON CONFLICT DO NOTHING`, com `qtd = 0`) e trava
- * todos os baldes citados com `FOR UPDATE`, sempre na mesma ordem: `saldo` (variante, condição, local)
- * e depois `saldo_fora` (variante, condição, status). Devolve a quantidade de cada balde travado;
+ * todos os baldes citados com `FOR UPDATE`. A ordem das travas é a do `ORDER BY` de cada consulta:
+ * primeiro `saldo` (variante, condição na ordem do enum, local) e depois `saldo_fora` (variante,
+ * condição na ordem do enum, status na ordem do enum). Os `INSERT` usam a mesma ordem. Devolve a quantidade de cada balde travado;
  * balde de origem que não existe fica de fora (vale zero).
  */
 export async function travarBaldes(
@@ -160,7 +206,7 @@ export async function travarBaldes(
 ): Promise<Map<string, number>> {
   const ordenar = (baldes: Balde[]): Balde[] => {
     const porChave = new Map(baldes.map((b) => [chaveDoBalde(b), b]))
-    return [...porChave.keys()].sort().flatMap((chave) => porChave.get(chave) ?? [])
+    return [...porChave.values()].sort(compararBaldes)
   }
   const emSaldo = (baldes: Balde[]) =>
     ordenar(baldes).flatMap((b) => (b.tipo === 'saldo' ? [b] : []))

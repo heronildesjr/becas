@@ -6,6 +6,7 @@ import {
   conferirConsistencia,
   criarCenario,
   criarFornecedor,
+  darEntrada,
   estoqueDe,
   mover,
   sessaoDe,
@@ -388,13 +389,59 @@ describe('almoxarifado: lotes de entrada', () => {
       expect(erro(outra.body).details?.[0]?.path).toBe('itens.0.corrigeBaixaId')
     })
 
-    it('só em lote de acervo e só com uma peça por vez', async () => {
+    it('só em lote de acervo e só com uma peça por vez em peça com etiqueta', async () => {
       const { baixaId } = await baixar()
       const emCompra = await criar(lote([item({ qtd: 1, corrigeBaixaId: baixaId })]))
       expect(emCompra.status).toBe(400)
       const varias = await correcao(baixaId, { qtd: 2 })
       expect(varias.status).toBe(400)
       expect(erro(varias.body).details?.[0]?.path).toBe('itens.0.qtd')
+    })
+
+    describe('peça por quantidade', () => {
+      async function baixarQuantidade(qtd: number): Promise<string> {
+        await darEntrada(app, c, { varianteId: c.quantidade, localId: c.salaA, qtd: 10 })
+        await mover(app, c.usuarioId, {
+          tipo: 'BAIXA',
+          unidades: [],
+          saldos: [
+            {
+              varianteId: c.quantidade,
+              condicao: 'NOVA',
+              statusDe: 'DISPONIVEL',
+              localDeId: c.salaA,
+              qtd,
+            },
+          ],
+          motivoBaixa: 'AVARIA',
+          motivo: 'Baixa por engano',
+          fotoIds: [],
+        })
+        return (await prisma().movimento.findFirstOrThrow({ where: { tipo: 'BAIXA' } })).id
+      }
+      const correcaoDeQuantidade = (baixaId: string, qtd: number) =>
+        correcao(baixaId, { varianteId: c.quantidade, qtd })
+
+      it('aceita de 1 até a quantidade da baixa e nunca mais que ela', async () => {
+        const baixaId = await baixarQuantidade(5)
+        const demais = await correcaoDeQuantidade(baixaId, 6)
+        expect(demais.status).toBe(409)
+        expect(erro(demais.body).details?.[0]?.path).toBe('itens.0.qtd')
+        const parcial = await correcaoDeQuantidade(baixaId, 3)
+        expect(parcial.status).toBe(201)
+        const saldo = await prisma().saldo.findFirstOrThrow({
+          where: { varianteId: c.quantidade, condicao: 'USADA' },
+        })
+        expect(saldo.qtd).toBe(3)
+      })
+
+      it('a baixa corrigida pela quantidade inteira também só é corrigida uma vez', async () => {
+        const baixaId = await baixarQuantidade(4)
+        expect((await correcaoDeQuantidade(baixaId, 4)).status).toBe(201)
+        const segunda = await correcaoDeQuantidade(baixaId, 1)
+        expect(segunda.status).toBe(409)
+        expect(erro(segunda.body).details?.[0]?.path).toBe('itens.0.corrigeBaixaId')
+      })
     })
   })
 

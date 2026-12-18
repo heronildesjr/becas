@@ -82,12 +82,19 @@ describe('loteItemEntradaSchema', () => {
     expect(loteItemEntradaSchema.safeParse(item({ codigos, qtd: 501 })).success).toBe(false)
   })
 
-  it('correção de baixa vale para uma peça só', () => {
+  it('correção de baixa de peça com etiqueta vale para uma peça só', () => {
     expect(loteItemEntradaSchema.safeParse(item({ corrigeBaixaId: BAIXA, qtd: 1 })).success).toBe(
       true,
     )
     const r = loteItemEntradaSchema.safeParse(item({ corrigeBaixaId: BAIXA, qtd: 2 }))
     expect(caminhos(r)).toEqual(['qtd'])
+  })
+
+  it('correção de baixa de peça por quantidade aceita mais de uma (o teto é a baixa, no motor)', () => {
+    const r = loteItemEntradaSchema.safeParse(
+      item({ corrigeBaixaId: BAIXA, qtd: 3, rastreioEsperado: 'QUANTIDADE' }),
+    )
+    expect(r.success).toBe(true)
   })
 })
 
