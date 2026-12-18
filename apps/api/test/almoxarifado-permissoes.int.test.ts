@@ -5,8 +5,8 @@ import {
   type PermissaoAlmoxarifado,
 } from '@becas/shared'
 import request from 'supertest'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { sessaoDe } from './almoxarifado-util'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { conferirConsistencia, sessaoDe } from './almoxarifado-util'
 import { criarApp } from './helpers'
 
 type Metodo = 'get' | 'post' | 'patch'
@@ -40,6 +40,9 @@ describe('almoxarifado: permissões por papel', () => {
 
   beforeAll(async () => {
     app = await criarApp()
+  })
+  afterEach(async () => {
+    await conferirConsistencia(app)
   })
   beforeEach(async () => {
     for (const papel of PAPEIS) tokens.set(papel, await sessaoDe(app, papel))

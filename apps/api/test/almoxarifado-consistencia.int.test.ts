@@ -353,6 +353,27 @@ describe('almoxarifado: consistência movimentos x projeção', () => {
       ])
     })
 
+    it('movimento que a tabela de transições não aceita acusa o campo regra', async () => {
+      const r = await adulterar((tx) =>
+        tx.$executeRawUnsafe(
+          `UPDATE movimento SET tipo = 'TRANSFERENCIA_LOCAL' WHERE tipo = 'SAIDA' AND unidade_id IS NULL`,
+        ),
+      )
+      expect(r.ok).toBe(false)
+      expect(r.divergencias.map((d) => d.campo)).toEqual(['regra'])
+      expect(r.divergencias[0]?.projecao).toBe('TRANSFERENCIA_LOCAL')
+    })
+
+    it('movimento de outra variante que a da unidade acusa varianteId', async () => {
+      const r = await adulterar((tx) =>
+        tx.$executeRawUnsafe(
+          `UPDATE movimento SET variante_id = '${c.quantidadeB}' WHERE tipo = 'ENTRADA_COMPRA' AND unidade_id IS NOT NULL`,
+        ),
+      )
+      expect(r.ok).toBe(false)
+      expect(r.divergencias.map((d) => d.campo)).toContain('varianteId')
+    })
+
     it('movimento que o livro não explica (origem diferente do estado anterior)', async () => {
       const r = await adulterar((tx) =>
         tx.$executeRawUnsafe(

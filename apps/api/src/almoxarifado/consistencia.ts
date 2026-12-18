@@ -1,16 +1,21 @@
 import {
+  calcularTransicao,
   chaveFora,
   chaveSaldo,
   reconstruirSaldos,
   reconstruirUnidade,
+  type EstadoPeca,
+  type MotivoBaixa,
   type MovimentoDoLivro,
+  type ParametrosMovimento,
 } from '@becas/shared'
 import type { Db } from './mapeadores'
 
 export interface Divergencia {
   /** O que diverge: `unidade B0000001`, `saldo <variante|condição|local>`, `movimento 12`. */
   alvo: string
-  /** O campo: `condicao`, `status`, `localId`, `usos`, `usosNaUltimaAvaliacao`, `qtd`, `historia`, `rastreio`. */
+  /** O campo: `condicao`, `status`, `localId`, `usos`, `usosNaUltimaAvaliacao`, `qtd`, `historia`, `rastreio`,
+   * `varianteId` (movimento de outra variante que a da unidade) e `regra` (movimento que a tabela de transições não aceita). */
   campo: string
   projecao: string | number | null
   reconstruido: string | number | null
@@ -41,6 +46,7 @@ export async function verificarConsistencia(db: Db): Promise<ResultadoConsistenc
         statusPara: true,
         localDeId: true,
         localParaId: true,
+        motivoBaixa: true,
       },
     }),
     db.unidade.findMany({
@@ -62,6 +68,8 @@ export async function verificarConsistencia(db: Db): Promise<ResultadoConsistenc
     }),
   ])
   const livro: MovimentoDoLivro[] = linhas
+  const varianteDaUnidade = new Map(unidades.map((u) => [u.id, u.varianteId]))
+  const motivoBaixaDe = new Map(linhas.map((l) => [l.seq, l.motivoBaixa]))
   const divergencias: Divergencia[] = []
   const rastreioDe = new Map(variantes.map((v) => [v.id, v.modelo.tipoPeca.rastreio]))
 
@@ -73,6 +81,28 @@ export async function verificarConsistencia(db: Db): Promise<ResultadoConsistenc
       else lista.push(m)
     }
     const rastreio = rastreioDe.get(m.varianteId)
+    if (m.unidadeId !== null) {
+      const varianteDaPeca = varianteDaUnidade.get(m.unidadeId)
+      if (varianteDaPeca !== undefined && varianteDaPeca !== m.varianteId) {
+        divergencias.push({
+          alvo: `movimento ${m.seq}`,
+          campo: 'varianteId',
+          projecao: varianteDaPeca,
+          reconstruido: m.varianteId,
+        })
+      }
+    }
+    if (rastreio !== undefined) {
+      const falha = violaTransicao(m, motivoBaixaDe.get(m.seq) ?? null, rastreio)
+      if (falha !== null) {
+        divergencias.push({
+          alvo: `movimento ${m.seq}`,
+          campo: 'regra',
+          projecao: m.tipo,
+          reconstruido: falha,
+        })
+      }
+    }
     if (m.unidadeId !== null && rastreio !== 'UNITARIO') {
       divergencias.push({
         alvo: `movimento ${m.seq}`,
@@ -137,6 +167,37 @@ export async function verificarConsistencia(db: Db): Promise<ResultadoConsistenc
   )
 
   return { ok: divergencias.length === 0, divergencias }
+}
+
+/**
+ * Repassa o movimento gravado pela tabela de transições do shared: devolve o motivo se a tabela não
+ * o aceitaria (ou se levaria a outro estado de destino), ou `null` se está de acordo.
+ */
+function violaTransicao(
+  m: MovimentoDoLivro,
+  motivoBaixa: MotivoBaixa | null,
+  rastreio: 'UNITARIO' | 'QUANTIDADE',
+): string | null {
+  const de: EstadoPeca | null =
+    m.statusDe === null || m.condicaoDe === null
+      ? null
+      : { condicao: m.condicaoDe, status: m.statusDe, localId: m.localDeId }
+  const parametros: ParametrosMovimento = {
+    destino: m.statusPara,
+    localParaId: m.localParaId,
+    condicaoPara: m.condicaoPara,
+    ...(motivoBaixa === null ? {} : { motivoBaixa }),
+  }
+  const r = calcularTransicao(m.tipo, de, parametros, rastreio)
+  if (!r.ok) return r.mensagem
+  if (
+    r.para.condicao !== m.condicaoPara ||
+    r.para.status !== m.statusPara ||
+    r.para.localId !== m.localParaId
+  ) {
+    return 'o destino gravado difere do que a tabela de transições calcula'
+  }
+  return null
 }
 
 /** Só baldes com `qtd > 0` entram: o reconstruído omite os zerados. */
