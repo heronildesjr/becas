@@ -1,6 +1,8 @@
+import type { ReactElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
-import { SITUACOES_ITEM, ROTULO_SITUACAO_ITEM, type ItemContagem } from '@becas/shared'
+import type { ItemContagem } from '@becas/shared'
 import { ItemDivergente, ResumoDasSituacoes } from './divergencias'
 
 function item(parcial: Partial<ItemContagem>): ItemContagem {
@@ -25,14 +27,12 @@ function item(parcial: Partial<ItemContagem>): ItemContagem {
   }
 }
 
-describe('ItemDivergente', () => {
-  it.each(SITUACOES_ITEM)('a situação %s aparece em texto, não só por cor', (situacao) => {
-    const html = renderToStaticMarkup(<ItemDivergente item={item({ situacao })} />)
-    expect(html).toContain(`>${ROTULO_SITUACAO_ITEM[situacao]}<`)
-  })
+const html = (elemento: ReactElement) =>
+  renderToStaticMarkup(<MemoryRouter>{elemento}</MemoryRouter>)
 
-  it('mostra código, variante, local, números e a explicação gravada', () => {
-    const html = renderToStaticMarkup(
+describe('ItemDivergente', () => {
+  it('peça com etiqueta: código com link para a ficha, locais e explicação, sem números', () => {
+    const saida = html(
       <ItemDivergente
         item={item({
           situacao: 'PENDENCIA',
@@ -43,23 +43,42 @@ describe('ItemDivergente', () => {
         })}
       />,
     )
-    expect(html).toContain('BC-0007')
-    expect(html).toContain('Beca tradicional M Preto')
-    expect(html).toContain('No sistema: Sala &gt; Arara A. Lida em: Sala &gt; Arara B')
-    expect(html).toContain('No sistema 0 · Contadas 1 · Diferença +1')
-    expect(html).toContain('registre o retorno pela Movimentação')
+    expect(saida).toContain('href="/almoxarifado/unidades/u1"')
+    expect(saida).toContain('BC-0007')
+    expect(saida).toContain('Beca tradicional M Preto')
+    expect(saida).toContain('Sistema: Sala &gt; Arara A → Contada: Sala &gt; Arara B')
+    expect(saida).not.toContain('Contadas')
+    expect(saida).toContain('registre o retorno pela Movimentação')
+    // a situação é o título do grupo, não se repete na linha
+    expect(saida).not.toContain('>Pendência<')
+  })
+
+  it('grupo por quantidade mostra os números', () => {
+    const saida = html(
+      <ItemDivergente
+        item={item({
+          unidade: null,
+          rastreio: 'QUANTIDADE',
+          situacao: 'FALTA',
+          qtdSistema: 8,
+          qtdContada: 6,
+          divergencia: -2,
+        })}
+      />,
+    )
+    expect(saida).toContain('No sistema 8 · Contadas 6 · Diferença -2')
   })
 
   it('na cega aberta (sem situação, sem número do sistema) não inventa nada', () => {
-    const html = renderToStaticMarkup(<ItemDivergente item={item({})} />)
-    expect(html).not.toContain('No sistema')
-    expect(html).not.toContain('Diferença')
+    const saida = html(<ItemDivergente item={item({ unidade: null, rastreio: 'QUANTIDADE' })} />)
+    expect(saida).not.toContain('No sistema')
+    expect(saida).not.toContain('Diferença')
   })
 })
 
 describe('ResumoDasSituacoes', () => {
   it('lista cada grupo com o número escrito e o Confere por último', () => {
-    const html = renderToStaticMarkup(
+    const saida = html(
       <ResumoDasSituacoes
         grupos={[
           { situacao: 'FALTA', rotulo: 'Falta', total: 2 },
@@ -68,8 +87,8 @@ describe('ResumoDasSituacoes', () => {
         confere={10}
       />,
     )
-    expect(html).toContain('Falta: 2')
-    expect(html).toContain('Local diferente: 1')
-    expect(html.indexOf('Confere: 10')).toBeGreaterThan(html.indexOf('Local diferente'))
+    expect(saida).toMatch(/Falta: <span[^>]*>2</)
+    expect(saida).toMatch(/Local diferente: <span[^>]*>1</)
+    expect(saida.indexOf('Confere: 10')).toBeGreaterThan(saida.indexOf('Local diferente'))
   })
 })

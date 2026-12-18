@@ -29,6 +29,18 @@ export const DESCRICAO_DO_GRUPO: Record<SituacaoItem, string> = {
   OK: 'Confere com o sistema.',
 }
 
+/** Na contagem aprovada o ajuste já aconteceu: o mesmo texto no passado (F3-INVENTARIO-14). */
+export const DESCRICAO_DO_GRUPO_APROVADA: Record<SituacaoItem, string> = {
+  FALTA:
+    'O sistema tinha e a contagem não achou. Na aprovação, a peça com etiqueta foi para extraviada e o saldo por quantidade diminuiu.',
+  SOBRA:
+    'A contagem achou mais do que o sistema tinha. Na aprovação, a peça extraviada voltou e o saldo por quantidade aumentou.',
+  LOCAL: 'Peça achada em outro local. Na aprovação foi transferida para o local onde foi lida.',
+  ALTERADO: 'Teve movimento depois de contada: ficou fora do ajuste.',
+  PENDENCIA: 'Precisava de uma ação fora da contagem: ficou fora do ajuste.',
+  OK: 'Conferiu com o sistema.',
+}
+
 export interface GrupoDeDivergencia {
   situacao: SituacaoItem
   rotulo: string
@@ -114,11 +126,13 @@ export function numerosDoItem(item: ItemContagem): string {
   return partes.join(' · ')
 }
 
-/** "Sala > Arara A para Sala > Arara B" quando o local contado difere do sistema. */
+/**
+ * "Sistema: Sala > Arara A → Contada: Sala > Arara B" quando a peça foi contada em outro local;
+ * senão, o local só.
+ */
 export function locaisDoItem(item: ItemContagem): string {
   const sistema = item.local?.caminho ?? null
   const contado = item.localContado?.caminho ?? null
-  if (sistema && contado && sistema !== contado)
-    return `No sistema: ${sistema}. Lida em: ${contado}`
+  if (sistema && contado && sistema !== contado) return `Sistema: ${sistema} → Contada: ${contado}`
   return contado ?? sistema ?? '-'
 }

@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import { ROTULO_SITUACAO_ITEM, type Contagem, type ItemContagem } from '@becas/shared'
-import { Badge, Button, EmptyState, ErroCarga, ExportarCsvButton, Skeleton } from '@becas/ui'
+import { Link } from 'react-router'
+import { Button, EmptyState, ErroCarga, ExportarCsvButton, Skeleton } from '@becas/ui'
 import { CondicaoBadge, pluralizar } from '@/features/almoxarifado'
 import { baixarRelatorioDaContagem, useItensContagem } from '../api/contagens.api'
 import { motivoSemDivergencias } from '../lib/acoes-contagem'
 import {
   DESCRICAO_DO_GRUPO,
+  DESCRICAO_DO_GRUPO_APROVADA,
   gruposDoResumo,
   locaisDoItem,
   nomeDoItem,
@@ -15,28 +17,45 @@ import {
 
 const TAMANHO_DA_PAGINA = 20
 
-/** Uma linha divergente: nome, situação em texto, condição, locais, números e a explicação. */
+/**
+ * Uma linha do grupo: nome (o código leva à ficha da peça), condição, onde o sistema tinha e onde
+ * foi contada, os números (só no grupo por quantidade: na peça com etiqueta são sempre 0 ou 1) e a
+ * explicação. A situação já é o título do grupo (F3-INVENTARIO-12).
+ */
 export function ItemDivergente({ item }: { item: ItemContagem }) {
+  const numeros = item.unidade ? null : numerosDoItem(item)
   return (
-    <li className="space-y-1 p-3 text-sm">
+    <li className="space-y-1 py-3 text-sm">
       <div className="flex flex-wrap items-center gap-2">
-        <span className={item.unidade ? 'font-mono font-medium' : 'font-medium break-words'}>
-          {nomeDoItem(item)}
-        </span>
-        {item.situacao !== undefined && (
-          <Badge variant="outline">{ROTULO_SITUACAO_ITEM[item.situacao]}</Badge>
+        {item.unidade ? (
+          <Link
+            to={`/almoxarifado/unidades/${item.unidade.id}`}
+            className="font-mono font-medium underline-offset-4 hover:underline"
+          >
+            {item.unidade.codigo}
+          </Link>
+        ) : (
+          <span className="font-medium break-words">{nomeDoItem(item)}</span>
         )}
         <CondicaoBadge condicao={item.condicao} />
       </div>
       {item.unidade && <p className="text-xs text-muted-foreground">{item.variante.rotulo}</p>}
       <p className="text-xs break-words text-muted-foreground">{locaisDoItem(item)}</p>
-      <p className="text-xs tabular-nums">{numerosDoItem(item)}</p>
+      {numeros && <p className="text-xs tabular-nums">{numeros}</p>}
       {item.texto && <p className="text-xs text-pretty">{item.texto}</p>}
     </li>
   )
 }
 
-function Grupo({ contagemId, grupo }: { contagemId: string; grupo: GrupoDeDivergencia }) {
+function Grupo({
+  contagemId,
+  grupo,
+  aprovada,
+}: {
+  contagemId: string
+  grupo: GrupoDeDivergencia
+  aprovada: boolean
+}) {
   const [pagina, setPagina] = useState(1)
   const itens = useItensContagem(contagemId, {
     situacao: grupo.situacao,
@@ -48,11 +67,11 @@ function Grupo({ contagemId, grupo }: { contagemId: string; grupo: GrupoDeDiverg
   return (
     <section aria-labelledby={tituloId} className="space-y-2 rounded-lg border bg-card p-4">
       <div className="space-y-1">
-        <h3 id={tituloId} className="text-sm font-semibold">
+        <h2 id={tituloId} className="text-sm font-semibold">
           {grupo.rotulo} <span className="text-muted-foreground tabular-nums">({grupo.total})</span>
-        </h3>
+        </h2>
         <p className="text-xs text-pretty text-muted-foreground">
-          {DESCRICAO_DO_GRUPO[grupo.situacao]}
+          {(aprovada ? DESCRICAO_DO_GRUPO_APROVADA : DESCRICAO_DO_GRUPO)[grupo.situacao]}
         </p>
       </div>
       {itens.isLoading ? (
@@ -65,7 +84,7 @@ function Grupo({ contagemId, grupo }: { contagemId: string; grupo: GrupoDeDiverg
           onTentar={() => void itens.refetch()}
         />
       ) : (
-        <ul className="divide-y rounded-lg border">
+        <ul className="divide-y">
           {(itens.data?.data ?? []).map((item) => (
             <ItemDivergente key={item.id} item={item} />
           ))}
@@ -111,19 +130,19 @@ export function ResumoDasSituacoes({
   grupos: GrupoDeDivergencia[]
   confere: number
 }) {
+  // texto simples: selo com cara de filtro que não filtra confunde (F3-INVENTARIO-13)
   return (
-    <ul className="flex flex-wrap gap-2 text-sm" aria-label="Itens por situação">
+    <ul
+      className="flex flex-wrap gap-x-4 gap-y-1 text-sm tabular-nums"
+      aria-label="Itens por situação"
+    >
       {grupos.map((g) => (
         <li key={g.situacao}>
-          <Badge variant="outline">
-            {g.rotulo}: {g.total}
-          </Badge>
+          {g.rotulo}: <span className="font-medium">{g.total}</span>
         </li>
       ))}
-      <li>
-        <Badge variant="neutral">
-          {ROTULO_SITUACAO_ITEM.OK}: {confere}
-        </Badge>
+      <li className="text-muted-foreground">
+        {ROTULO_SITUACAO_ITEM.OK}: {confere}
       </li>
     </ul>
   )
@@ -168,7 +187,14 @@ export function Divergencias({ contagem }: { contagem: Contagem }) {
           />
         </div>
       ) : (
-        grupos.map((grupo) => <Grupo key={grupo.situacao} contagemId={contagem.id} grupo={grupo} />)
+        grupos.map((grupo) => (
+          <Grupo
+            key={grupo.situacao}
+            contagemId={contagem.id}
+            grupo={grupo}
+            aprovada={contagem.status === 'APROVADA'}
+          />
+        ))
       )}
     </div>
   )

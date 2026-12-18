@@ -85,7 +85,7 @@ describe('item divergente', () => {
     )
     expect(numerosDoItem(item({ qtdContada: 1, divergencia: 1 }))).toBe('Contadas 1 · Diferença +1')
     expect(locaisDoItem(item({ local: A, localContado: B }))).toBe(
-      'No sistema: Sala > Arara A. Lida em: Sala > Arara B',
+      'Sistema: Sala > Arara A → Contada: Sala > Arara B',
     )
     expect(locaisDoItem(item({ local: A, localContado: A }))).toBe('Sala > Arara A')
     expect(locaisDoItem(item({}))).toBe('-')
