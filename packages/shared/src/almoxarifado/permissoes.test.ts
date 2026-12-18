@@ -27,8 +27,10 @@ describe('permissões do almoxarifado', () => {
   })
 
   it('a descrição dos papéis cita o almoxarifado', () => {
-    expect(DESCRICAO_PAPEL.ADMIN).toBe('Acesso total: usuários, catálogo, almoxarifado e baixas.')
+    expect(DESCRICAO_PAPEL.ADMIN).toContain(
+      'Acesso total: usuários, catálogo, almoxarifado e baixas',
+    )
     expect(DESCRICAO_PAPEL.ALMOXARIFE).toContain('locais e fornecedores')
-    expect(DESCRICAO_PAPEL.ATENDENTE).toBe('Consulta o catálogo, as unidades e os saldos.')
+    expect(DESCRICAO_PAPEL.ATENDENTE).toContain('Consulta o catálogo, as unidades e os saldos')
   })
 })

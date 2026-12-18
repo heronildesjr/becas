@@ -1,5 +1,8 @@
+import { z } from 'zod'
+import { varianteDoEstoqueSchema } from '../almoxarifado/unidade.schemas'
 import { condicaoAtende } from '../catalogo/condicao'
 import type { Condicao } from '../catalogo/enums'
+import { listQuerySchema } from '../comum/listagem'
 import { STATUS_DO_RECORTE, type LinhaEstoque } from './montaveis'
 
 /**
@@ -8,7 +11,8 @@ import { STATUS_DO_RECORTE, type LinhaEstoque } from './montaveis'
  */
 
 export const SITUACOES_MINIMO = ['ZERADO', 'ABAIXO', 'OK'] as const
-export type SituacaoMinimo = (typeof SITUACOES_MINIMO)[number]
+export const situacaoMinimoSchema = z.enum(SITUACOES_MINIMO)
+export type SituacaoMinimo = z.infer<typeof situacaoMinimoSchema>
 
 export const ROTULO_SITUACAO_MINIMO: Record<SituacaoMinimo, string> = {
   ZERADO: 'Zerado',
@@ -46,3 +50,23 @@ export function situacaoDoMinimo(aptas: number, minimo: number): SituacaoMinimo 
 export function faltaParaMinimo(aptas: number, minimo: number): number {
   return Math.max(0, minimo - aptas)
 }
+
+/** Limite do estoque mínimo por variante (o mesmo CHECK do banco). */
+export const MAX_ESTOQUE_MINIMO = 100_000
+
+/** Uma variante abaixo do mínimo (`GET /api/estoque/alertas`). */
+export const alertaMinimoSchema = z.object({
+  variante: varianteDoEstoqueSchema,
+  minimo: z.number().int(),
+  aptasAcervo: z.number().int(),
+  aptasAgora: z.number().int(),
+  /** `minimo - aptasAcervo`. */
+  falta: z.number().int(),
+  situacao: situacaoMinimoSchema,
+})
+export type AlertaMinimo = z.infer<typeof alertaMinimoSchema>
+
+export const listarAlertasQuerySchema = listQuerySchema.extend({
+  tipoPecaId: z.uuid().optional(),
+})
+export type ListarAlertasQuery = z.infer<typeof listarAlertasQuerySchema>

@@ -14,8 +14,8 @@ export const ROTULO_PAPEL: Record<PapelEquipe, string> = {
 
 /** O que cada papel pode fazer; cada fase atualiza o texto. */
 export const DESCRICAO_PAPEL: Record<PapelEquipe, string> = {
-  ADMIN: 'Acesso total: usuários, catálogo, almoxarifado e baixas.',
+  ADMIN: 'Acesso total: usuários, catálogo, almoxarifado e baixas; aprova inventários.',
   ALMOXARIFE:
-    'Dá entrada, movimenta e reavalia peças; cadastra modelos, variantes, locais e fornecedores.',
-  ATENDENTE: 'Consulta o catálogo, as unidades e os saldos.',
+    'Dá entrada, movimenta e reavalia peças; conta inventários; cadastra modelos, variantes, locais e fornecedores.',
+  ATENDENTE: 'Consulta o catálogo, as unidades e os saldos; consulta o painel de estoque.',
 }
