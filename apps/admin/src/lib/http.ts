@@ -151,6 +151,46 @@ async function comSchema<T>(
   return schema.parse(await lerCorpo(resposta))
 }
 
+/**
+ * Nome do arquivo no `Content-Disposition` (`attachment; filename="x.csv"`), com ou sem aspas e
+ * também na forma `filename*=UTF-8''x.csv`. Sem cabeçalho ou sem nome, `null`.
+ */
+export function nomeDoContentDisposition(cabecalho: string | null): string | null {
+  if (!cabecalho) return null
+  const estendido = /filename\*\s*=\s*(?:UTF-8'')?([^;]+)/i.exec(cabecalho)?.[1]
+  if (estendido) {
+    try {
+      return decodeURIComponent(estendido.trim().replace(/^"|"$/g, ''))
+    } catch {
+      // nome mal codificado: tenta a forma simples
+    }
+  }
+  const simples = /filename\s*=\s*("([^"]*)"|[^;]+)/i.exec(cabecalho)
+  const nome = (simples?.[2] ?? simples?.[1] ?? '').trim()
+  return nome === '' ? null : nome
+}
+
+export interface ArquivoBaixado {
+  blob: Blob
+  /** O nome que o servidor sugeriu, quando sugeriu. */
+  nomeArquivo: string | null
+}
+
+/**
+ * Baixa um arquivo da API (CSV de exportação) com o mesmo token e a mesma renovação do resto. Erro
+ * do servidor (o 409 do teto de linhas, por exemplo) vira `ErroApi` com a mensagem dele.
+ */
+export async function baixarArquivo(
+  caminho: string,
+  query?: Opcoes['query'],
+): Promise<ArquivoBaixado> {
+  const resposta = await enviar('GET', caminho, { query })
+  return {
+    blob: await resposta.blob(),
+    nomeArquivo: nomeDoContentDisposition(resposta.headers.get('Content-Disposition')),
+  }
+}
+
 export const http = {
   get: <T>(caminho: string, schema: z.ZodType<T>, query?: Opcoes['query']) =>
     comSchema('GET', caminho, schema, { query }),

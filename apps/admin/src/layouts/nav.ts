@@ -1,7 +1,10 @@
 import {
+  BellRing,
   ClipboardCheck,
+  ClipboardList,
   House,
   Layers,
+  LayoutDashboard,
   PackageCheck,
   PackagePlus,
   QrCode,
@@ -16,7 +19,7 @@ import {
   Warehouse,
   type LucideIcon,
 } from 'lucide-react'
-import { PERMISSOES_ALMOXARIFADO, type PapelEquipe } from '@becas/shared'
+import { PERMISSOES_ALMOXARIFADO, PERMISSOES_ESTOQUE, type PapelEquipe } from '@becas/shared'
 
 export interface ItemNav {
   to: string
@@ -29,7 +32,7 @@ export interface ItemNav {
   /** Outros caminhos que também marcam o item como atual. */
   tambem?: readonly string[]
   /** Contagem que aparece ao lado do rótulo, como texto (não só cor). */
-  contador?: 'reavaliacoes'
+  contador?: 'reavaliacoes' | 'alertas'
 }
 
 export interface SecaoNav {
@@ -109,6 +112,30 @@ export const SECOES_NAV: readonly SecaoNav[] = [
         label: 'Etiquetas',
         icon: QrCode,
         papeis: PERMISSOES_ALMOXARIFADO.operar,
+      },
+    ],
+  },
+  {
+    key: 'estoque',
+    label: 'Estoque',
+    itens: [
+      {
+        to: '/estoque/painel',
+        label: 'Painel de estoque',
+        icon: LayoutDashboard,
+        papeis: PERMISSOES_ESTOQUE.lerPainel,
+      },
+      {
+        to: '/estoque/inventarios',
+        label: 'Inventários',
+        icon: ClipboardList,
+        papeis: PERMISSOES_ESTOQUE.contar,
+      },
+      {
+        to: '/estoque/alertas',
+        label: 'Alertas',
+        icon: BellRing,
+        papeis: PERMISSOES_ESTOQUE.lerAlertas,
       },
     ],
   },

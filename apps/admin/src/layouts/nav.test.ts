@@ -34,27 +34,45 @@ describe('filtrarPorPapel', () => {
     '/almoxarifado/locais',
   ]
 
+  const ESTOQUE_COMPLETO = ['/estoque/painel', '/estoque/inventarios', '/estoque/alertas']
+
   const rotasDe = (papel: 'ADMIN' | 'ALMOXARIFE' | 'ATENDENTE') =>
     filtrarPorPapel(SECOES_NAV, papel).flatMap((s) => s.itens.map((i) => i.to))
 
-  it('ADMIN enxerga 15 itens na ordem: Início, catálogo, almoxarifado e Usuários', () => {
+  it('ADMIN enxerga 18 itens na ordem: Início, catálogo, almoxarifado, estoque e Usuários', () => {
     const itens = rotasDe('ADMIN')
-    expect(itens).toEqual(['/', ...CATALOGO, ...ALMOXARIFADO_COMPLETO, '/usuarios'])
-    expect(itens).toHaveLength(15)
+    expect(itens).toEqual([
+      '/',
+      ...CATALOGO,
+      ...ALMOXARIFADO_COMPLETO,
+      ...ESTOQUE_COMPLETO,
+      '/usuarios',
+    ])
+    expect(itens).toHaveLength(18)
   })
 
-  it('ALMOXARIFE enxerga 14 itens: tudo menos Administração', () => {
+  it('ALMOXARIFE enxerga 17 itens: tudo menos Administração', () => {
     const secoes = filtrarPorPapel(SECOES_NAV, 'ALMOXARIFE')
-    expect(secoes.map((s) => s.key)).toEqual(['geral', 'catalogo', 'almoxarifado'])
-    expect(rotasDe('ALMOXARIFE')).toEqual(['/', ...CATALOGO, ...ALMOXARIFADO_COMPLETO])
-    expect(rotasDe('ALMOXARIFE')).toHaveLength(14)
+    expect(secoes.map((s) => s.key)).toEqual(['geral', 'catalogo', 'almoxarifado', 'estoque'])
+    expect(rotasDe('ALMOXARIFE')).toEqual([
+      '/',
+      ...CATALOGO,
+      ...ALMOXARIFADO_COMPLETO,
+      ...ESTOQUE_COMPLETO,
+    ])
+    expect(rotasDe('ALMOXARIFE')).toHaveLength(17)
   })
 
-  it('ATENDENTE enxerga 9 itens: só leitura do almoxarifado', () => {
+  it('ATENDENTE enxerga 10 itens: leitura do almoxarifado e o painel de estoque', () => {
     const secoes = filtrarPorPapel(SECOES_NAV, 'ATENDENTE')
-    expect(secoes.map((s) => s.key)).toEqual(['geral', 'catalogo', 'almoxarifado'])
-    expect(rotasDe('ATENDENTE')).toEqual(['/', ...CATALOGO, ...ALMOXARIFADO_DO_ATENDENTE])
-    expect(rotasDe('ATENDENTE')).toHaveLength(9)
+    expect(secoes.map((s) => s.key)).toEqual(['geral', 'catalogo', 'almoxarifado', 'estoque'])
+    expect(rotasDe('ATENDENTE')).toEqual([
+      '/',
+      ...CATALOGO,
+      ...ALMOXARIFADO_DO_ATENDENTE,
+      '/estoque/painel',
+    ])
+    expect(rotasDe('ATENDENTE')).toHaveLength(10)
   })
 
   it('só Reavaliação leva contador, e o atendente nem enxerga o item', () => {
@@ -73,18 +91,19 @@ describe('filtrarPorPapel', () => {
     expect(catalogo?.itens.map((i) => i.label).slice(0, 2)).toEqual(['Grades', 'Tipos de peça'])
   })
 
-  it('o grupo Almoxarifado fica entre Catálogo e Administração', () => {
+  it('o grupo Estoque vem depois de Almoxarifado e antes de Administração', () => {
     expect(SECOES_NAV.map((s) => s.key)).toEqual([
       'geral',
       'catalogo',
       'almoxarifado',
+      'estoque',
       'administracao',
     ])
   })
 
   it('não altera a lista original', () => {
     filtrarPorPapel(SECOES_NAV, 'ATENDENTE')
-    expect(SECOES_NAV).toHaveLength(4)
+    expect(SECOES_NAV).toHaveLength(5)
   })
 })
 
@@ -97,6 +116,8 @@ describe('grupoDaRota', () => {
     expect(grupoDaRota(SECOES_NAV, '/catalogo/kits/novo')).toBe('catalogo')
     expect(grupoDaRota(SECOES_NAV, '/almoxarifado/unidades/123')).toBe('almoxarifado')
     expect(grupoDaRota(SECOES_NAV, '/almoxarifado/entradas/nova')).toBe('almoxarifado')
+    expect(grupoDaRota(SECOES_NAV, '/estoque/inventarios/123')).toBe('estoque')
+    expect(grupoDaRota(SECOES_NAV, '/estoque/painel')).toBe('estoque')
   })
 
   it('rota desconhecida não pertence a grupo', () => {

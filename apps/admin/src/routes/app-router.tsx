@@ -1,4 +1,4 @@
-import { ESCRITA_CATALOGO, PERMISSOES_ALMOXARIFADO } from '@becas/shared'
+import { ESCRITA_CATALOGO, PERMISSOES_ALMOXARIFADO, PERMISSOES_ESTOQUE } from '@becas/shared'
 import { FullscreenLoader } from '@becas/ui'
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router'
 import { AppShell } from '@/layouts/app-shell'
@@ -191,6 +191,56 @@ const router = createBrowserRouter([
                           const { EtiquetasPage } =
                             await import('@/pages/almoxarifado/etiquetas-page')
                           return { Component: EtiquetasPage }
+                        },
+                      },
+                    ],
+                  },
+                ],
+              },
+              {
+                path: 'estoque',
+                children: [
+                  { index: true, element: <Navigate to="/estoque/painel" replace /> },
+                  {
+                    element: <RequerPapel papeis={PERMISSOES_ESTOQUE.lerPainel} />,
+                    children: [
+                      {
+                        path: 'painel',
+                        lazy: async () => {
+                          const { PainelPage } = await import('@/pages/estoque/painel-page')
+                          return { Component: PainelPage }
+                        },
+                      },
+                    ],
+                  },
+                  {
+                    element: <RequerPapel papeis={PERMISSOES_ESTOQUE.contar} />,
+                    children: [
+                      {
+                        path: 'inventarios',
+                        lazy: async () => {
+                          const { InventariosPage } =
+                            await import('@/pages/estoque/inventarios-page')
+                          return { Component: InventariosPage }
+                        },
+                      },
+                      {
+                        path: 'inventarios/:id',
+                        lazy: async () => {
+                          const { InventarioPage } = await import('@/pages/estoque/inventario-page')
+                          return { Component: InventarioPage }
+                        },
+                      },
+                    ],
+                  },
+                  {
+                    element: <RequerPapel papeis={PERMISSOES_ESTOQUE.lerAlertas} />,
+                    children: [
+                      {
+                        path: 'alertas',
+                        lazy: async () => {
+                          const { AlertasPage } = await import('@/pages/estoque/alertas-page')
+                          return { Component: AlertasPage }
                         },
                       },
                     ],

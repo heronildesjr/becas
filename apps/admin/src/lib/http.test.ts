@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useSessaoStore } from '@/features/auth/sessao-store'
-import { http } from './http'
+import { baixarArquivo, http, nomeDoContentDisposition } from './http'
 import { ErroApi } from './http-error'
 
 const USUARIO = {
@@ -216,5 +216,79 @@ describe('cliente http', () => {
       expect(falha).toBeInstanceOf(ErroApi)
       expect((falha as ErroApi).details).toEqual([{ path: 'arquivo', message: 'Arquivo vazio' }])
     })
+  })
+})
+
+describe('nomeDoContentDisposition', () => {
+  it('lê o nome com e sem aspas e na forma estendida', () => {
+    expect(nomeDoContentDisposition('attachment; filename="saldos-2026-12-18.csv"')).toBe(
+      'saldos-2026-12-18.csv',
+    )
+    expect(nomeDoContentDisposition('attachment; filename=unidades.csv')).toBe('unidades.csv')
+    expect(nomeDoContentDisposition("attachment; filename*=UTF-8''contagem%204.csv")).toBe(
+      'contagem 4.csv',
+    )
+  })
+
+  it('sem cabeçalho ou sem nome dá nulo', () => {
+    expect(nomeDoContentDisposition(null)).toBeNull()
+    expect(nomeDoContentDisposition('attachment')).toBeNull()
+  })
+})
+
+describe('baixarArquivo', () => {
+  beforeEach(() => {
+    useSessaoStore.setState({ status: 'autenticado', usuario: USUARIO, accessToken: 'token' })
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('manda o token e a query e devolve o arquivo com o nome do servidor', async () => {
+    const fetchMock = vi.fn((_entrada: string | URL | Request, _init?: RequestInit) =>
+      Promise.resolve(
+        new Response('\uFEFFCódigo\r\n', {
+          status: 200,
+          headers: {
+            'Content-Type': 'text/csv; charset=utf-8',
+            'Content-Disposition': 'attachment; filename="unidades-2026-12-18.csv"',
+          },
+        }),
+      ),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    const arquivo = await baixarArquivo('/almoxarifado/unidades/exportar', { status: 'DISPONIVEL' })
+    const [entrada, init] = fetchMock.mock.calls[0] ?? []
+    expect(urlDe(entrada ?? '')).toBe('/api/almoxarifado/unidades/exportar?status=DISPONIVEL')
+    expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer token')
+    expect(arquivo.nomeArquivo).toBe('unidades-2026-12-18.csv')
+    expect(await arquivo.blob.text()).toContain('Código')
+  })
+
+  it('o 409 do teto de linhas vira ErroApi com a mensagem do servidor', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve(
+          json(
+            {
+              statusCode: 409,
+              code: 'CONFLITO',
+              message: 'Mais de 20.000 linhas (20.001): filtre antes de exportar',
+              details: [
+                { path: 'q', message: 'Mais de 20.000 linhas (20.001): filtre antes de exportar' },
+              ],
+            },
+            409,
+          ),
+        ),
+      ),
+    )
+    const falha = await baixarArquivo('/almoxarifado/saldos/exportar').catch((e: unknown) => e)
+    expect(falha).toBeInstanceOf(ErroApi)
+    expect((falha as ErroApi).message).toBe(
+      'Mais de 20.000 linhas (20.001): filtre antes de exportar',
+    )
   })
 })
