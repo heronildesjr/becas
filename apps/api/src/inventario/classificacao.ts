@@ -1,5 +1,6 @@
 import {
   classificarItem,
+  classificarNaoContado,
   itemAlterado,
   marcaDoItem,
   movimentoTocaItem,
@@ -38,6 +39,10 @@ export interface ContagemParaClassificacao {
 }
 
 export interface Classificacao {
+  /**
+   * Situação por item. Item ainda não contado (só na contagem aberta) fica fora do mapa, a não ser
+   * que tenha mexido depois da marca (`ALTERADO`): sem situação e fora do resumo (7b).
+   */
   porItem: Map<string, ItemClassificado>
   /** Locais citados (destinos e baldes) com os ancestrais: nome e ativo efetivo. */
   locais: Map<string, LinhaLocal>
@@ -126,7 +131,12 @@ export async function classificarContagem(
           ? { rastreio: 'QUANTIDADE', qtd: 0 }
           : { rastreio: 'UNITARIO', status: estado.status, localId: estado.localId }
     }
-    porItem.set(item.id, classificarItem(item, atual, { alterado, locaisDoEscopo, locaisInativos }))
+    const contexto = { alterado, locaisDoEscopo, locaisInativos }
+    const classificado =
+      item.qtdContada === null
+        ? classificarNaoContado(atual, contexto)
+        : classificarItem({ ...item, qtdContada: item.qtdContada }, atual, contexto)
+    if (classificado !== null) porItem.set(item.id, classificado)
   })
   return { porItem, locais: porLocal }
 }

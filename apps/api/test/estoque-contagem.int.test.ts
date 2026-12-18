@@ -438,6 +438,47 @@ describe('estoque: contagem de inventário', () => {
     })
   })
 
+  describe('contagem aberta e não cega (7b)', () => {
+    it('item não contado fica sem situação e fora do resumo; mexido depois da marca é ALTERADO', async () => {
+      const contagem = await abrirContagem(rotas, admin, { localId: c.sala, cega: false })
+      const [lida] = c.becasA
+      if (lida === undefined) throw new Error('cenário')
+      await rotas.ler(admin, contagem.id, c.araraA, [await codigoDe(app, lida)])
+      await rotas.contar(admin, contagem.id, [
+        { varianteId: c.faixaAzul, condicao: 'NOVA', localId: c.araraA, qtdContada: 10 },
+      ])
+
+      const resumoZerado = { OK: 0, FALTA: 0, SOBRA: 0, LOCAL: 0, PENDENCIA: 0, ALTERADO: 0 }
+      const detalhe = (await rotas.buscar(admin, contagem.id)).body as Contagem
+      // só a beca lida e o balde contado têm situação: os 4 não lidos e o balde da Arara B não
+      expect(detalhe.resumo).toEqual({ ...resumoZerado, OK: 2 })
+      const itens = await itensDe(rotas, admin, contagem.id)
+      const semSituacao = itens.filter((i) => !('situacao' in i))
+      expect(semSituacao).toHaveLength(5)
+      for (const item of semSituacao) {
+        expect(item.qtdContada).toBeNull()
+        expect(item).not.toHaveProperty('divergencia')
+        expect(item).not.toHaveProperty('texto')
+      }
+      expect(await itensDe(rotas, admin, contagem.id, { situacao: 'PENDENCIA' })).toHaveLength(0)
+
+      // a beca da Arara B (não lida) sai depois da abertura: o retrato dela já não vale
+      await mover(app, c.usuarioId, {
+        tipo: 'SAIDA',
+        unidades: [c.becaB],
+        saldos: [],
+        parametros: { destino: 'EM_USO' },
+        motivo: null,
+        fotoIds: [],
+      })
+      const depois = (await rotas.buscar(admin, contagem.id)).body as Contagem
+      expect(depois.resumo).toEqual({ ...resumoZerado, OK: 2, ALTERADO: 1 })
+      const alterados = await itensDe(rotas, admin, contagem.id, { situacao: 'ALTERADO' })
+      expect(alterados.map((i) => i.unidade?.id)).toEqual([c.becaB])
+      expect(alterados[0]?.texto).toBe('Mudou durante a contagem: recontar')
+    })
+  })
+
   describe('contagem cega (D-092)', () => {
     it('aberta e cega esconde os números do sistema para ADMIN e ALMOXARIFE', async () => {
       const contagem = await abrirContagem(rotas, almoxarife, { localId: c.sala })

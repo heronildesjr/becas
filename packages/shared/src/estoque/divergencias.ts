@@ -103,8 +103,11 @@ export interface ItemParaClassificar extends AlvoDoItem {
   /** Unidade: onde foi lida. Balde: igual ao `localId`. */
   localContadoId: string | null
   qtdSistema: number
-  /** Nulo enquanto não contado. Unidade: 1 lida, 0 não lida. */
-  qtdContada: number | null
+  /**
+   * Item já contado. Unidade: 1 lida, 0 não lida (gravado no encerramento). O item ainda não
+   * contado (só existe com a contagem aberta) vai a `classificarNaoContado`.
+   */
+  qtdContada: number
 }
 
 /** O estado atual da peça, lido na transação da aprovação. */
@@ -155,6 +158,12 @@ function emEstoque(status: StatusUnidade): boolean {
   return status === 'DISPONIVEL' || status === 'SEPARADA'
 }
 
+/** Quantidade atual no sistema: unidade 1 se disponível ou separada, senão 0; balde, a `qtd`. */
+export function qtdSistemaAtual(atual: EstadoAtual): number {
+  if (atual.rastreio === 'QUANTIDADE') return atual.qtd
+  return emEstoque(atual.status) ? 1 : 0
+}
+
 function noEscopo(localId: string | null, contexto: ContextoClassificacao): boolean {
   if (localId === null) return false
   return contexto.locaisDoEscopo === null || contexto.locaisDoEscopo.has(localId)
@@ -197,11 +206,6 @@ function classificarUnidade(
   if (atual.rastreio !== 'UNITARIO') return alterado(0, null)
   const final = emEstoque(atual.status) ? 1 : 0
   if (contexto.alterado) return alterado(final, 1)
-  if (item.qtdContada === null) {
-    return resultado('PENDENCIA', null, final, null, {
-      texto: 'Sem contagem: reabra a contagem e leia de novo',
-    })
-  }
   const divergencia = item.qtdContada - final
 
   if (item.qtdContada === 0) {
@@ -266,10 +270,9 @@ function classificarBalde(
   const final = atual.qtd
   if (contexto.alterado) return alterado(final, 1)
   const local = item.localId
-  if (item.qtdContada === null || local === null) {
-    return resultado('PENDENCIA', null, final, null, {
-      texto: 'Sem contagem: reabra a contagem e conte de novo',
-    })
+  if (local === null) {
+    // fora da tabela: todo balde tem local (CHECK contagem_item_balde_local)
+    return resultado('PENDENCIA', null, final, null, { texto: 'Balde sem local: conte de novo' })
   }
   const divergencia = item.qtdContada - final
   if (divergencia === 0) return resultado('OK', 11, final, 0)
@@ -297,6 +300,19 @@ export function classificarItem(
   const { unidadeId } = item
   if (unidadeId !== null) return classificarUnidade({ ...item, unidadeId }, atual, contexto)
   return classificarBalde(item, atual, contexto)
+}
+
+/**
+ * Item ainda não contado (unidade esperada não lida, balde sem número), que só existe com a
+ * contagem aberta: o encerramento grava o zero. Não tem situação (fica fora do resumo e do filtro)
+ * enquanto nada mexeu nele; se já houve movimento depois da marca, é `ALTERADO`, porque o retrato
+ * dele já não vale e a contagem precisa recontá-lo.
+ */
+export function classificarNaoContado(
+  atual: EstadoAtual,
+  contexto: Pick<ContextoClassificacao, 'alterado'>,
+): ItemClassificado | null {
+  return contexto.alterado ? alterado(qtdSistemaAtual(atual), 1) : null
 }
 
 // Ajuste (§2.5)

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { STATUS_UNIDADE, type StatusUnidade } from '../almoxarifado/enums'
 import {
   classificarItem,
+  classificarNaoContado,
   itemAlterado,
   marcaDoItem,
   mensagemLocalInativo,
@@ -186,9 +187,20 @@ describe('classificarItem: uma linha da tabela do §2.4 por caso', () => {
     expect(encontrado).toMatchObject({ situacao: 'SOBRA', caso: 13, divergencia: 2 })
   })
 
-  it('14: balde sem contagem não gera ação', () => {
-    const r = classificarItem(balde({ qtdContada: null }), saldo(5), contexto())
-    expect(r).toMatchObject({ situacao: 'PENDENCIA', caso: null, acao: null, divergencia: null })
+  it('14: item ainda não contado não tem situação; mexido depois da marca é ALTERADO', () => {
+    expect(classificarNaoContado(saldo(5), contexto())).toBeNull()
+    expect(classificarNaoContado(estadoUnidade('DISPONIVEL'), contexto())).toBeNull()
+    expect(classificarNaoContado(saldo(5), contexto({ alterado: true }))).toMatchObject({
+      situacao: 'ALTERADO',
+      caso: 1,
+      acao: null,
+      divergencia: null,
+      qtdSistemaFinal: 5,
+      texto: 'Mudou durante a contagem: recontar',
+    })
+    expect(
+      classificarNaoContado(estadoUnidade('EM_USO', null), contexto({ alterado: true })),
+    ).toMatchObject({ situacao: 'ALTERADO', qtdSistemaFinal: 0, acao: null })
   })
 
   it('15: sobra ou transferência para local inativo bloqueia', () => {
@@ -280,13 +292,13 @@ describe('classificarItem: fora da tabela nunca gera ação', () => {
 
   function acaoEsperadaUnidade(
     origem: (typeof ORIGENS)[number],
-    contada: number | null,
+    contada: number,
     destino: string | null,
     status: StatusUnidade,
     localAtual: string | null,
     ctx: ContextoClassificacao,
   ): string | null {
-    if (ctx.alterado || contada === null) return null
+    if (ctx.alterado) return null
     const noEscopo =
       localAtual !== null && (ctx.locaisDoEscopo === null || ctx.locaisDoEscopo.has(localAtual))
     if (contada === 0) {
@@ -304,7 +316,7 @@ describe('classificarItem: fora da tabela nunca gera ação', () => {
     let combinacoes = 0
     let comAcao = 0
     for (const origem of ORIGENS)
-      for (const contada of [null, 0, 1])
+      for (const contada of [0, 1])
         for (const destino of LOCAIS)
           for (const status of STATUS_UNIDADE)
             for (const localAtual of LOCAIS)
@@ -339,12 +351,12 @@ describe('classificarItem: fora da tabela nunca gera ação', () => {
                     if (r.caso === null) expect(r.acao).toBeNull()
                     if (alterado) expect(r.situacao).toBe('ALTERADO')
                   }
-    expect(combinacoes).toBe(2 * 3 * 4 * 7 * 4 * 2 * 2 * 2)
+    expect(combinacoes).toBe(2 * 2 * 4 * 7 * 4 * 2 * 2 * 2)
     expect(comAcao).toBeGreaterThan(0)
   })
 
   it('baldes: todas as combinações', () => {
-    for (const contada of [null, 0, 3, 5, 7])
+    for (const contada of [0, 3, 5, 7])
       for (const local of [A, null])
         for (const alterado of BOOLEANOS)
           for (const inativo of BOOLEANOS) {
@@ -358,7 +370,7 @@ describe('classificarItem: fora da tabela nunca gera ação', () => {
               ctx,
             )
             let esperado: string | null = null
-            if (!alterado && contada !== null && local !== null) {
+            if (!alterado && local !== null) {
               if (contada < 5) esperado = 'FALTA_SALDO'
               else if (contada > 5 && !inativo) esperado = 'SOBRA_SALDO'
             }

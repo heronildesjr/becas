@@ -79,6 +79,7 @@ export class AprovacaoService {
         )
         const classificados = itens.map((item) => {
           const c = porItem.get(item.id)
+          // defeito: o encerramento grava a contagem (ou o zero) de todo item
           if (c === undefined) throw new Error(`item ${item.id} sem classificação`)
           return { item, c }
         })
