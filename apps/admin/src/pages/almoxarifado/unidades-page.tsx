@@ -183,12 +183,6 @@ export function UnidadesPage() {
             },
             ...(podeOperar
               ? [
-                  {
-                    tipo: 'extra' as const,
-                    label: `Imprimir a etiqueta de ${u.codigo}`,
-                    icon: Printer,
-                    onClick: () => void navegar(`/almoxarifado/etiquetas?codigos=${u.codigo}`),
-                  },
                   ...acoesDaUnidade(u, usuario?.papel)
                     .filter(
                       (a) => a.tipo === 'TRANSFERENCIA_LOCAL' || a.tipo === 'MUDANCA_CONDICAO',
@@ -199,6 +193,17 @@ export function UnidadesPage() {
                       icon: a.tipo === 'TRANSFERENCIA_LOCAL' ? ArrowLeftRight : ClipboardCheck,
                       onClick: () => abrir(a.tipo, u),
                     })),
+                  ...(u.status === 'BAIXADA'
+                    ? []
+                    : [
+                        {
+                          tipo: 'extra' as const,
+                          label: `Imprimir a etiqueta de ${u.codigo}`,
+                          icon: Printer,
+                          onClick: () =>
+                            void navegar(`/almoxarifado/etiquetas?codigos=${u.codigo}`),
+                        },
+                      ]),
                 ]
               : []),
           ]}
@@ -229,10 +234,17 @@ export function UnidadesPage() {
           )}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-80 space-y-4 p-4">
+      <PopoverContent
+        align="end"
+        collisionPadding={16}
+        aria-label="Mais filtros"
+        className="w-80 space-y-4 p-4"
+      >
         <div className="space-y-1.5">
-          <Label>Modelo</Label>
+          <Label htmlFor="filtro-modelo">Modelo</Label>
           <FilterSelect
+            id="filtro-modelo"
+            className="w-full"
             placeholder="Modelo"
             value={filtros.modeloId ?? TODOS}
             onChange={(v) => setFilter('modeloId', v === TODOS ? undefined : v)}
@@ -240,8 +252,10 @@ export function UnidadesPage() {
           />
         </div>
         <div className="space-y-1.5">
-          <Label>Tamanho</Label>
+          <Label htmlFor="filtro-tamanho">Tamanho</Label>
           <FilterSelect
+            id="filtro-tamanho"
+            className="w-full"
             placeholder="Tamanho"
             value={filtros.tamanhoId ?? TODOS}
             onChange={(v) => setFilter('tamanhoId', v === TODOS ? undefined : v)}
@@ -249,8 +263,10 @@ export function UnidadesPage() {
           />
         </div>
         <div className="space-y-1.5">
-          <Label>Local</Label>
+          <Label htmlFor="filtro-local">Local</Label>
           <FilterSelect
+            id="filtro-local"
+            className="w-full"
             placeholder="Local"
             value={filtros.localId ?? TODOS}
             onChange={(v) => setFilter('localId', v === TODOS ? undefined : v)}

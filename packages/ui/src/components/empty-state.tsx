@@ -6,12 +6,15 @@ import { cn } from '../lib/utils'
 export function EmptyState({
   icon: Icon,
   title,
+  titleAs: Titulo = 'p',
   description,
   action,
   className,
 }: {
   icon?: LucideIcon
   title: string
+  /** Elemento do título: `h1` quando o estado vazio é a página inteira (ex.: sem acesso). */
+  titleAs?: 'p' | 'h1' | 'h2'
   description?: string
   action?: ReactNode
   className?: string
@@ -29,7 +32,7 @@ export function EmptyState({
         </span>
       )}
       <div className="space-y-1">
-        <p className="font-medium text-foreground">{title}</p>
+        <Titulo className="font-medium text-foreground">{title}</Titulo>
         {description && <p>{description}</p>}
       </div>
       {action}

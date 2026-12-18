@@ -180,11 +180,17 @@ function Seletor({
             disabled={disabled}
             className={cn(
               inputClassName,
-              'flex items-center justify-between gap-2 text-left',
+              // Até duas linhas: no celular o fim do nome (tamanho e cor) não pode sumir.
+              'flex h-auto min-h-8 items-center justify-between gap-2 py-1 text-left pointer-coarse:min-h-10',
               podeLimpar && rotulo !== undefined ? 'pr-14' : 'pr-8',
             )}
           >
-            <span className={cn('truncate', rotulo === undefined && 'text-muted-foreground')}>
+            <span
+              className={cn(
+                'line-clamp-2 text-pretty break-words',
+                rotulo === undefined && 'text-muted-foreground',
+              )}
+            >
               {rotulo ?? placeholder}
             </span>
           </button>

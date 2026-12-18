@@ -46,6 +46,8 @@ export function DateField<T extends FieldValues>({
             ref={field.ref}
             name={field.name}
             type="date"
+            // O seletor de calendário é focado dentro do campo: o anel acompanha o campo todo.
+            className="focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50"
             min={min}
             max={max}
             disabled={disabled}
