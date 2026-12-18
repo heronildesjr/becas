@@ -1,4 +1,4 @@
-import { Boxes, Layers, Target } from 'lucide-react'
+import { Eye, Pencil } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { ROTULO_SITUACAO_MINIMO, type AlertaMinimo } from '@becas/shared'
@@ -12,7 +12,7 @@ import {
   useListQuery,
   type Column,
 } from '@becas/ui'
-import { TODOS, useOpcoesTipos } from '@/features/catalogo'
+import { TODOS, useOpcoesTipos, useTodosTipos } from '@/features/catalogo'
 import { DefinirMinimoDialog, useAlertas, type VarianteComMinimo } from '@/features/estoque'
 
 const FILTROS = ['tipoPecaId'] as const
@@ -28,11 +28,12 @@ function linkDasUnidades(a: AlertaMinimo): string {
   return `/almoxarifado/unidades?${p.toString()}`
 }
 
-/** Saldos do tipo, já com a busca pelo rótulo da variante. */
-function linkDosSaldos(a: AlertaMinimo): string {
-  const p = new URLSearchParams({ tipoPecaId: a.variante.tipoPeca.id, q: a.variante.modelo.nome })
-  return `/almoxarifado/saldos?${p.toString()}`
+/** Saldo da própria variante. */
+function linkDoSaldo(a: AlertaMinimo): string {
+  return `/almoxarifado/saldos/${a.variante.id}`
 }
+
+const ID_TITULO = 'alertas-titulo'
 
 export function AlertasPage() {
   const navegar = useNavigate()
@@ -42,8 +43,25 @@ export function AlertasPage() {
     ...controls.filters,
   })
   const tipos = useOpcoesTipos()
+  const todosTipos = useTodosTipos()
+  const rastreioDoTipo = new Map(todosTipos.map((t) => [t.id, t.rastreio]))
   const [alvo, setAlvo] = useState<VarianteComMinimo | null>(null)
   const [aberto, setAberto] = useState(false)
+
+  const definirMinimo = (a: AlertaMinimo) => {
+    setAlvo({ variante: a.variante, minimo: a.minimo, aptasAcervo: a.aptasAcervo })
+    setAberto(true)
+  }
+
+  /**
+   * A linha some da lista quando o mínimo novo deixa a variante atendida: o foco volta ao título
+   * em vez de cair no body (F3-B-04).
+   */
+  const aoFecharFoco = (evento: Event) => {
+    if (alvo !== null && document.getElementById(`minimo-${alvo.variante.id}`) !== null) return
+    evento.preventDefault()
+    document.getElementById(ID_TITULO)?.focus()
+  }
 
   const colunas: Column<AlertaMinimo>[] = [
     {
@@ -65,7 +83,24 @@ export function AlertasPage() {
         </Badge>
       ),
     },
-    { key: 'minimo', header: 'Mínimo', className: 'tabular-nums', render: (a) => a.minimo },
+    {
+      key: 'minimo',
+      header: 'Mínimo',
+      className: 'tabular-nums',
+      // o número leva ao diálogo: a ação principal da tela com texto, não só no ícone (F3-ALERTAS-02)
+      render: (a) => (
+        <Button
+          id={`minimo-${a.variante.id}`}
+          type="button"
+          variant="link"
+          className="h-auto p-0 tabular-nums"
+          aria-label={`Mínimo ${a.minimo}. Definir o mínimo de ${a.variante.rotulo}`}
+          onClick={() => definirMinimo(a)}
+        >
+          {a.minimo}
+        </Button>
+      ),
+    },
     {
       key: 'aptasAcervo',
       header: 'Aptas no acervo',
@@ -80,7 +115,8 @@ export function AlertasPage() {
     },
     {
       key: 'falta',
-      header: 'Falta',
+      // "Falta" já é a peça que a contagem não achou: aqui é o que falta para o mínimo
+      header: 'Para o mínimo',
       className: 'tabular-nums font-medium',
       render: (a) => a.falta,
     },
@@ -88,39 +124,49 @@ export function AlertasPage() {
       key: 'actions',
       header: 'Ações',
       className: 'text-right',
-      render: (a) => (
-        <RowActions
-          actions={[
-            {
-              tipo: 'visualizar',
-              label: `Ver as unidades de ${a.variante.rotulo}`,
-              icon: Boxes,
-              onClick: () => void navegar(linkDasUnidades(a)),
-            },
-            {
-              tipo: 'extra',
-              label: `Ver os saldos de ${a.variante.modelo.nome}`,
-              icon: Layers,
-              onClick: () => void navegar(linkDosSaldos(a)),
-            },
-            {
-              tipo: 'editar',
-              label: `Definir o mínimo de ${a.variante.rotulo}`,
-              icon: Target,
-              onClick: () => {
-                setAlvo({ variante: a.variante, minimo: a.minimo, aptasAcervo: a.aptasAcervo })
-                setAberto(true)
+      render: (a) => {
+        // uma ação de ver só, conforme o rastreio do tipo (F3-ALERTAS-01): unidades para peça com
+        // etiqueta, o saldo da variante para peça por quantidade
+        const rastreio = rastreioDoTipo.get(a.variante.tipoPeca.id)
+        return (
+          <RowActions
+            actions={[
+              ...(rastreio === 'UNITARIO'
+                ? [
+                    {
+                      tipo: 'visualizar' as const,
+                      label: `Ver as unidades de ${a.variante.rotulo}`,
+                      icon: Eye,
+                      onClick: () => void navegar(linkDasUnidades(a)),
+                    },
+                  ]
+                : rastreio === 'QUANTIDADE'
+                  ? [
+                      {
+                        tipo: 'visualizar' as const,
+                        label: `Ver o saldo de ${a.variante.rotulo}`,
+                        icon: Eye,
+                        onClick: () => void navegar(linkDoSaldo(a)),
+                      },
+                    ]
+                  : []),
+              {
+                tipo: 'editar',
+                label: `Definir o mínimo de ${a.variante.rotulo}`,
+                icon: Pencil,
+                onClick: () => definirMinimo(a),
               },
-            },
-          ]}
-        />
-      ),
+            ]}
+          />
+        )
+      },
     },
   ]
 
   return (
     <div className="space-y-6">
       <PageHeader
+        tituloId={ID_TITULO}
         title="Alertas"
         description="Variantes com menos peças aptas no acervo do que o mínimo definido. Conta a condição mínima de locação do tipo; peças em manutenção não entram."
       />
@@ -158,7 +204,12 @@ export function AlertasPage() {
           />
         }
       />
-      <DefinirMinimoDialog aberto={aberto} alvo={alvo} onOpenChange={setAberto} />
+      <DefinirMinimoDialog
+        aberto={aberto}
+        alvo={alvo}
+        onOpenChange={setAberto}
+        aoFecharFoco={aoFecharFoco}
+      />
     </div>
   )
 }

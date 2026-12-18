@@ -84,13 +84,15 @@ interface Props {
   /** Mantido ao fechar, para a animação de saída. */
   alvo: VarianteComMinimo | null
   onOpenChange: (aberto: boolean) => void
+  /** Para a página levar o foco a outro lugar quando a linha sai da lista (F3-B-04). */
+  aoFecharFoco?: (evento: Event) => void
 }
 
 /** "Definir mínimo" da tela de alertas: só o `estoqueMinimo` da variante (D-099). */
-export function DefinirMinimoDialog({ aberto, alvo, onOpenChange }: Props) {
+export function DefinirMinimoDialog({ aberto, alvo, onOpenChange, aoFecharFoco }: Props) {
   return (
     <Dialog open={aberto} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent onCloseAutoFocus={aoFecharFoco}>
         <DialogHeader>
           <DialogTitle>Definir mínimo</DialogTitle>
           <DialogDescription>{alvo ? alvo.variante.rotulo : 'Variante'}</DialogDescription>
