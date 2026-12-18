@@ -17,23 +17,26 @@ enum PapelEquipe {
 }
 
 model Usuario {
-  id                  String         @id @default(uuid(7)) @db.Uuid
+  id                  String          @id @default(uuid(7)) @db.Uuid
   nome                String
-  email               String         @unique
-  senhaHash           String         @map("senha_hash")
+  email               String          @unique
+  senhaHash           String          @map("senha_hash")
   papel               PapelEquipe
-  ativo               Boolean        @default(true)
-  ultimoLoginEm       DateTime?      @map("ultimo_login_em") @db.Timestamptz(3)
-  criadoEm            DateTime       @default(now()) @map("criado_em") @db.Timestamptz(3)
-  atualizadoEm        DateTime       @updatedAt @map("atualizado_em") @db.Timestamptz(3)
+  ativo               Boolean         @default(true)
+  ultimoLoginEm       DateTime?       @map("ultimo_login_em") @db.Timestamptz(3)
+  criadoEm            DateTime        @default(now()) @map("criado_em") @db.Timestamptz(3)
+  atualizadoEm        DateTime        @updatedAt @map("atualizado_em") @db.Timestamptz(3)
   sessoes             SessaoEquipe[]
   movimentos          Movimento[]
   lotesCriados        LoteEntrada[]
   arquivos            Arquivo[]
-  contagensAbertas    Contagem[]     @relation("ContagemAbertaPor")
-  contagensAprovadas  Contagem[]     @relation("ContagemAprovadaPor")
-  contagensCanceladas Contagem[]     @relation("ContagemCanceladaPor")
-  itensContados       ContagemItem[] @relation("ContagemItemContadoPor")
+  contagensAbertas    Contagem[]      @relation("ContagemAbertaPor")
+  contagensAprovadas  Contagem[]      @relation("ContagemAprovadaPor")
+  contagensCanceladas Contagem[]      @relation("ContagemCanceladaPor")
+  itensContados       ContagemItem[]  @relation("ContagemItemContadoPor")
+  reservasCriadas     Reserva[]       @relation("ReservaCriadaPor")
+  reservasLiberadas   Reserva[]       @relation("ReservaLiberadaPor")
+  demandasNegadas     DemandaNegada[]
 
   @@map("usuario")
 }
@@ -149,24 +152,26 @@ model Modelo {
 }
 
 model Variante {
-  id            String         @id @default(uuid(7)) @db.Uuid
-  modeloId      String         @map("modelo_id") @db.Uuid
-  tamanhoId     String         @map("tamanho_id") @db.Uuid
+  id            String          @id @default(uuid(7)) @db.Uuid
+  modeloId      String          @map("modelo_id") @db.Uuid
+  tamanhoId     String          @map("tamanho_id") @db.Uuid
   cor           String
-  corChave      String         @map("cor_chave")
+  corChave      String          @map("cor_chave")
   // RA-07: mínimo de peças aptas (acervo); nulo quer dizer "sem alerta" (D-099).
-  estoqueMinimo Int?           @map("estoque_minimo")
-  ativo         Boolean        @default(true)
-  criadoEm      DateTime       @default(now()) @map("criado_em") @db.Timestamptz(3)
-  atualizadoEm  DateTime       @updatedAt @map("atualizado_em") @db.Timestamptz(3)
-  modelo        Modelo         @relation(fields: [modeloId], references: [id], onDelete: Restrict)
-  tamanho       Tamanho        @relation(fields: [tamanhoId], references: [id], onDelete: Restrict)
+  estoqueMinimo Int?            @map("estoque_minimo")
+  ativo         Boolean         @default(true)
+  criadoEm      DateTime        @default(now()) @map("criado_em") @db.Timestamptz(3)
+  atualizadoEm  DateTime        @updatedAt @map("atualizado_em") @db.Timestamptz(3)
+  modelo        Modelo          @relation(fields: [modeloId], references: [id], onDelete: Restrict)
+  tamanho       Tamanho         @relation(fields: [tamanhoId], references: [id], onDelete: Restrict)
   unidades      Unidade[]
   saldos        Saldo[]
   saldosFora    SaldoFora[]
   loteItens     LoteItem[]
   movimentos    Movimento[]
   contagemItems ContagemItem[]
+  reservas      Reserva[]
+  negativas     DemandaNegada[]
 
   @@unique([modeloId, tamanhoId, corChave])
   @@index([tamanhoId])
@@ -351,26 +356,27 @@ model LoteItem {
 
 // Projeção do livro para tipos UNITARIO. Só o AlmoxarifadoService.movimentar() escreve aqui.
 model Unidade {
-  id                    String         @id @default(uuid(7)) @db.Uuid
+  id                    String            @id @default(uuid(7)) @db.Uuid
   // Fonte dos códigos gerados: o valor da sequência nunca se repete, nem com transação desfeita.
-  numero                Int            @unique @default(autoincrement())
-  codigo                String         @unique
-  varianteId            String         @map("variante_id") @db.Uuid
+  numero                Int               @unique @default(autoincrement())
+  codigo                String            @unique
+  varianteId            String            @map("variante_id") @db.Uuid
   condicao              Condicao
-  status                StatusUnidade  @default(DISPONIVEL)
-  localId               String?        @map("local_id") @db.Uuid
-  loteItemId            String?        @map("lote_item_id") @db.Uuid
+  status                StatusUnidade     @default(DISPONIVEL)
+  localId               String?           @map("local_id") @db.Uuid
+  loteItemId            String?           @map("lote_item_id") @db.Uuid
   custo                 Int?
-  usos                  Int            @default(0)
-  usosNaUltimaAvaliacao Int            @default(0) @map("usos_na_ultima_avaliacao")
-  adquiridaEm           DateTime       @map("adquirida_em") @db.Date
-  criadoEm              DateTime       @default(now()) @map("criado_em") @db.Timestamptz(3)
-  atualizadoEm          DateTime       @updatedAt @map("atualizado_em") @db.Timestamptz(3)
-  variante              Variante       @relation(fields: [varianteId], references: [id], onDelete: Restrict)
-  local                 Local?         @relation(fields: [localId], references: [id], onDelete: Restrict)
-  loteItem              LoteItem?      @relation(fields: [loteItemId], references: [id], onDelete: Restrict)
+  usos                  Int               @default(0)
+  usosNaUltimaAvaliacao Int               @default(0) @map("usos_na_ultima_avaliacao")
+  adquiridaEm           DateTime          @map("adquirida_em") @db.Date
+  criadoEm              DateTime          @default(now()) @map("criado_em") @db.Timestamptz(3)
+  atualizadoEm          DateTime          @updatedAt @map("atualizado_em") @db.Timestamptz(3)
+  variante              Variante          @relation(fields: [varianteId], references: [id], onDelete: Restrict)
+  local                 Local?            @relation(fields: [localId], references: [id], onDelete: Restrict)
+  loteItem              LoteItem?         @relation(fields: [loteItemId], references: [id], onDelete: Restrict)
   movimentos            Movimento[]
   contagemItems         ContagemItem[]
+  alocacoes             AlocacaoUnidade[]
 
   @@index([varianteId])
   @@index([localId])
@@ -582,4 +588,81 @@ model ContagemItem {
   @@index([contagemId])
   @@index([unidadeId])
   @@map("contagem_item")
+}
+
+// ---------------------------------------------------------------------------------------------
+// Disponibilidade (F5). Períodos em datas, dias inclusivos: o intervalo do Postgres é
+// `daterange(inicio, fim, '[]')`, montado nas constraints e consultas da migration manual
+// (0013), porque o Prisma não modela `daterange`. Escrita só pelo DisponibilidadeService.
+
+// Reserva por variante (D-003). O pedido ainda não existe: a origem é uma referência opaca
+// (D-125). O período de bloqueio já com os buffers do tipo é gravado na hora (D-127).
+model Reserva {
+  id              String            @id @default(uuid(7)) @db.Uuid
+  varianteId      String            @map("variante_id") @db.Uuid
+  qtd             Int
+  // A exigência efetiva: a mais exigente entre a do kit e a do tipo (D-128).
+  condicaoMinima  Condicao          @map("condicao_minima")
+  retirada        DateTime          @db.Date
+  devolucao       DateTime          @db.Date
+  inicio          DateTime          @db.Date
+  fim             DateTime          @db.Date
+  ativa           Boolean           @default(true)
+  // Hold do carrinho (RN-05): deixa de contar quando passa, sem job.
+  expiraEm        DateTime?         @map("expira_em") @db.Timestamptz(3)
+  origemRef       String            @map("origem_ref")
+  criadoPorId     String?           @map("criado_por_id") @db.Uuid
+  criadoEm        DateTime          @default(now()) @map("criado_em") @db.Timestamptz(3)
+  liberadaEm      DateTime?         @map("liberada_em") @db.Timestamptz(3)
+  liberadaPorId   String?           @map("liberada_por_id") @db.Uuid
+  motivoLiberacao String?           @map("motivo_liberacao")
+  variante        Variante          @relation(fields: [varianteId], references: [id], onDelete: Restrict)
+  criadoPor       Usuario?          @relation("ReservaCriadaPor", fields: [criadoPorId], references: [id], onDelete: Restrict)
+  liberadaPor     Usuario?          @relation("ReservaLiberadaPor", fields: [liberadaPorId], references: [id], onDelete: Restrict)
+  alocacoes       AlocacaoUnidade[]
+
+  @@index([origemRef])
+  @@map("reserva")
+}
+
+// Unidade física vinculada a uma reserva na separação (RN-06, F6). A exclusion constraint da
+// migration 0013 impede a mesma unidade em dois períodos que se cruzam.
+model AlocacaoUnidade {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  reservaId  String    @map("reserva_id") @db.Uuid
+  unidadeId  String    @map("unidade_id") @db.Uuid
+  inicio     DateTime  @db.Date
+  fim        DateTime  @db.Date
+  ativa      Boolean   @default(true)
+  criadoEm   DateTime  @default(now()) @map("criado_em") @db.Timestamptz(3)
+  liberadaEm DateTime? @map("liberada_em") @db.Timestamptz(3)
+  reserva    Reserva   @relation(fields: [reservaId], references: [id], onDelete: Restrict)
+  unidade    Unidade   @relation(fields: [unidadeId], references: [id], onDelete: Restrict)
+
+  @@index([reservaId])
+  @@map("alocacao_unidade")
+}
+
+// Toda recusa de reserva (RN-09, D-010): insumo da demanda não atendida.
+model DemandaNegada {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  varianteId     String   @map("variante_id") @db.Uuid
+  qtd            Int
+  condicaoMinima Condicao @map("condicao_minima")
+  retirada       DateTime @db.Date
+  devolucao      DateTime @db.Date
+  inicio         DateTime @db.Date
+  fim            DateTime @db.Date
+  // O menor livre no período e o primeiro dia sem vaga, no momento da recusa.
+  livre          Int
+  diaFalta       DateTime @map("dia_falta") @db.Date
+  origemRef      String   @map("origem_ref")
+  usuarioId      String?  @map("usuario_id") @db.Uuid
+  em             DateTime @default(now()) @db.Timestamptz(3)
+  variante       Variante @relation(fields: [varianteId], references: [id], onDelete: Restrict)
+  usuario        Usuario? @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+
+  @@index([varianteId, em])
+  @@index([em])
+  @@map("demanda_negada")
 }

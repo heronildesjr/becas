@@ -3,6 +3,7 @@ import {
   calcularMontaveis,
   chaveTexto,
   condicaoMinimaEfetiva,
+  linhasLivresNaData,
   type ItemDoKitCalculo,
   type MontaveisDoKit,
   type MontaveisQuery,
@@ -11,6 +12,7 @@ import {
 import { validacao } from '../comum/erro-api'
 import type { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
+import { reservasQueContam } from '../disponibilidade/consultas'
 import { carregarEstoqueAgregado } from './estoque-agregado'
 
 const SELECAO_KIT_CALCULO = {
@@ -72,6 +74,20 @@ export class MontaveisService {
     })
     const tipos = [...new Set(kits.flatMap((k) => k.itens.map((i) => i.tipoPeca.id)))]
     const linhas = await carregarEstoqueAgregado(this.prisma, tipos)
+    // Recorte "disponível em uma data" (F5): reservas que bloqueiam o dia, descontadas por nível.
+    const linhasNaData =
+      query.data === undefined
+        ? undefined
+        : linhasLivresNaData(
+            linhas,
+            await reservasQueContam(
+              this.prisma,
+              [...new Set(linhas.map((l) => l.varianteId))],
+              query.data,
+              query.data,
+            ),
+            query.data,
+          )
     const geradoEm = new Date().toISOString()
     const corChave = query.cor === undefined || query.cor === '' ? null : chaveTexto(query.cor)
 
@@ -92,7 +108,8 @@ export class MontaveisService {
       }))
       const tiposDoKit = new Set(itens.map((i) => i.tipoPecaId))
       const doKit = linhas.filter((l) => tiposDoKit.has(l.tipoPecaId))
-      const cores = calcularMontaveis(itens, doKit).filter(
+      const doKitNaData = linhasNaData?.filter((l) => tiposDoKit.has(l.tipoPecaId))
+      const cores = calcularMontaveis(itens, doKit, doKitNaData).filter(
         (c) => corChave === null || c.cor === null || chaveTexto(c.cor) === corChave,
       )
       return {

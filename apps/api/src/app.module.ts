@@ -15,6 +15,7 @@ import { AlmoxarifadoModule } from './almoxarifado/almoxarifado.module'
 import { ArquivosModule } from './arquivos/arquivos.module'
 import { CatalogoModule } from './catalogo/catalogo.module'
 import { ComposicaoModule } from './composicao/composicao.module'
+import { DisponibilidadeModule } from './disponibilidade/disponibilidade.module'
 import { UsuariosModule } from './usuarios/usuarios.module'
 
 @Module({
@@ -41,6 +42,7 @@ import { UsuariosModule } from './usuarios/usuarios.module'
     AlmoxarifadoModule,
     ArquivosModule,
     ComposicaoModule,
+    DisponibilidadeModule,
     InventarioModule,
     InsightsModule,
   ],
