@@ -19,11 +19,22 @@ const PODE_ESCREVER = [
 ]
 
 // `\b` depois do nome: `movimento_foto` e `movimentoFoto` não são o livro.
+const TABELAS = '(unidade|saldo_fora|saldo|movimento)'
+const ALVO_SQL = `(?:ONLY\\s+)?(?:"?public"?\\.)?"?${TABELAS}"?\\b`
 const ESCRITA_PRISMA = /\.(unidade|saldo|saldoFora|movimento)\.(create|update|upsert|delete)\w*/g
-const ESCRITA_SQL =
-  /\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM|TRUNCATE(?:\s+TABLE)?)\s+"?(unidade|saldo_fora|saldo|movimento)\b/gi
+// escrita aninhada: `movimentos: { create: ... }` dentro de outro create ou update
+const ESCRITA_ANINHADA =
+  /\b(unidades|saldos|saldosFora|movimentos)\s*:\s*\{\s*(create|createMany|connectOrCreate|upsert|update|updateMany|delete|deleteMany|set|connect|disconnect)\b/g
+const ESCRITA_SQL = new RegExp(
+  `\\b(?:INSERT\\s+INTO|UPDATE|DELETE\\s+FROM|MERGE\\s+INTO|TRUNCATE(?:\\s+TABLE)?)\\s+${ALVO_SQL}`,
+  'gi',
+)
+// SQL cru montado por texto escapa do exame acima: só o motor pode usar
+const SQL_CRU_DE_TEXTO = /\$(executeRawUnsafe|queryRawUnsafe)\b/g
 const MUTACAO_DO_LIVRO_PRISMA = /\.movimento\.(update|upsert|delete)\w*/g
-const MUTACAO_DO_LIVRO_SQL = /\b(UPDATE|DELETE\s+FROM)\s+"?movimento\b/gi
+const MUTACAO_DO_LIVRO_SQL =
+  /\b(?:UPDATE|DELETE\s+FROM|MERGE\s+INTO)\s+(?:ONLY\s+)?(?:"?public"?\.)?"?movimento"?\b/gi
+const PADROES_DE_ESCRITA = [ESCRITA_PRISMA, ESCRITA_ANINHADA, ESCRITA_SQL, SQL_CRU_DE_TEXTO]
 
 function listar(pasta) {
   const achados = []
@@ -70,15 +81,38 @@ test('o padrão acusa escrita no estoque (amostras proibidas)', () => {
     'await tx.$executeRaw(Prisma.sql`INSERT INTO saldo (a) VALUES (1)`)',
     'DELETE FROM "saldo_fora" WHERE true',
     'TRUNCATE movimento',
+    'UPDATE ONLY unidade SET status = 1',
+    'UPDATE ONLY public.saldo SET qtd = 1',
+    'UPDATE "public"."unidade" SET a = 1',
+    'DELETE FROM ONLY saldo_fora',
+    'INSERT INTO public.movimento (a) VALUES (1)',
+    'MERGE INTO saldo AS s USING x ON true WHEN MATCHED THEN UPDATE SET qtd = 1',
+    'TRUNCATE TABLE ONLY movimento',
+    'tx.loteItem.update({ data: { unidades: { create: { codigo: "A" } } } })',
+    'tx.variante.update({ data: { movimentos: { createMany: { data: [] } } } })',
+    'tx.variante.update({ data: { saldos: { upsert: { where: {}, create: {}, update: {} } } } })',
+    'tx.local.update({ data: { unidades: { update: { where: {}, data: {} } } } })',
+    'tx.variante.update({ data: { saldosFora: { delete: { id: 1 } } } })',
+    'tx.variante.update({ data: { unidades: { connectOrCreate: { where: {}, create: {} } } } })',
+    'await tx.$executeRawUnsafe(`UPDATE ${tabela} SET a = 1`)',
+    'await prisma.$queryRawUnsafe(sql)',
   ]
   for (const amostra of amostras) {
     assert.ok(
-      ocorrencias(amostra, [ESCRITA_PRISMA, ESCRITA_SQL]).length > 0,
+      ocorrencias(amostra, PADROES_DE_ESCRITA).length > 0,
       `o padrão não acusou: ${amostra}`,
     )
   }
   assert.ok(ocorrencias('tx.movimento.update({})', [MUTACAO_DO_LIVRO_PRISMA]).length > 0)
-  assert.ok(ocorrencias('UPDATE movimento SET qtd = 1', [MUTACAO_DO_LIVRO_SQL]).length > 0)
+  for (const amostra of [
+    'UPDATE movimento SET qtd = 1',
+    'UPDATE ONLY movimento SET qtd = 1',
+    'DELETE FROM public.movimento',
+    'UPDATE "public"."movimento" SET a = 1',
+    'MERGE INTO movimento m USING x ON true WHEN MATCHED THEN DELETE',
+  ]) {
+    assert.ok(ocorrencias(amostra, [MUTACAO_DO_LIVRO_SQL]).length > 0, `não acusou: ${amostra}`)
+  }
 })
 
 test('o padrão deixa passar leituras e as tabelas vizinhas', () => {
@@ -91,13 +125,14 @@ test('o padrão deixa passar leituras e as tabelas vizinhas', () => {
     'SELECT * FROM unidade WHERE id = $1 FOR UPDATE',
     'tx.local.update({})',
     'tx.loteEntrada.create({})',
+    'select: { unidades: { select: { id: true } } }',
+    'where: { movimentos: { some: { tipo: "BAIXA" } } }',
+    'UPDATE movimento_foto SET ordem = 1',
+    'UPDATE unidade_extra SET a = 1',
+    'await tx.$queryRaw`SELECT 1`',
   ]
   for (const amostra of amostras) {
-    assert.deepEqual(
-      ocorrencias(amostra, [ESCRITA_PRISMA, ESCRITA_SQL]),
-      [],
-      `falso positivo: ${amostra}`,
-    )
+    assert.deepEqual(ocorrencias(amostra, PADROES_DE_ESCRITA), [], `falso positivo: ${amostra}`)
   }
 })
 
@@ -117,7 +152,7 @@ test('nenhum arquivo fora do motor escreve em unidade, saldo, saldo_fora ou movi
   const violacoes = []
   for (const arquivo of arquivos) {
     if (permitido(arquivo)) continue
-    const achados = ocorrencias(readFileSync(arquivo, 'utf8'), [ESCRITA_PRISMA, ESCRITA_SQL])
+    const achados = ocorrencias(readFileSync(arquivo, 'utf8'), PADROES_DE_ESCRITA)
     for (const achado of achados) violacoes.push(`${relativo(arquivo)}: ${achado}`)
   }
   assert.deepEqual(violacoes, [], `escrita no estoque fora do motor:\n${violacoes.join('\n')}`)
