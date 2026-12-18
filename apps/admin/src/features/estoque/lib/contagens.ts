@@ -1,8 +1,10 @@
-import type {
-  ContagemResumo,
-  EscopoContagem,
-  ProgressoContagem,
-  StatusContagem,
+import {
+  descendentes,
+  type ContagemResumo,
+  type EscopoContagem,
+  type Local,
+  type ProgressoContagem,
+  type StatusContagem,
 } from '@becas/shared'
 import { pluralizar } from '@/features/almoxarifado'
 
@@ -71,4 +73,16 @@ export function divergenciasDaLista(contagem: ContagemResumo): string {
   if (contagem.divergencias === undefined) return '-'
   if (contagem.divergencias === 0) return 'Nenhuma'
   return String(contagem.divergencias)
+}
+
+/**
+ * Locais onde dá para ler ou contar nesta contagem: o local do escopo e o que está dentro dele, só
+ * os ativos. Escopo só de tipo aceita qualquer local ativo. O servidor confere de novo (o escopo
+ * ficou congelado na abertura).
+ */
+export function locaisDaContagem(escopo: EscopoContagem, locais: readonly Local[]): Local[] {
+  const ativos = locais.filter((l) => l.ativoEfetivo)
+  if (!escopo.local) return ativos
+  const doRamo = new Set(descendentes(escopo.local.id, locais))
+  return ativos.filter((l) => doRamo.has(l.id))
 }

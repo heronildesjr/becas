@@ -5,8 +5,10 @@ import {
   descreverProgresso,
   divergenciasDaLista,
   estaCega,
+  locaisDaContagem,
   progressoDaLista,
 } from './contagens'
+import type { Local } from '@becas/shared'
 
 const LOCAL = { id: '0190f3c2-8a4e-7b1a-9c3d-2f6e5a4b3c21', caminho: 'Sala do acervo > Arara A' }
 const TIPO = { id: '0190f3c2-8a4e-7b1a-9c3d-2f6e5a4b3c22', nome: 'Faixa' }
@@ -89,5 +91,39 @@ describe('progressoDaLista e divergenciasDaLista', () => {
     expect(progressoDaLista(r)).toBe('2 de 2 peças lidas, 0 de 0 grupos contados')
     expect(divergenciasDaLista(r)).toBe('Nenhuma')
     expect(divergenciasDaLista({ ...r, divergencias: 3 })).toBe('3')
+  })
+})
+
+describe('locaisDaContagem', () => {
+  function local(id: string, paiId: string | null, ativoEfetivo = true): Local {
+    return {
+      id,
+      paiId,
+      nome: id,
+      tipo: 'SALA',
+      ativo: ativoEfetivo,
+      ativoEfetivo,
+      caminho: [id],
+      nivel: 0,
+      unidades: 0,
+      pecas: 0,
+      criadoEm: '2026-12-18T13:00:00.000Z',
+    }
+  }
+  const locais = [
+    local('sala', null),
+    local('arara', 'sala'),
+    local('caixa', 'arara', false),
+    local('outra', null),
+  ]
+
+  it('com local no escopo: o ramo, só os ativos', () => {
+    const escopo = { local: { id: 'arara', caminho: 'sala > arara' }, tipoPeca: null }
+    expect(locaisDaContagem(escopo, locais).map((l) => l.id)).toEqual(['arara'])
+  })
+
+  it('só de tipo: qualquer local ativo', () => {
+    const escopo = { local: null, tipoPeca: TIPO }
+    expect(locaisDaContagem(escopo, locais).map((l) => l.id)).toEqual(['sala', 'arara', 'outra'])
   })
 })

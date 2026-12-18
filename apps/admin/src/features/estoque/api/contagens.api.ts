@@ -46,15 +46,21 @@ export function useItensContagem(
   })
 }
 
-/** Toda escrita da contagem invalida o estoque (lista, detalhe, itens, resumo do painel). */
+/**
+ * Toda escrita da contagem invalida o estoque (lista, detalhe, itens, resumo do painel). Na leitura
+ * a invalidação não é esperada: a fila de códigos segue sem aguardar a tela recarregar.
+ */
 function useMutacaoDaContagem<TEntrada, TSaida>(
   executar: (entrada: TEntrada) => Promise<TSaida>,
-  opcoes: { almoxarifado?: boolean } = {},
+  opcoes: { almoxarifado?: boolean; semEsperar?: boolean } = {},
 ) {
   const invalidar = useInvalidarEstoque()
   return useMutation({
     mutationFn: executar,
-    onSuccess: () => invalidar(opcoes),
+    onSuccess: async () => {
+      const recarga = invalidar(opcoes)
+      if (!opcoes.semEsperar) await recarga
+    },
   })
 }
 
@@ -65,8 +71,10 @@ export function useAbrirContagem() {
 }
 
 export function useLerCodigos(id: string) {
-  return useMutacaoDaContagem((dados: { localId: string; codigos: string[] }) =>
-    http.post(`/estoque/contagens/${id}/leituras`, resultadoLeiturasSchema, dados),
+  return useMutacaoDaContagem(
+    (dados: { localId: string; codigos: string[] }) =>
+      http.post(`/estoque/contagens/${id}/leituras`, resultadoLeiturasSchema, dados),
+    { semEsperar: true },
   )
 }
 

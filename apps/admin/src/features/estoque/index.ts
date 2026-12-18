@@ -24,3 +24,15 @@ export {
 } from './lib/contagens'
 export { StatusContagemBadge } from './components/status-contagem-badge'
 export { NovaContagemDialog } from './components/nova-contagem-dialog'
+export {
+  MOTIVO_SO_ADMIN_APROVA,
+  acoesDaContagem,
+  motivoSemDivergencias,
+  type AcaoContagem,
+  type AcaoDaContagem,
+} from './lib/acoes-contagem'
+export type { LeituraDaSessao } from './lib/leituras-contagem'
+export { locaisDaContagem } from './lib/contagens'
+export { ContagemPorLeitura } from './components/contagem-por-leitura'
+export { ContagemPorQuantidade } from './components/contagem-por-quantidade'
+export { EncerrarContagemDialog } from './components/encerrar-contagem-dialog'
