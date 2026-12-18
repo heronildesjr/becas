@@ -197,8 +197,13 @@ export function duplicarItem(item: ItemEntradaForm): ItemEntradaForm {
  * sempre gerada) e a condição vazia vira Nova; em legado, o fornecedor sai e a condição volta a
  * ser escolhida item a item (o padrão da compra não vale para peça que a casa já tinha).
  */
-export function aplicarTipo(form: EntradaForm, tipo: TipoLote): EntradaForm {
-  if (tipo === form.tipo) return form
+export function aplicarTipo(
+  form: EntradaForm,
+  tipo: TipoLote,
+  /** Tipo que valia antes da troca; o formulário pode já trazer o novo (o rádio grava antes). */
+  anterior: TipoLote = form.tipo,
+): EntradaForm {
+  if (tipo === anterior) return form
   if (tipo === 'COMPRA') {
     return {
       ...form,

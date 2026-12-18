@@ -10,7 +10,7 @@ const DESCRICAO: Record<TipoLote, string> = {
 
 interface Props {
   control: Control<EntradaForm>
-  onTrocar: (tipo: TipoLote) => void
+  onTrocar: (tipo: TipoLote, anterior: TipoLote) => void
 }
 
 /** Escolha do tipo de entrada em dois cartões (grupo de opções, com setas do teclado nativas). */
@@ -22,7 +22,11 @@ export function TipoEntradaCampo({ control, onTrocar }: Props) {
       render={({ field }) => (
         <fieldset className="space-y-2">
           <legend className="text-sm font-medium">
-            Tipo de entrada <span aria-hidden>*</span>
+            Tipo de entrada
+            <span aria-hidden="true" className="text-destructive">
+              {' '}
+              *
+            </span>
           </legend>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {TIPOS_LOTE.map((tipo) => {
@@ -44,8 +48,8 @@ export function TipoEntradaCampo({ control, onTrocar }: Props) {
                       checked={marcado}
                       ref={tipo === TIPOS_LOTE[0] ? field.ref : undefined}
                       onChange={() => {
+                        onTrocar(tipo, field.value)
                         field.onChange(tipo)
-                        onTrocar(tipo)
                       }}
                       className="size-4 accent-primary"
                     />

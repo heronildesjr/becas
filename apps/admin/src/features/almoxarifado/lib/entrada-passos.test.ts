@@ -222,6 +222,17 @@ describe('aplicarTipo', () => {
     expect(legado.itens.every((i) => i.condicao === '')).toBe(true)
   })
 
+  it('com o formulário já no tipo novo (ordem real do rádio), limpa a condição herdada da compra', () => {
+    const jaLegado = form({
+      tipo: 'LEGADO',
+      fornecedorId: FORNECEDOR,
+      fornecedorRotulo: 'Casa Beca',
+    })
+    const legado = aplicarTipo(jaLegado, 'LEGADO', 'COMPRA')
+    expect(legado.itens[0]?.condicao).toBe('')
+    expect(legado).toMatchObject({ fornecedorId: '', fornecedorRotulo: '' })
+  })
+
   it('o mesmo tipo devolve o formulário como estava', () => {
     const f = form()
     expect(aplicarTipo(f, 'COMPRA')).toBe(f)

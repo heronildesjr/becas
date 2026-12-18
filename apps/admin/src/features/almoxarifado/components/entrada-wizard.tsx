@@ -84,8 +84,8 @@ export function EntradaWizard() {
     titulo.current?.focus()
   }, [passo])
 
-  function trocarTipo(novo: typeof tipo) {
-    const proximo = aplicarTipo(getValues(), novo)
+  function trocarTipo(novo: typeof tipo, anterior: typeof tipo) {
+    const proximo = aplicarTipo(getValues(), novo, anterior)
     setValue('fornecedorId', proximo.fornecedorId, { shouldDirty: true })
     setValue('fornecedorRotulo', proximo.fornecedorRotulo)
     setValue('itens', proximo.itens, { shouldDirty: true })
