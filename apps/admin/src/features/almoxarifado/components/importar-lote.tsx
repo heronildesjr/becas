@@ -1,12 +1,20 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Download, FileUp } from 'lucide-react'
-import { useEffect, useRef, useState, type ChangeEvent } from 'react'
+import { Download, FileUp, Upload } from 'lucide-react'
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type DragEvent,
+  type RefObject,
+} from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import {
   COLUNAS_CSV,
+  COLUNAS_OBRIGATORIAS,
   MODELO_CSV,
   ROTULO_CONDICAO,
   ROTULO_TIPO_LOTE,
@@ -28,6 +36,7 @@ import {
   TextareaField,
   WizardFooter,
   WizardSteps,
+  cn,
 } from '@becas/ui'
 import { BloqueioDeSaida } from '@/lib/bloqueio-de-saida'
 import { buscarFornecedores } from '../api/fornecedores.api'
@@ -42,6 +51,7 @@ import {
   validarTextoCsv,
   type FalhaDeImportacao,
 } from '../lib/ler-csv'
+import { agruparErros, csvDeErros, descreverLinhas } from '../lib/previa-erros'
 import { locaisParaGuardar, opcoesDeLocais } from '../lib/opcoes-locais'
 import { pluralizar } from '../lib/rotulos'
 
@@ -79,16 +89,20 @@ function paraParametros(v: Form, arquivoNome: string): ImportarLoteQuery {
   }
 }
 
-function baixarModelo() {
-  const blob = new Blob(['﻿', MODELO_CSV], { type: 'text/csv;charset=utf-8' })
+function baixarCsv(conteudo: string, nome: string) {
+  const blob = new Blob(['﻿', conteudo], { type: 'text/csv;charset=utf-8' })
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = 'modelo-importacao-de-lote.csv'
+  a.download = nome
   document.body.append(a)
   a.click()
   a.remove()
   URL.revokeObjectURL(url)
+}
+
+function baixarModelo() {
+  baixarCsv(MODELO_CSV, 'modelo-importacao-de-lote.csv')
 }
 
 /** Assistente de três passos: arquivo, prévia (não grava nada) e confirmação. */
@@ -112,6 +126,9 @@ export function ImportarLote() {
   )
   const [falha, setFalha] = useState<FalhaDeImportacao | null>(null)
   const [destino, setDestino] = useState<string | null>(null)
+  const [sobre, setSobre] = useState(false)
+  const entradaArquivo = useRef<HTMLInputElement>(null)
+  const entradaCorrigido = useRef<HTMLInputElement>(null)
   const titulo = useRef<HTMLHeadingElement>(null)
   const jaMontou = useRef(false)
 
@@ -133,31 +150,62 @@ export function ImportarLote() {
     titulo.current?.focus()
   }, [passo])
 
-  async function escolherArquivo(e: ChangeEvent<HTMLInputElement>) {
-    const escolhido = e.target.files?.[0]
-    e.target.value = ''
-    if (escolhido === undefined) return
+  /** Valida e lê o arquivo; devolve nulo (e diz por quê) quando não serve. */
+  async function lerArquivo(escolhido: File): Promise<ArquivoLido | null> {
     const problema = validarArquivoCsv(escolhido)
     if (problema !== null) {
-      setArquivo(null)
       setErroArquivo(problema)
-      return
+      return null
     }
     const lido = decodificarCsv(new Uint8Array(await escolhido.arrayBuffer()))
     const excesso = validarTextoCsv(lido.texto)
     if (excesso !== null) {
-      setArquivo(null)
       setErroArquivo(excesso)
-      return
+      return null
     }
     setErroArquivo(null)
-    setArquivo({
+    return {
       nome: escolhido.name,
       tamanho: escolhido.size,
       ultimaAlteracao: escolhido.lastModified,
       texto: lido.texto,
       codificacao: lido.codificacao,
-    })
+    }
+  }
+
+  async function receberArquivo(escolhido: File | undefined) {
+    if (escolhido === undefined) return
+    setArquivo(await lerArquivo(escolhido))
+  }
+
+  function aoEscolher(e: ChangeEvent<HTMLInputElement>) {
+    const escolhido = e.target.files?.[0]
+    e.target.value = ''
+    void receberArquivo(escolhido)
+  }
+
+  function aoSoltar(e: DragEvent<HTMLDivElement>) {
+    e.preventDefault()
+    setSobre(false)
+    void receberArquivo(e.dataTransfer.files[0])
+  }
+
+  async function rodarPrevia(alvo: ArquivoLido, valores: Form) {
+    const parametros = paraParametros(valores, alvo.nome)
+    const chave = chaveDaPrevia(parametros, alvo)
+    setFalha(null)
+    if (resultado?.chave === chave) {
+      setPasso(1)
+      return
+    }
+    try {
+      const nova = await previa.mutateAsync({ texto: alvo.texto, parametros })
+      setResultado({ chave, previa: nova })
+      setPasso(1)
+    } catch (e) {
+      setResultado(null)
+      setFalha(interpretarFalhaDeImportacao(e))
+    }
   }
 
   const gerarPrevia = handleSubmit(async (valores) => {
@@ -165,22 +213,19 @@ export function ImportarLote() {
       setErroArquivo('Escolha o arquivo CSV.')
       return
     }
-    const parametros = paraParametros(valores, arquivo.nome)
-    const chave = chaveDaPrevia(parametros, arquivo)
-    setFalha(null)
-    if (resultado?.chave === chave) {
-      setPasso(1)
-      return
-    }
-    try {
-      const nova = await previa.mutateAsync({ texto: arquivo.texto, parametros })
-      setResultado({ chave, previa: nova })
-      setPasso(1)
-    } catch (e) {
-      setResultado(null)
-      setFalha(interpretarFalhaDeImportacao(e))
-    }
+    await rodarPrevia(arquivo, valores)
   })
+
+  /** Passo da prévia: troca o arquivo e refaz a prévia sem sair do passo. */
+  async function reenviar(e: ChangeEvent<HTMLInputElement>) {
+    const escolhido = e.target.files?.[0]
+    e.target.value = ''
+    if (escolhido === undefined) return
+    const novo = await lerArquivo(escolhido)
+    if (novo === null) return
+    setArquivo(novo)
+    await rodarPrevia(novo, getValues())
+  }
 
   async function confirmar() {
     if (arquivo === null || resultado === null) return
@@ -309,32 +354,74 @@ export function ImportarLote() {
               />
 
               <div className="space-y-2">
-                <label htmlFor="arquivo-csv" className="text-sm font-medium">
-                  Arquivo CSV <span aria-hidden>*</span>
-                </label>
+                <p id="arquivo-rotulo" className="text-sm font-medium">
+                  Arquivo CSV
+                  <span aria-hidden="true" className="text-destructive">
+                    {' '}
+                    *
+                  </span>
+                </p>
                 <input
+                  ref={entradaArquivo}
                   id="arquivo-csv"
                   type="file"
                   accept=".csv,text/csv"
-                  onChange={(e) => void escolherArquivo(e)}
-                  aria-describedby="arquivo-ajuda"
-                  className="block w-full text-sm file:mr-3 file:h-9 file:cursor-pointer file:rounded-md file:border file:bg-background file:px-3 file:text-sm file:font-medium"
+                  hidden
+                  onChange={aoEscolher}
                 />
-                <p id="arquivo-ajuda" className="text-sm text-muted-foreground">
-                  Até 1 MB e 2000 linhas. Colunas aceitas: {COLUNAS_CSV.join(', ')}. As quatro
-                  primeiras são obrigatórias.
-                </p>
-                {arquivo !== null && (
-                  <p className="flex items-center gap-2 text-sm">
-                    <FileUp className="size-4 text-muted-foreground" aria-hidden />
-                    {arquivo.nome} ({Math.max(1, Math.round(arquivo.tamanho / 1024))} KB)
-                    {arquivo.codificacao === 'windows-1252' && (
+                <div
+                  onDragOver={(e) => {
+                    e.preventDefault()
+                    setSobre(true)
+                  }}
+                  onDragLeave={() => setSobre(false)}
+                  onDrop={aoSoltar}
+                  className={cn(
+                    'flex flex-col items-center gap-2 rounded-lg border border-dashed p-4 text-center transition-colors',
+                    sobre ? 'border-primary bg-accent' : 'bg-muted/30',
+                  )}
+                >
+                  {arquivo === null ? (
+                    <p className="text-sm text-muted-foreground">
+                      Arraste o arquivo CSV para cá ou escolha no computador.
+                    </p>
+                  ) : (
+                    <p className="flex items-center gap-2 text-sm">
+                      <FileUp className="size-4 text-muted-foreground" aria-hidden />
+                      <span className="font-medium break-all">{arquivo.nome}</span>
                       <span className="text-muted-foreground">
-                        · lido como windows-1252 (o arquivo não estava em UTF-8)
+                        ({Math.max(1, Math.round(arquivo.tamanho / 1024))} KB)
                       </span>
-                    )}
-                  </p>
-                )}
+                    </p>
+                  )}
+                  {arquivo?.codificacao === 'windows-1252' && (
+                    <p className="text-sm text-muted-foreground">
+                      Lido como windows-1252 (o arquivo não estava em UTF-8).
+                    </p>
+                  )}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    aria-describedby="arquivo-ajuda"
+                    onClick={() => entradaArquivo.current?.click()}
+                  >
+                    <Upload aria-hidden />
+                    {arquivo === null ? 'Escolher arquivo' : 'Trocar arquivo'}
+                  </Button>
+                </div>
+                <div id="arquivo-ajuda" className="space-y-1 text-sm text-muted-foreground">
+                  <p>Até 1 MB e 2000 linhas. Colunas aceitas:</p>
+                  <ul className="flex flex-wrap gap-x-3 gap-y-1">
+                    {COLUNAS_CSV.map((coluna) => (
+                      <li key={coluna}>
+                        <code className="rounded-md bg-muted px-1 py-0.5 text-xs">{coluna}</code>
+                        {(COLUNAS_OBRIGATORIAS as readonly string[]).includes(coluna) && (
+                          <span> (obrigatória)</span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
                 {erroArquivo !== null && (
                   <p role="alert" className="text-sm text-destructive">
                     {erroArquivo}
@@ -348,7 +435,16 @@ export function ImportarLote() {
             </div>
           )}
 
-          {passo === 1 && p !== null && <PassoPrevia previa={p} />}
+          {passo === 1 && p !== null && (
+            <PassoPrevia
+              previa={p}
+              bloqueada={bloqueada}
+              enviando={previa.isPending}
+              erroArquivo={erroArquivo}
+              entrada={entradaCorrigido}
+              aoReenviar={(e) => void reenviar(e)}
+            />
+          )}
 
           {passo === 2 && p !== null && (
             <div className="space-y-4">
@@ -388,26 +484,86 @@ export function ImportarLote() {
           nextDisabled={passo === 1 && bloqueada}
           nextLabel={passo === 0 ? 'Ver prévia' : 'Avançar'}
         />
-        {passo === 1 && bloqueada && p !== null && (
-          <p className="text-sm text-muted-foreground">
-            {p.jaImportado !== null
-              ? 'Este arquivo já foi importado. Escolha outro arquivo.'
-              : 'Corrija o arquivo e envie de novo.'}
-          </p>
-        )}
+        <p role="status" className="sr-only">
+          {passo === 1 && p !== null ? descreverPrevia(p) : ''}
+        </p>
       </form>
     </DetailPage>
   )
 }
 
-function PassoPrevia({ previa }: { previa: PreviaImportacao }) {
+/** Frase do resumo da prévia, também lida pela região de status. */
+function descreverPrevia(previa: PreviaImportacao): string {
+  const partes = [
+    `${pluralizar(previa.totalLinhas, 'linha lida', 'linhas lidas')}: ${pluralizar(previa.validas, 'pronta', 'prontas')} e ${pluralizar(previa.invalidas, 'com erro', 'com erro')}.`,
+  ]
+  if (previa.invalidas === 0 && previa.problemasGerais.length === 0)
+    partes.push(
+      `Entram ${pluralizar(previa.resumo.unidades, 'unidade', 'unidades')} e ${pluralizar(previa.resumo.pecasEmSaldo, 'peça', 'peças')} em saldo.`,
+    )
+  if (previa.jaImportado !== null)
+    partes.push(
+      `Este arquivo já foi importado no lote ${previa.jaImportado.numero}, em ${new Date(previa.jaImportado.em).toLocaleDateString('pt-BR')}.`,
+    )
+  return partes.join(' ')
+}
+
+interface PassoPreviaProps {
+  previa: PreviaImportacao
+  bloqueada: boolean
+  enviando: boolean
+  erroArquivo: string | null
+  entrada: RefObject<HTMLInputElement | null>
+  aoReenviar: (e: ChangeEvent<HTMLInputElement>) => void
+}
+
+function PassoPrevia({
+  previa,
+  bloqueada,
+  enviando,
+  erroArquivo,
+  entrada,
+  aoReenviar,
+}: PassoPreviaProps) {
   const truncadas = previa.totalLinhas > previa.linhas.length
+  const grupos = agruparErros(previa.linhas)
+  const prontas = previa.linhas.filter((l) => l.situacao === 'ok')
   return (
     <div className="space-y-4">
-      {previa.jaImportado !== null && (
-        <p role="status" className="rounded-md bg-destructive/12 p-3 text-sm text-destructive">
-          Este arquivo já foi importado no lote {previa.jaImportado.numero}, em{' '}
-          {new Date(previa.jaImportado.em).toLocaleDateString('pt-BR')}.
+      <p className="text-sm text-pretty">{descreverPrevia(previa)}</p>
+      {bloqueada && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-destructive/12 p-3 text-sm text-destructive"
+        >
+          <p>
+            {previa.jaImportado !== null
+              ? 'Este arquivo já foi importado. Escolha outro arquivo.'
+              : 'Corrija o arquivo e envie de novo.'}
+          </p>
+          <input
+            ref={entrada}
+            type="file"
+            accept=".csv,text/csv"
+            hidden
+            aria-label="Arquivo corrigido"
+            onChange={aoReenviar}
+          />
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={enviando}
+            onClick={() => entrada.current?.click()}
+          >
+            <Upload aria-hidden />
+            Enviar o arquivo corrigido
+          </Button>
+        </div>
+      )}
+      {erroArquivo !== null && (
+        <p role="alert" className="text-sm text-destructive">
+          {erroArquivo}
         </p>
       )}
       {previa.problemasGerais.length > 0 && (
@@ -417,72 +573,66 @@ function PassoPrevia({ previa }: { previa: PreviaImportacao }) {
           ))}
         </ul>
       )}
-      <dl>
-        <ResumoRow label="Linhas lidas" value={previa.totalLinhas} />
-        <ResumoRow label="Linhas válidas" value={previa.validas} />
-        <ResumoRow label="Linhas com erro" value={previa.invalidas} />
-        <ResumoRow label="Itens" value={previa.resumo.itens} />
-        <ResumoRow label="Unidades" value={previa.resumo.unidades} />
-        <ResumoRow label="Peças em saldo" value={previa.resumo.pecasEmSaldo} />
-      </dl>
-      {previa.linhas.length > 0 && (
-        <div className="overflow-x-auto rounded-md border">
-          <table className="w-full text-sm">
-            <caption className="sr-only">
-              Linhas do arquivo: as com erro e as primeiras válidas
-            </caption>
-            <thead className="bg-muted text-left">
-              <tr>
-                <th scope="col" className="px-3 py-2 font-medium">
-                  Linha
-                </th>
-                <th scope="col" className="px-3 py-2 font-medium">
-                  Peça
-                </th>
-                <th scope="col" className="px-3 py-2 font-medium">
-                  Condição
-                </th>
-                <th scope="col" className="px-3 py-2 font-medium">
-                  Qtd
-                </th>
-                <th scope="col" className="px-3 py-2 font-medium">
-                  Código
-                </th>
-                <th scope="col" className="px-3 py-2 font-medium">
-                  Local
-                </th>
-                <th scope="col" className="px-3 py-2 font-medium">
-                  Situação
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {previa.linhas.map((l) => (
-                <tr key={l.numero} className="align-top">
-                  <td className="px-3 py-2 tabular-nums">{l.numero}</td>
-                  <td className="px-3 py-2">{l.rotulo ?? '-'}</td>
-                  <td className="px-3 py-2">{l.condicao ? ROTULO_CONDICAO[l.condicao] : '-'}</td>
-                  <td className="px-3 py-2 tabular-nums">{l.quantidade ?? '-'}</td>
-                  <td className="px-3 py-2">{l.codigo ?? '-'}</td>
-                  <td className="px-3 py-2">{l.local ?? '-'}</td>
-                  <td className="px-3 py-2">
-                    {l.situacao === 'ok' ? (
-                      'Pronta'
-                    ) : (
-                      <ul className="space-y-0.5 text-destructive">
-                        {l.erros.map((e, i) => (
-                          <li key={i}>
-                            {e.coluna}: {e.mensagem}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      {grupos.length > 0 && (
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold">Linhas com erro</h3>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => baixarCsv(csvDeErros(previa.linhas), 'erros-da-importacao.csv')}
+            >
+              <Download aria-hidden />
+              Baixar os erros em CSV
+            </Button>
+          </div>
+          <ul className="divide-y border-y text-sm">
+            {grupos.map((g) => (
+              <li
+                key={`${g.coluna}:${g.mensagem}`}
+                className="grid grid-cols-1 gap-1 py-2 md:grid-cols-[14rem_9rem_1fr] md:gap-3"
+              >
+                <span className="font-medium tabular-nums">{descreverLinhas(g.linhas)}</span>
+                <span className="text-muted-foreground">Coluna: {g.rotulo}</span>
+                <span className="text-pretty text-destructive">{g.mensagem}</span>
+              </li>
+            ))}
+          </ul>
         </div>
+      )}
+      {prontas.length > 0 && (
+        <details className="group text-sm">
+          <summary className="cursor-pointer rounded-md py-1 font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+            Amostra das linhas prontas ({prontas.length})
+          </summary>
+          <div className="mt-2 overflow-x-auto">
+            <table className="w-full text-sm">
+              <caption className="sr-only">Primeiras linhas prontas do arquivo</caption>
+              <thead className="bg-muted text-left">
+                <tr>
+                  {['Linha', 'Peça', 'Condição', 'Qtd', 'Código', 'Local'].map((t) => (
+                    <th key={t} scope="col" className="px-3 py-2 font-medium">
+                      {t}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {prontas.map((l) => (
+                  <tr key={l.numero} className="align-top">
+                    <td className="px-3 py-2 tabular-nums">{l.numero}</td>
+                    <td className="px-3 py-2">{l.rotulo ?? '-'}</td>
+                    <td className="px-3 py-2">{l.condicao ? ROTULO_CONDICAO[l.condicao] : '-'}</td>
+                    <td className="px-3 py-2 tabular-nums">{l.quantidade ?? '-'}</td>
+                    <td className="px-3 py-2">{l.codigo ?? '-'}</td>
+                    <td className="px-3 py-2">{l.local ?? '-'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
       )}
       {truncadas && (
         <p className="text-sm text-muted-foreground">
