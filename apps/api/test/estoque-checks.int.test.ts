@@ -5,7 +5,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { verificarConsistencia } from '../src/almoxarifado/consistencia'
 import { PrismaClient } from '../src/generated/prisma/client'
 
-// SQL cru, sem passar pelo service: confere a rede de segurança do banco (migration 0010).
+// SQL cru, sem passar pelo service: confere a rede de segurança do banco (migrations 0010 e 0011).
 // Cada caso roda numa transação desfeita no fim; uma violação por caso (a transação aborta nela).
 
 type Valor = string | number | boolean | null
@@ -144,6 +144,7 @@ describe('checks do estoque no banco', () => {
     qtd_sistema: 4,
   })
   const contado = (): Record<string, Valor> => ({
+    local_contado_id: ids.local,
     qtd_contada: 1,
     seq_contagem: 0,
     contado_por_id: ids.usuario,
@@ -311,6 +312,56 @@ describe('checks do estoque no banco', () => {
     it('contagem_item_contado: marca sem quantidade', async () => {
       await expect(inserirItem(itemDeBalde(), { seq_contagem: 4 })).rejects.toThrow(
         /contagem_item_contado/,
+      )
+    })
+
+    it('contagem_item_contado: quantidade e autor sem marca (o CHECK da 0010 aceitava)', async () => {
+      await expect(
+        inserirItem(itemDeBalde(), { ...contado(), seq_contagem: null }),
+      ).rejects.toThrow(/contagem_item_contado/)
+    })
+
+    it('contagem_item_contado: quantidade e marca sem data', async () => {
+      await expect(inserirItem(itemDeBalde(), { ...contado(), contado_em: null })).rejects.toThrow(
+        /contagem_item_contado/,
+      )
+    })
+
+    it('contagem_item_lida_com_local: unidade lida sem local da leitura', async () => {
+      await expect(
+        inserirItem(itemDeUnidade(), { ...contado(), local_contado_id: null }),
+      ).rejects.toThrow(/contagem_item_lida_com_local/)
+    })
+
+    it('contagem_item_lida_com_local: unidade não lida (zero) sem local é aceita', async () => {
+      await inserirItem(itemDeUnidade(), { ...contado(), qtd_contada: 0, local_contado_id: null })
+    })
+
+    it('contagem_item_texto: texto em item que confere', async () => {
+      await expect(
+        inserirItem(itemDeBalde(), { ...contado(), situacao: 'OK', texto: 'Confere' }),
+      ).rejects.toThrow(/contagem_item_texto/)
+    })
+
+    it('contagem_item_texto: texto sem situação', async () => {
+      await expect(inserirItem(itemDeBalde(), { texto: 'Sem situação' })).rejects.toThrow(
+        /contagem_item_texto/,
+      )
+    })
+
+    it('contagem_item_texto: texto em pendência e em alteração é aceito', async () => {
+      await inserirItem(itemDeBalde(), { ...contado(), situacao: 'ALTERADO', texto: 'Mudou' })
+      await inserirItem(itemDeUnidade(), {
+        ...contado(),
+        situacao: 'PENDENCIA',
+        texto: 'Está como Em uso no sistema',
+        caso: 7,
+      })
+    })
+
+    it('contagem_item_caso: caso fora da tabela do §2.4', async () => {
+      await expect(inserirItem(itemDeBalde(), { ...contado(), caso: 16 })).rejects.toThrow(
+        /contagem_item_caso/,
       )
     })
 

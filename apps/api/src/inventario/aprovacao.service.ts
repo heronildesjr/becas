@@ -191,7 +191,10 @@ function contar(classificados: readonly ItemClassificado[]): Desfecho {
   return d
 }
 
-/** Grava situação, quantidade final e divergência de todos os itens num só comando. */
+/**
+ * Grava situação, quantidade final, divergência, texto e caso de todos os itens num só comando.
+ * O texto é um instantâneo: o relatório de uma contagem aprovada nunca o regera (migration 0011).
+ */
 async function gravarClassificacao(
   tx: Prisma.TransactionClient,
   itens: readonly { id: string; c: ItemClassificado }[],
@@ -199,10 +202,11 @@ async function gravarClassificacao(
   if (itens.length === 0) return
   await tx.$executeRaw(
     Prisma.sql`UPDATE contagem_item AS ci SET qtd_sistema_final = k.f, divergencia = k.d,
-        situacao = k.s::situacao_item_contagem
+        situacao = k.s::situacao_item_contagem, texto = k.t, caso = k.n
       FROM unnest(${itens.map((i) => i.id)}::uuid[], ${itens.map((i) => i.c.qtdSistemaFinal)}::int[],
-        ${itens.map((i) => i.c.divergencia)}::int[], ${itens.map((i) => i.c.situacao)}::text[])
-        AS k(id, f, d, s)
+        ${itens.map((i) => i.c.divergencia)}::int[], ${itens.map((i) => i.c.situacao)}::text[],
+        ${itens.map((i) => i.c.texto)}::text[], ${itens.map((i) => i.c.caso)}::int[])
+        AS k(id, f, d, s, t, n)
       WHERE ci.id = k.id`,
   )
 }

@@ -569,6 +569,9 @@ model ContagemItem {
   qtdSistemaFinal      Int?                  @map("qtd_sistema_final")
   divergencia          Int?
   situacao             SituacaoItemContagem?
+  // Texto da classificação (pendência e alteração) e linha do §2.4, gravados na aprovação.
+  texto                String?
+  caso                 Int?
   contagem             Contagem              @relation(fields: [contagemId], references: [id], onDelete: Restrict)
   variante             Variante              @relation(fields: [varianteId], references: [id], onDelete: Restrict)
   unidade              Unidade?              @relation(fields: [unidadeId], references: [id], onDelete: Restrict)

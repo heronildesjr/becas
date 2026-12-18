@@ -296,11 +296,12 @@ export class ContagensService {
       { situacao: SituacaoItem; divergencia: number | null; texto: string | null }
     > | null = null
     if (contagem.status === 'APROVADA') {
+      // o que a aprovação gravou, texto incluído: nada é regerado depois (migration 0011)
       classificados = new Map(
         linhas.flatMap((l) =>
           l.situacao === null
             ? []
-            : [[l.id, { situacao: l.situacao, divergencia: l.divergencia, texto: null }]],
+            : [[l.id, { situacao: l.situacao, divergencia: l.divergencia, texto: l.texto }]],
         ),
       )
     } else if (classificaAoVivo(contagem)) {

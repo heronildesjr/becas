@@ -55,6 +55,7 @@ export const SELECAO_ITEM = {
   qtdSistemaFinal: true,
   divergencia: true,
   situacao: true,
+  texto: true,
   contadoPor: USUARIO_REF,
   unidade: { select: { id: true, codigo: true } },
   variante: { select: SELECAO_VARIANTE_DO_ESTOQUE },

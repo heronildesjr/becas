@@ -291,6 +291,25 @@ describe('estoque: aprovação da contagem', () => {
     expect(await unidade(emUso)).toEqual({ status: 'EM_USO', localId: null })
     const pendente = (await itensDe(rotas, admin, contagem.id, { situacao: 'PENDENCIA' }))[0]
     expect(pendente?.unidade?.id).toBe(emUso)
+    const textoGravado = 'Está como Em uso no sistema: registre o retorno pela Movimentação'
+    expect(pendente?.texto).toBe(textoGravado)
+    expect(
+      await prisma().contagemItem.findFirstOrThrow({
+        where: { contagemId: contagem.id, unidadeId: emUso },
+        select: { texto: true, caso: true },
+      }),
+    ).toEqual({ texto: textoGravado, caso: 7 })
+    // a peça volta depois da aprovação: o relatório continua com o texto gravado, sem regerar
+    await mover(app, c.usuarioId, {
+      tipo: 'RETORNO',
+      unidades: [emUso],
+      saldos: [],
+      parametros: { destino: 'DISPONIVEL', localParaId: c.araraA },
+      motivo: null,
+      fotoIds: [],
+    })
+    const depois = (await itensDe(rotas, admin, contagem.id, { situacao: 'PENDENCIA' }))[0]
+    expect(depois?.texto).toBe(textoGravado)
   })
 
   it('segunda aprovação dá 409; ALMOXARIFE e ATENDENTE recebem 403', async () => {
