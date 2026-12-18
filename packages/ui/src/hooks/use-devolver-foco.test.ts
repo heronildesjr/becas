@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { devolverFocoAoFechar } from './use-devolver-foco'
+import { alvoParaGuardar, devolverFocoAoFechar, type ElementoGuardavel } from './use-devolver-foco'
 
 function evento(): Event {
   return new Event('focus-scope.autoFocusOnUnmount', { cancelable: true })
@@ -39,5 +39,32 @@ describe('devolverFocoAoFechar', () => {
     const consumidor = vi.fn()
     devolverFocoAoFechar(evento(), { isConnected: true, focus: vi.fn() }, consumidor)
     expect(consumidor).toHaveBeenCalledOnce()
+  })
+})
+
+describe('alvoParaGuardar', () => {
+  function elemento(menuLabelledBy: string | null | undefined): ElementoGuardavel {
+    return {
+      isConnected: true,
+      focus: vi.fn(),
+      closest: () => (menuLabelledBy === undefined ? null : { getAttribute: () => menuLabelledBy }),
+    }
+  }
+
+  it('item de menu: guarda o gatilho do menu, que continua no DOM depois do diálogo', () => {
+    const gatilho = elemento(undefined)
+    const item = elemento('gatilho-1')
+    expect(alvoParaGuardar(item, (id) => (id === 'gatilho-1' ? gatilho : null))).toBe(gatilho)
+  })
+
+  it('fora de menu guarda o próprio elemento', () => {
+    const botao = elemento(undefined)
+    expect(alvoParaGuardar(botao, () => null)).toBe(botao)
+  })
+
+  it('menu sem gatilho achado guarda o próprio elemento', () => {
+    const item = elemento('some')
+    expect(alvoParaGuardar(item, () => null)).toBe(item)
+    expect(alvoParaGuardar(elemento(null), () => null)).toBeDefined()
   })
 })

@@ -8,6 +8,23 @@ export interface AlvoDeFoco {
   focus: () => void
 }
 
+/** O que a escolha do alvo precisa do elemento focado: saber se está dentro de um menu. */
+export interface ElementoGuardavel extends AlvoDeFoco {
+  closest: (seletor: string) => { getAttribute: (nome: string) => string | null } | null
+}
+
+/**
+ * Diálogo aberto por item de menu: o item desmonta com o menu, então o foco volta ao gatilho
+ * do menu (o conteúdo do menu aponta para ele em `aria-labelledby`). Fora de menu, o próprio elemento.
+ */
+export function alvoParaGuardar<T extends ElementoGuardavel>(
+  ativo: T,
+  porId: (id: string) => T | null,
+): T {
+  const id = ativo.closest('[role="menu"]')?.getAttribute('aria-labelledby')
+  return (id ? porId(id) : null) ?? ativo
+}
+
 /**
  * Regra de devolução do foco ao fechar. Um `onCloseAutoFocus` do consumidor que chame
  * `preventDefault` tem a palavra final; sem alvo (ou alvo fora do DOM) vale o padrão do Radix.
@@ -46,7 +63,10 @@ export function useDevolverFoco(consumidor?: AoFechar) {
 export function GuardaFoco({ anteriorRef }: { anteriorRef: RefObject<HTMLElement | null> }): null {
   useLayoutEffect(() => {
     const ativo = document.activeElement
-    anteriorRef.current = ativo instanceof HTMLElement && ativo !== document.body ? ativo : null
+    anteriorRef.current =
+      ativo instanceof HTMLElement && ativo !== document.body
+        ? alvoParaGuardar<HTMLElement>(ativo, (id) => document.getElementById(id))
+        : null
   }, [anteriorRef])
   return null
 }
