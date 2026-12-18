@@ -1,9 +1,9 @@
-import { BellRing, ClipboardCheck, ClipboardList, Shirt } from 'lucide-react'
+import { BellRing, ClipboardCheck, ClipboardList, PackageCheck, Shirt } from 'lucide-react'
 import { StatCard } from '@becas/ui'
 // caminhos diretos (não os barris): o Início entra no pacote principal
 import { usePodeNoAlmoxarifado } from '@/features/almoxarifado/lib/use-pode-no-almoxarifado'
 import { useMontaveis, useResumoEstoque } from '../api/painel.api'
-import { textoDoTotal } from '../lib/apresentacao-montaveis'
+import { legendaDosMontaveis } from '../lib/apresentacao-montaveis'
 import { usePodeNoEstoque } from '../lib/use-pode-no-estoque'
 
 /**
@@ -35,16 +35,14 @@ export function ResumoDoEstoque() {
         </p>
       )}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {/* o mesmo cartão e a mesma legenda do painel (F3-INICIO-02, F3-SHELL-03) */}
         <StatCard
-          titulo={kit ? `Becas completas agora (${kit.kit.nome})` : 'Becas completas agora'}
+          titulo="Becas completas agora"
           icone={Shirt}
           carregando={montaveis.isPending}
+          estado={montaveis.isError ? 'erro' : 'normal'}
           valor={porCor ? porCor.recortes.AGORA.total : '-'}
-          descricao={
-            porCor
-              ? `${textoDoTotal(porCor.recortes.ACERVO.total)} no acervo apto total`
-              : 'Nenhum kit ativo'
-          }
+          descricao={kit && porCor ? legendaDosMontaveis(kit, porCor) : 'Nenhum kit ativo'}
           href="/estoque/painel"
         />
         <StatCard
@@ -53,7 +51,14 @@ export function ResumoDoEstoque() {
           carregando={resumo.isPending}
           valor={r?.abaixoDoMinimo ?? '-'}
           descricao="Variantes com aptas abaixo do mínimo"
-          estado={r && r.abaixoDoMinimo > 0 ? 'atencao' : 'normal'}
+          // a ordem "repor" só para quem pode agir nos alertas (F3-INICIO-03)
+          estado={
+            resumo.isError
+              ? 'erro'
+              : podeAlertas && r !== undefined && r.abaixoDoMinimo > 0
+                ? 'atencao'
+                : 'normal'
+          }
           textoAtencao="Repor ou rever o mínimo"
           href={podeAlertas ? '/estoque/alertas' : undefined}
         />
@@ -62,17 +67,31 @@ export function ResumoDoEstoque() {
           icone={ClipboardCheck}
           carregando={resumo.isPending}
           valor={r?.reavaliacoesPendentes ?? '-'}
+          estado={resumo.isError ? 'erro' : 'normal'}
           descricao="Peças esperando decisão de condição"
           href={podeReavaliar ? '/almoxarifado/reavaliacao' : undefined}
         />
-        <StatCard
-          titulo="Contagens abertas"
-          icone={ClipboardList}
-          carregando={resumo.isPending}
-          valor={r?.contagensAbertas ?? '-'}
-          descricao="Inventários em contagem ou em revisão"
-          href={podeContar ? '/estoque/inventarios' : undefined}
-        />
+        {/* quem não conta não abre inventários: para ele, as peças no acervo (F3-INICIO-03) */}
+        {podeContar ? (
+          <StatCard
+            titulo="Contagens abertas"
+            icone={ClipboardList}
+            carregando={resumo.isPending}
+            estado={resumo.isError ? 'erro' : 'normal'}
+            valor={r?.contagensAbertas ?? '-'}
+            descricao="Inventários em contagem ou em revisão"
+            href="/estoque/inventarios"
+          />
+        ) : (
+          <StatCard
+            titulo="Peças no acervo"
+            icone={PackageCheck}
+            carregando={resumo.isPending}
+            estado={resumo.isError ? 'erro' : 'normal'}
+            valor={r?.pecas ?? '-'}
+            descricao="Sem extraviadas e baixadas"
+          />
+        )}
       </div>
     </section>
   )

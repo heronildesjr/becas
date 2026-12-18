@@ -9,6 +9,7 @@ import {
   temCorDeTurma,
   textoDoGargalo,
   textoDoProximo,
+  legendaDosMontaveis,
   textoDoTotal,
 } from './apresentacao-montaveis'
 
@@ -164,5 +165,20 @@ describe('tabelasPorTamanho', () => {
       },
       { tamanhoId: 'm', rotulo: 'M', total: 4, gargalo: 'Faixa', proximo: '-' },
     ])
+  })
+})
+
+describe('legendaDosMontaveis', () => {
+  it('kit, cor e o acervo apto total em forma curta', () => {
+    const recortes = { AGORA: { ...AGORA }, ACERVO: { ...AGORA, total: 9 } }
+    expect(
+      legendaDosMontaveis(
+        { kit: { id: 'k', nome: 'Beca completa' } },
+        { cor: 'Azul royal', recortes },
+      ),
+    ).toBe('Kit Beca completa, cor Azul royal. No acervo apto total: 9')
+    expect(legendaDosMontaveis({ kit: { id: 'k', nome: 'Beca' } }, { cor: null, recortes })).toBe(
+      'Kit Beca. No acervo apto total: 9',
+    )
   })
 })

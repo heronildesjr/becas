@@ -11,7 +11,8 @@ import {
   mesesDaUrl,
   corEscolhida,
   kitEscolhido,
-  textoDoTotal,
+  legendaDoValorDoAcervo,
+  legendaDosMontaveis,
   useMontaveis,
   usePodeNoEstoque,
   useResumoEstoque,
@@ -47,6 +48,8 @@ export function PainelPage() {
     mesesDaUrl(filtros.valores[PARAMETRO_MESES[bloco]], MESES_PADRAO_BLOCO[bloco])
   const definirMeses = (bloco: keyof typeof PARAMETRO_MESES) => (valor: number) =>
     filtros.definir(PARAMETRO_MESES[bloco], String(valor))
+  // com o resumo em erro, cada cartão diz que não carregou em vez de afirmar a legenda sob um "-"
+  const estadoDoResumo = (normal: 'normal' | 'atencao') => (resumo.isError ? 'erro' : normal)
 
   return (
     <div className="space-y-6">
@@ -63,16 +66,14 @@ export function PainelPage() {
           />
         )}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {/* falha de carga não é "nenhum kit": o cartão diz que não carregou (F3-PAINEL-01) */}
           <StatCard
-            titulo={kit ? `Becas completas agora (${kit.kit.nome})` : 'Becas completas agora'}
+            titulo="Becas completas agora"
             icone={Shirt}
             carregando={montaveis.isPending}
+            estado={montaveis.isError ? 'erro' : 'normal'}
             valor={porCor ? porCor.recortes.AGORA.total : '-'}
-            descricao={
-              porCor
-                ? `${textoDoTotal(porCor.recortes.ACERVO.total)} no acervo apto total${porCor.cor ? `, cor ${porCor.cor}` : ''}`
-                : 'Nenhum kit ativo'
-            }
+            descricao={kit && porCor ? legendaDosMontaveis(kit, porCor) : 'Nenhum kit ativo'}
           />
           <StatCard
             titulo="Abaixo do mínimo"
@@ -80,7 +81,9 @@ export function PainelPage() {
             carregando={resumo.isPending}
             valor={r?.abaixoDoMinimo ?? '-'}
             descricao="Variantes com aptas abaixo do mínimo definido"
-            estado={r && r.abaixoDoMinimo > 0 ? 'atencao' : 'normal'}
+            estado={estadoDoResumo(
+              podeAlertas && r !== undefined && r.abaixoDoMinimo > 0 ? 'atencao' : 'normal',
+            )}
             textoAtencao="Repor ou rever o mínimo"
             href={podeAlertas ? '/estoque/alertas' : undefined}
           />
@@ -89,6 +92,7 @@ export function PainelPage() {
             icone={ClipboardCheck}
             carregando={resumo.isPending}
             valor={r?.reavaliacoesPendentes ?? '-'}
+            estado={estadoDoResumo('normal')}
             descricao="Peças esperando decisão de condição"
             href={podeReavaliar ? '/almoxarifado/reavaliacao' : undefined}
           />
@@ -97,6 +101,7 @@ export function PainelPage() {
             icone={Layers}
             carregando={resumo.isPending}
             valor={r?.presos.higienizacao ?? '-'}
+            estado={estadoDoResumo('normal')}
             descricao="Peças fora do estoque disponível"
           />
           <StatCard
@@ -104,20 +109,25 @@ export function PainelPage() {
             icone={Wrench}
             carregando={resumo.isPending}
             valor={r?.presos.manutencao ?? '-'}
+            estado={estadoDoResumo('normal')}
             descricao="Não entram em nenhum recorte de montáveis"
           />
-          {r?.valorAcervo !== undefined ? (
+          {/* o cartão se decide pelo papel, não pela resposta: não troca ao carregar (F3-PAINEL-14) */}
+          {podeVerCusto ? (
             <StatCard
               titulo="Valor do acervo"
               icone={Wallet}
-              valor={formatarCentavos(r.valorAcervo)}
-              descricao={`${r.pecas} peças no acervo, pelo custo de entrada`}
+              carregando={resumo.isPending}
+              estado={estadoDoResumo('normal')}
+              valor={r?.valorAcervo !== undefined ? formatarCentavos(r.valorAcervo) : '-'}
+              descricao={r ? legendaDoValorDoAcervo(r.pecas, r.pecasSemCusto) : undefined}
             />
           ) : (
             <StatCard
               titulo="Peças no acervo"
               icone={PackageCheck}
               carregando={resumo.isPending}
+              estado={estadoDoResumo('normal')}
               valor={r?.pecas ?? '-'}
               descricao="Sem extraviadas e baixadas"
             />

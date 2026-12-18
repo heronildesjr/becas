@@ -24,6 +24,18 @@ export function kitEscolhido(
   return kits.find((k) => k.kit.id === kitId) ?? kits[0]
 }
 
+/**
+ * Legenda do cartão "Becas completas agora", a mesma no Início e no painel (F3-PAINEL-04,
+ * F3-INICIO-02, F3-SHELL-03): "Kit Beca completa, cor Azul royal. No acervo apto total: 9".
+ */
+export function legendaDosMontaveis(
+  kit: Pick<MontaveisDoKit, 'kit'>,
+  porCor: Pick<MontaveisPorCor, 'cor' | 'recortes'>,
+): string {
+  const cor = porCor.cor ? `, cor ${porCor.cor}` : ''
+  return `Kit ${kit.kit.nome}${cor}. No acervo apto total: ${porCor.recortes.ACERVO.total}`
+}
+
 /** O kit tem cor de turma (item `POR_TURMA`) com alguma cor achada no estoque? */
 export function temCorDeTurma(kit: MontaveisDoKit): boolean {
   return kit.cores.some((c) => c.cor !== null)

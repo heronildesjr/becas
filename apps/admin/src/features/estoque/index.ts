@@ -50,12 +50,13 @@ export {
   corEscolhida,
   kitEscolhido,
   textoDoGargalo,
+  legendaDosMontaveis,
   textoDoTotal,
 } from './lib/apresentacao-montaveis'
 export { AbaComposicao } from './components/aba-composicao'
 export { AbaAcervo } from './components/aba-acervo'
 export { AbaMovimento } from './components/aba-movimento'
 export { AbaInventario } from './components/aba-inventario'
-export { PARAMETRO_MESES, mesesDaUrl } from './lib/apresentacao-painel'
+export { PARAMETRO_MESES, legendaDoValorDoAcervo, mesesDaUrl } from './lib/apresentacao-painel'
 export { useAlertas } from './api/alertas.api'
 export { DefinirMinimoDialog, type VarianteComMinimo } from './components/definir-minimo-dialog'

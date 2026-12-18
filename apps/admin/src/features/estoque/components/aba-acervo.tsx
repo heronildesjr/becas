@@ -19,7 +19,7 @@ import {
   TableRow,
 } from '@becas/ui'
 import { useBlocoPainel } from '../api/painel.api'
-import { formatarDia, formatarPercentual } from '../lib/apresentacao-painel'
+import { formatarDia, formatarPercentual, textoDoValorDaLinha } from '../lib/apresentacao-painel'
 import { csvCondicao, csvEnvelhecimento, csvTamanhos, csvValor } from '../lib/painel-csv'
 import { BlocoDoPainel } from './bloco-do-painel'
 
@@ -267,7 +267,7 @@ function BlocoValor() {
                     <TableCell>{ROTULO_CONDICAO[l.condicao]}</TableCell>
                     <TableCell className="text-right tabular-nums">{l.pecas}</TableCell>
                     <TableCell className="text-right whitespace-nowrap tabular-nums">
-                      {formatarCentavos(l.centavos)}
+                      {textoDoValorDaLinha(l)}
                     </TableCell>
                   </TableRow>
                 ))}

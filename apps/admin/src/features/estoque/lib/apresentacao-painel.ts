@@ -1,4 +1,9 @@
-import { MAX_MESES_PAINEL, MIN_MESES_PAINEL, type BlocoPainel } from '@becas/shared'
+import {
+  MAX_MESES_PAINEL,
+  MIN_MESES_PAINEL,
+  formatarCentavos,
+  type BlocoPainel,
+} from '@becas/shared'
 
 /** `YYYY-MM-DD` em `dd/mm/aaaa`, sem passar por `Date` (que mudaria o dia pelo fuso). */
 export function formatarDia(dia: string): string {
@@ -58,4 +63,26 @@ export function primeirasLinhas<T>(linhas: readonly T[]): {
     visiveis: linhas.slice(0, MAX_LINHAS_NA_TELA),
     aviso: `Mostrando ${MAX_LINHAS_NA_TELA} de ${linhas.length}. O CSV traz todas.`,
   }
+}
+
+/**
+ * Valor de uma linha do acervo: "sem custo" quando nenhuma peça tem custo conhecido, e o número
+ * de peças sem custo ao lado quando é parte delas. Zero e desconhecido não são a mesma coisa
+ * (F3-PAINEL-02).
+ */
+export function textoDoValorDaLinha(linha: {
+  pecas: number
+  centavos: number
+  pecasSemCusto: number
+}): string {
+  if (linha.pecasSemCusto >= linha.pecas) return 'sem custo'
+  const valor = formatarCentavos(linha.centavos)
+  return linha.pecasSemCusto > 0 ? `${valor} (${linha.pecasSemCusto} sem custo)` : valor
+}
+
+/** Legenda do cartão "Valor do acervo": as peças e as que ficaram fora da soma. */
+export function legendaDoValorDoAcervo(pecas: number, pecasSemCusto: number | undefined): string {
+  const base = `${pecas} ${pecas === 1 ? 'peça' : 'peças'} no acervo, pelo custo de entrada`
+  if (!pecasSemCusto) return base
+  return `${base}; ${pecasSemCusto} sem custo conhecido ${pecasSemCusto === 1 ? 'fica' : 'ficam'} fora`
 }

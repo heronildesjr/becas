@@ -82,21 +82,36 @@ describe('CSV dos blocos do painel', () => {
     expect(linhas[2]).toBe('Total;2;1;0;0;1;4')
   })
 
-  it('valor: centavos com vírgula, total e peças sem custo à parte', () => {
+  it('valor: centavos com vírgula, peças sem custo por linha e no total', () => {
     const linhas = linhasDe(
       csvValor({
         periodo: null,
         amostra,
         linhas: [
-          { tipoPeca: { id: U1, nome: 'Beca' }, condicao: 'NOVA', pecas: 3, centavos: 123456 },
+          {
+            tipoPeca: { id: U1, nome: 'Beca' },
+            condicao: 'NOVA',
+            pecas: 3,
+            centavos: 123456,
+            pecasSemCusto: 0,
+          },
+          {
+            tipoPeca: { id: U1, nome: 'Beca' },
+            condicao: 'USADA',
+            pecas: 2,
+            centavos: 0,
+            pecasSemCusto: 2,
+          },
         ],
         totalCentavos: 123456,
         pecasSemCusto: 2,
       }),
     )
-    expect(linhas[1]).toBe('Beca;Nova;3;1234,56')
-    expect(linhas[2]).toBe('Total;;;1234,56')
-    expect(linhas[3]).toBe('Peças sem custo conhecido (fora da soma);;2;')
+    expect(linhas[0]).toBe('Tipo de peça;Condição;Peças;Sem custo (fora da soma);Valor (R$)')
+    expect(linhas[1]).toBe('Beca;Nova;3;0;1234,56')
+    // F3-PAINEL-02: sem custo conhecido não vira R$ 0,00
+    expect(linhas[2]).toBe('Beca;Usada;2;2;')
+    expect(linhas[3]).toBe('Total;;;2;1234,56')
   })
 
   it('paradas: unidades e peças por quantidade, data em dd/mm/aaaa', () => {

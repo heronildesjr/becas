@@ -126,19 +126,21 @@ export function csvTamanhos(bloco: BlocoTamanhos): string {
 }
 
 export function csvValor(bloco: BlocoValor): string {
+  // linha toda sem custo fica com o valor vazio: zero e desconhecido não são a mesma coisa
   const linhas: CelulaCsv[][] = bloco.linhas.map((l) => [
     l.tipoPeca.nome,
     ROTULO_CONDICAO[l.condicao],
     l.pecas,
-    l.centavos,
+    l.pecasSemCusto,
+    l.pecasSemCusto >= l.pecas ? null : l.centavos,
   ])
-  linhas.push(['Total', null, null, bloco.totalCentavos])
-  linhas.push(['Peças sem custo conhecido (fora da soma)', null, bloco.pecasSemCusto, null])
+  linhas.push(['Total', null, null, bloco.pecasSemCusto, bloco.totalCentavos])
   return gerarCsv(
     [
       { titulo: 'Tipo de peça', tipo: 'texto' },
       { titulo: 'Condição', tipo: 'texto' },
       { titulo: 'Peças', tipo: 'inteiro' },
+      { titulo: 'Sem custo (fora da soma)', tipo: 'inteiro' },
       { titulo: 'Valor (R$)', tipo: 'centavos' },
     ],
     linhas,

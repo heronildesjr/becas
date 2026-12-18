@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest'
 import {
   formatarDia,
   formatarPercentual,
+  legendaDoValorDoAcervo,
   mesesDaUrl,
   opcoesDeMeses,
   primeirasLinhas,
   textoDoPeriodo,
+  textoDoValorDaLinha,
 } from './apresentacao-painel'
 
 describe('apresentação do painel', () => {
@@ -41,5 +43,19 @@ describe('apresentação do painel', () => {
     expect(visiveis).toHaveLength(50)
     expect(aviso).toBe('Mostrando 50 de 60. O CSV traz todas.')
     expect(primeirasLinhas([1]).aviso).toBeNull()
+  })
+
+  it('valor sem custo não vira zero (F3-PAINEL-02)', () => {
+    expect(textoDoValorDaLinha({ pecas: 2, centavos: 0, pecasSemCusto: 2 })).toBe('sem custo')
+    expect(textoDoValorDaLinha({ pecas: 3, centavos: 18000, pecasSemCusto: 1 })).toMatch(
+      /^R\$\s180,00 \(1 sem custo\)$/,
+    )
+    expect(textoDoValorDaLinha({ pecas: 1, centavos: 500, pecasSemCusto: 0 })).toMatch(
+      /^R\$\s5,00$/,
+    )
+    expect(legendaDoValorDoAcervo(162, 27)).toBe(
+      '162 peças no acervo, pelo custo de entrada; 27 sem custo conhecido ficam fora',
+    )
+    expect(legendaDoValorDoAcervo(5, 0)).toBe('5 peças no acervo, pelo custo de entrada')
   })
 })
