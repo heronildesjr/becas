@@ -44,6 +44,7 @@ import { guardarSilencio, somSilenciado, tocarBipe } from '../lib/som'
 import { useFotosNovas } from '../lib/use-fotos-novas'
 import { CamposDaLeitura } from './campos-da-leitura'
 import { FotosCampo } from './fotos-campo'
+import { BloqueioDeSaida } from '@/lib/bloqueio-de-saida'
 import { LeitorCamera } from './leitor-camera'
 import { LeitorCampo } from './leitor-campo'
 import { ListaDeLeitura } from './lista-de-leitura'
@@ -56,7 +57,7 @@ const DESTAQUE_MS = 1600
  * (leitor USB, digitação ou câmera). Cada leitura vira uma linha com o estado atual e o previsto;
  * linha com problema trava o envio até sair da lista. O envio é uma chamada só, tudo ou nada.
  */
-export function MovimentacaoPorLeitura() {
+export function MovimentacaoPorLeitura({ ativa = true }: { ativa?: boolean }) {
   const locais = useLocais()
   const movimentar = useMovimentar()
   const fotos = useFotosNovas()
@@ -75,6 +76,13 @@ export function MovimentacaoPorLeitura() {
   const temporizadorDoDestaque = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const leitorRef = useRef<HTMLInputElement>(null)
   const listaRef = useRef<HTMLUListElement>(null)
+
+  // a aba fica montada, mas escondida: a câmera fecha ao sair dela e não reabre sozinha ao voltar
+  const [ativaAntes, setAtivaAntes] = useState(ativa)
+  if (ativa !== ativaAntes) {
+    setAtivaAntes(ativa)
+    if (!ativa) setCameraAberta(false)
+  }
 
   useEffect(() => {
     leitorRef.current?.focus()
@@ -276,6 +284,8 @@ export function MovimentacaoPorLeitura() {
   const bloqueado = semOperacao || !resumo.podeAplicar || emEnvio || fotos.emAndamento || lendo
   return (
     <div className="space-y-4">
+      {/* a lista só zera depois de aplicar com sucesso (ou ao limpar): aí o aviso desliga sozinho */}
+      <BloqueioDeSaida ativo={unidades.length > 0 || fotos.fotos.length > 0} />
       <section
         aria-labelledby="mov-passo-operacao"
         className="space-y-3 rounded-lg border bg-card p-4 shadow-card"
@@ -344,7 +354,7 @@ export function MovimentacaoPorLeitura() {
             {silenciado ? 'Som desligado' : 'Som ligado'}
           </Button>
         </div>
-        {cameraAberta && (
+        {cameraAberta && ativa && (
           <LeitorCamera
             aoLer={(texto) => void ler(texto)}
             aoFechar={() => setCameraAberta(false)}
