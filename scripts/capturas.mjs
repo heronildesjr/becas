@@ -6,8 +6,10 @@
 // A pasta de saída é docs/criticas/capturas/<fase>; a fase vem de CAPTURAS_FASE (padrão F1).
 // Papéis extras (opcional): CRITICA_ALMOXARIFE_EMAIL/SENHA e CRITICA_ATENDENTE_EMAIL/SENHA.
 // CAPTURAS_CENAS: nomes de cena separados por vírgula (padrão: todas da fase). Serve para rodar
-// por partes e respeitar o limite de renovação de sessão. Na F2, escrita (POST, PUT, PATCH e
-// DELETE) para /api/almoxarifado e /api/catalogo é abortada, exceto a prévia da importação.
+// por partes e respeitar o limite de renovação de sessão. Escrita (POST, PUT, PATCH e DELETE)
+// para /api/almoxarifado, /api/catalogo e /api/estoque é abortada, exceto a prévia da importação.
+// Na F3 as contagens são achadas pelo status (aberta cega, aberta não cega, em revisão, aprovada):
+// a cena cujo estado não existe no banco é pulada com aviso.
 import { mkdirSync, rmSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -184,7 +186,13 @@ async function telasUsuarios(page) {
 }
 
 /** Abre o caminho, ajusta a variação e deixa `preparar` montar a cena antes de capturar. */
-async function cena(page, nome, caminho, preparar, { recarregar = false, base = nome } = {}) {
+async function cena(
+  page,
+  nome,
+  caminho,
+  preparar,
+  { recarregar = false, base = nome, inteira = false } = {},
+) {
   if (!ativa(nome, base)) return
   await tentar(nome, page, async () => {
     await carregar(page, caminho)
@@ -194,7 +202,7 @@ async function cena(page, nome, caminho, preparar, { recarregar = false, base = 
         await ajustar(page, largura, tema)
         if (preparar) await preparar(largura)
         await pausa(page, 400)
-        await capturar(page, nome, largura, tema)
+        await capturar(page, nome, largura, tema, inteira ? { fullPage: true } : {})
         await page.keyboard.press('Escape')
       }
     }
@@ -307,6 +315,7 @@ async function sessao(browser, email, senha, aoEntrar) {
   }
   await contexto.route('**/api/almoxarifado/**', bloquear)
   await contexto.route('**/api/catalogo/**', bloquear)
+  await contexto.route('**/api/estoque/**', bloquear)
   const page = await contexto.newPage()
   page.on('dialog', (dialogo) => void dialogo.accept())
   await entrar(page, email, senha)
@@ -841,6 +850,380 @@ async function telasEtiquetas(page) {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Cenas da F3: estoque (painel, inventários, alertas) e o que mudou no catálogo e no almoxarifado
+// ---------------------------------------------------------------------------
+
+const GRUPOS_DO_MENU_F3 = ['Catálogo', 'Almoxarifado', 'Estoque', 'Administração']
+
+async function shellEstoque(page, sufixo) {
+  const nome = sufixo ? `shell-estoque-${sufixo}` : 'shell-estoque'
+  if (!ativa(nome, 'shell-estoque')) return
+  await tentar(nome, page, async () => {
+    for (const largura of LARGURAS) {
+      for (const tema of TEMAS) {
+        await carregar(page, '/')
+        await ajustar(page, largura, tema)
+        if (largura.largura >= 768) {
+          for (const rotulo of GRUPOS_DO_MENU_F3) {
+            const grupo = page.getByRole('button', { name: rotulo })
+            if (
+              (await grupo.count()) > 0 &&
+              (await grupo.getAttribute('aria-expanded')) === 'false'
+            ) {
+              await grupo.click()
+            }
+          }
+          await page.getByRole('button', { name: 'Menu da conta' }).click()
+        } else {
+          await page.getByRole('button', { name: 'Abrir o menu' }).click()
+          const dialogo = page.getByRole('dialog')
+          await dialogo.waitFor()
+          const grupo = dialogo.getByRole('button', { name: 'Estoque' })
+          if (
+            (await grupo.count()) > 0 &&
+            (await grupo.getAttribute('aria-expanded')) === 'false'
+          ) {
+            await grupo.click()
+          }
+        }
+        await pausa(page)
+        await capturar(page, nome, largura, tema)
+        await page.keyboard.press('Escape')
+      }
+    }
+  })
+}
+
+/** Contagens de um status, pela resposta da própria lista (o token fica só na memória do app). */
+async function contagensComStatus(page, status) {
+  try {
+    const resposta = page.waitForResponse(
+      (r) => r.url().includes('/api/estoque/contagens?') && r.request().method() === 'GET',
+      { timeout: 15_000 },
+    )
+    await carregar(page, `/estoque/inventarios?status=${status}`)
+    const corpo = await (await resposta).json()
+    return (corpo.data ?? []).filter((c) => c.status === status)
+  } catch {
+    console.log(`Sem lista de contagens com status ${status}`)
+    return []
+  }
+}
+
+/** Código e id das unidades da lista (o id vem do link da ficha). */
+async function unidadesDaLista(page, caminho, quantas) {
+  try {
+    await carregar(page, caminho)
+    const seletor = 'a[href^="/almoxarifado/unidades/"]'
+    await page.waitForSelector(seletor, { state: 'attached', timeout: 10_000 })
+    const links = await page
+      .locator(seletor)
+      .evaluateAll((els) =>
+        els.map((el) => ({ codigo: el.textContent.trim(), href: el.getAttribute('href') ?? '' })),
+      )
+    const vistas = new Map()
+    for (const { codigo, href } of links) {
+      if (!/^[A-Z0-9-]{6,}$/.test(codigo) || vistas.has(codigo)) continue
+      vistas.set(codigo, href.split('/').pop())
+    }
+    return [...vistas].slice(0, quantas).map(([codigo, id]) => ({ codigo, id }))
+  } catch {
+    console.log(`Sem unidades em ${caminho}`)
+    return []
+  }
+}
+
+/**
+ * A leitura grava no banco: a cena responde no lugar da API (route.fulfill), com o mesmo formato
+ * de resposta e a mesma mensagem de recusa do servidor. Nada chega à API.
+ */
+async function simularLeituras(page, unidades, recusada, situacoes) {
+  const ids = new Map(unidades.map((u) => [u.codigo, u.id]))
+  let indice = 0
+  await page.route('**/api/estoque/contagens/*/leituras', async (rota) => {
+    const corpo = rota.request().postDataJSON()
+    const codigo = corpo?.codigos?.[0] ?? ''
+    if (codigo === recusada || !ids.has(codigo)) {
+      const mensagem = `${codigo}: Peça baixada: corrija com nova entrada de acervo`
+      return rota.fulfill({
+        status: 409,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          statusCode: 409,
+          code: 'CONFLITO',
+          message: mensagem,
+          details: [{ path: 'codigos.0', message: mensagem }],
+        }),
+      })
+    }
+    const situacao = situacoes ? situacoes[indice % situacoes.length] : undefined
+    indice += 1
+    return rota.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        lidas: [{ codigo, unidadeId: ids.get(codigo), ...(situacao ? { situacao } : {}) }],
+      }),
+    })
+  })
+}
+
+async function lerCodigos(page, codigos) {
+  const campo = page.getByLabel('Leia ou digite o código')
+  for (const codigo of codigos) {
+    await campo.fill(codigo)
+    await campo.press('Enter')
+    await pausa(page, 250)
+  }
+  await pausa(page, 900)
+}
+
+async function digitarQuantidades(page) {
+  await abrirAba(page, 'Por quantidade')
+  await page.waitForLoadState('networkidle')
+  const campos = page.locator('form ul li input')
+  const vazio = page.getByText('Nenhum grupo de peças por quantidade neste escopo.')
+  await campos.or(vazio).first().waitFor({ timeout: 10_000 })
+  if ((await campos.count()) === 0) {
+    // Escopo sem grupo por quantidade (Arara B do seed): mostra o diálogo do grupo encontrado
+    // preenchido, sem enviar.
+    await page.getByRole('button', { name: 'Adicionar grupo encontrado' }).first().click()
+    const dialogo = page.getByRole('dialog')
+    await dialogo.waitFor()
+    await escolherNoCombobox(dialogo, page, 'Peça por quantidade', 'Faixa')
+    await dialogo.getByLabel('Peças contadas').fill('3')
+    await pausa(page, 400)
+    return
+  }
+  const total = Math.min(await campos.count(), 3)
+  for (let i = 0; i < total; i += 1) await campos.nth(i).fill(String(8 + i))
+  await pausa(page, 400)
+}
+
+async function telasPainel(page) {
+  await cena(page, 'inicio-f3', '/', undefined, { inteira: true })
+  await cena(page, 'painel-composicao', '/estoque/painel', undefined, { inteira: true })
+  await cena(page, 'painel-composicao-acervo', '/estoque/painel?recorte=ACERVO', undefined, {
+    inteira: true,
+  })
+  await cena(page, 'painel-composicao-verde', '/estoque/painel?cor=Verde', undefined, {
+    inteira: true,
+  })
+  await cena(page, 'painel-acervo', '/estoque/painel?aba=acervo', undefined, { inteira: true })
+  await cena(page, 'painel-movimento', '/estoque/painel?aba=movimento', undefined, {
+    inteira: true,
+  })
+  await cena(page, 'painel-inventario', '/estoque/painel?aba=inventario', undefined, {
+    inteira: true,
+  })
+  await cenaDeRede(page, 'painel-erro', '/estoque/painel', '**/api/estoque/**', 'erro')
+  await cenaDeRede(page, 'painel-carregando', '/estoque/painel', '**/api/estoque/**', 'lento')
+}
+
+async function telasInventarios(page) {
+  await cena(page, 'inventarios', '/estoque/inventarios')
+  await cena(page, 'inventarios-vazio-filtrado', '/estoque/inventarios?status=CANCELADA&q=zzzz')
+  await cena(page, 'inventario-nova', '/estoque/inventarios', async () => {
+    await page.getByRole('button', { name: 'Nova contagem' }).first().click()
+    await page.getByRole('dialog').waitFor()
+  })
+
+  const precisaAbertas = [
+    'inventario-leitura',
+    'inventario-quantidade',
+    'inventario-cega',
+    'inventario-encerrar',
+    'inventario-cancelar',
+    'inventario-leitura-nao-cega',
+    'inventario-quantidade-nao-cega',
+  ].some((nome) => ativa(nome))
+  if (precisaAbertas) {
+    const abertas = await contagensComStatus(page, 'ABERTA')
+    const cega = abertas.find((c) => c.cega)
+    const naoCega = abertas.find((c) => !c.cega)
+    const disponiveis = await unidadesDaLista(page, '/almoxarifado/unidades?status=DISPONIVEL', 5)
+    const [baixada] = await unidadesDaLista(page, '/almoxarifado/unidades?status=BAIXADA', 1)
+    const lidas = disponiveis.map((u) => u.codigo)
+    const leituras = baixada ? [...lidas.slice(0, 3), baixada.codigo, ...lidas.slice(3)] : lidas
+
+    if (cega) {
+      const caminho = `/estoque/inventarios/${cega.id}`
+      if (ativa('inventario-leitura')) {
+        await simularLeituras(page, disponiveis, baixada?.codigo, null)
+        await cena(page, 'inventario-leitura', caminho, () => lerCodigos(page, leituras), {
+          recarregar: true,
+        })
+        await page.unroute('**/api/estoque/contagens/*/leituras')
+      }
+      await cena(page, 'inventario-quantidade', caminho, () => digitarQuantidades(page), {
+        recarregar: true,
+      })
+      await cena(page, 'inventario-cega', `${caminho}?aba=dados`)
+      await cena(
+        page,
+        'inventario-encerrar',
+        caminho,
+        async () => {
+          await page.getByRole('button', { name: 'Encerrar contagem' }).click()
+          await page.getByRole('dialog').waitFor()
+          await page.waitForLoadState('networkidle')
+        },
+        { recarregar: true },
+      )
+      await cena(
+        page,
+        'inventario-cancelar',
+        caminho,
+        async () => {
+          await page.getByRole('button', { name: 'Cancelar', exact: true }).click()
+          await page.getByRole('dialog').waitFor()
+        },
+        { recarregar: true },
+      )
+    } else {
+      console.log('Sem contagem aberta e cega: cenas da contagem cega puladas.')
+    }
+
+    if (naoCega) {
+      const caminho = `/estoque/inventarios/${naoCega.id}`
+      if (ativa('inventario-leitura-nao-cega')) {
+        await simularLeituras(page, disponiveis, baixada?.codigo, ['OK', 'LOCAL', 'OK', 'SOBRA'])
+        await cena(page, 'inventario-leitura-nao-cega', caminho, () => lerCodigos(page, leituras), {
+          recarregar: true,
+        })
+        await page.unroute('**/api/estoque/contagens/*/leituras')
+      }
+      await cena(page, 'inventario-quantidade-nao-cega', caminho, () => digitarQuantidades(page), {
+        recarregar: true,
+      })
+    } else {
+      console.log('Sem contagem aberta não cega: cenas da contagem não cega puladas.')
+    }
+  }
+
+  if (algumaAtiva(['inventario-divergencias', 'inventario-aprovar'])) {
+    const [revisao] = await contagensComStatus(page, 'EM_REVISAO')
+    if (revisao) {
+      const caminho = `/estoque/inventarios/${revisao.id}`
+      await cena(page, 'inventario-divergencias', `${caminho}?aba=divergencias`, undefined, {
+        inteira: true,
+      })
+      await cena(
+        page,
+        'inventario-aprovar',
+        caminho,
+        async () => {
+          await page.getByRole('button', { name: 'Aprovar e ajustar estoque' }).click()
+          await page.getByRole('alertdialog').waitFor()
+        },
+        { recarregar: true },
+      )
+    } else {
+      console.log('Sem contagem em revisão: cenas de divergências e aprovação puladas.')
+    }
+  }
+
+  if (algumaAtiva(['inventario-aprovada', 'unidade-ajuste'])) {
+    const [aprovada] = await contagensComStatus(page, 'APROVADA')
+    if (aprovada) {
+      await cena(page, 'inventario-aprovada', `/estoque/inventarios/${aprovada.id}`, undefined, {
+        inteira: true,
+      })
+    } else {
+      console.log('Sem contagem aprovada: cena da aprovada pulada.')
+    }
+  }
+}
+
+/** Ficha de uma unidade com movimento de ajuste de inventário (falta que virou extraviada). */
+async function telaUnidadeAjuste(page) {
+  if (!ativa('unidade-ajuste')) return
+  const candidatas = await unidadesDaLista(page, '/almoxarifado/unidades?status=EXTRAVIADA', 6)
+  for (const { id } of candidatas) {
+    await carregar(page, `/almoxarifado/unidades/${id}`)
+    const achou = await page
+      .getByText(/Ajuste de inventário/)
+      .first()
+      .waitFor({ timeout: 4_000 })
+      .then(() => true)
+      .catch(() => false)
+    if (achou) {
+      await cena(page, 'unidade-ajuste', `/almoxarifado/unidades/${id}`, undefined, {
+        inteira: true,
+      })
+      return
+    }
+  }
+  console.log('Nenhuma unidade com ajuste de inventário: cena unidade-ajuste pulada.')
+}
+
+async function telasAlertasECatalogo(page) {
+  await cena(page, 'alertas', '/estoque/alertas')
+  await cena(
+    page,
+    'alertas-minimo',
+    '/estoque/alertas',
+    async () => {
+      await page
+        .getByRole('button', { name: /^Definir o mínimo de / })
+        .first()
+        .click()
+      await page.getByRole('dialog').waitFor()
+    },
+    { recarregar: true },
+  )
+  await cena(
+    page,
+    'variante-minimo',
+    '/catalogo/variantes',
+    async () => {
+      await page
+        .getByRole('button', { name: /^Editar a cor de / })
+        .first()
+        .click()
+      const dialogo = page.getByRole('dialog')
+      await dialogo.waitFor()
+      await dialogo.getByLabel('Estoque mínimo').scrollIntoViewIfNeeded()
+    },
+    { recarregar: true },
+  )
+  if (ativa('kit-cor-fixa')) {
+    await carregar(page, '/catalogo/kits')
+    const link = await page
+      .getByRole('link', { name: 'Beca completa', exact: true })
+      .first()
+      .getAttribute('href')
+    await cena(
+      page,
+      'kit-cor-fixa',
+      link ?? '/catalogo/kits',
+      async () => {
+        await page.getByLabel('Cor fixa').first().scrollIntoViewIfNeeded()
+      },
+      { inteira: true },
+    )
+  }
+  await cena(page, 'unidades-exportar', '/almoxarifado/unidades', async () => {
+    await page.getByRole('button', { name: 'Exportar CSV' }).first().hover()
+  })
+  await cena(page, 'saldos-exportar', '/almoxarifado/saldos', async () => {
+    await page.getByRole('button', { name: 'Exportar CSV' }).first().hover()
+  })
+}
+
+async function telaContagemEmRevisao(page, nome) {
+  if (!ativa(nome)) return
+  const [revisao] = await contagensComStatus(page, 'EM_REVISAO')
+  if (!revisao) {
+    console.log(`Sem contagem em revisão: cena ${nome} pulada.`)
+    return
+  }
+  await cena(page, nome, `/estoque/inventarios/${revisao.id}?aba=divergencias`, undefined, {
+    inteira: true,
+  })
+}
+
 // Rodando por partes (CAPTURAS_CENAS), as capturas das outras cenas ficam como estão.
 if (selecionadas.length === 0) rmSync(saida, { recursive: true, force: true })
 mkdirSync(saida, { recursive: true })
@@ -849,7 +1232,9 @@ const browser = await chromium.launch({
   args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
 })
 try {
-  if (fase === 'F2') {
+  if (fase === 'F3') {
+    await rodarF3(browser)
+  } else if (fase === 'F2') {
     await rodarF2(browser)
   } else {
     await rodarF1(browser)
@@ -982,6 +1367,82 @@ async function rodarF1(navegador) {
           .first()
           .getAttribute('href')
         await cena(page, 'kit-leitura-atendente', href ?? '/catalogo/kits')
+      }
+    })
+  }
+}
+
+async function rodarF3(navegador) {
+  const cenasAdmin = [
+    'shell-estoque',
+    'inicio-f3',
+    'painel-composicao',
+    'painel-composicao-acervo',
+    'painel-composicao-verde',
+    'painel-acervo',
+    'painel-movimento',
+    'painel-inventario',
+    'painel-erro',
+    'painel-carregando',
+    'inventarios',
+    'inventarios-vazio-filtrado',
+    'inventario-nova',
+    'inventario-leitura',
+    'inventario-quantidade',
+    'inventario-cega',
+    'inventario-encerrar',
+    'inventario-cancelar',
+    'inventario-leitura-nao-cega',
+    'inventario-quantidade-nao-cega',
+    'inventario-divergencias',
+    'inventario-aprovar',
+    'inventario-aprovada',
+    'unidade-ajuste',
+    'alertas',
+    'alertas-minimo',
+    'variante-minimo',
+    'kit-cor-fixa',
+    'unidades-exportar',
+    'saldos-exportar',
+  ]
+  if (algumaAtiva(cenasAdmin)) {
+    await sessao(
+      navegador,
+      exigir('SEED_ADMIN_EMAIL'),
+      exigir('SEED_ADMIN_SENHA'),
+      async (page) => {
+        await shellEstoque(page, '')
+        await telasPainel(page)
+        await telasInventarios(page)
+        await telaUnidadeAjuste(page)
+        await telasAlertasECatalogo(page)
+      },
+    )
+  }
+  for (const papel of PAPEIS_EXTRAS) {
+    const nomes =
+      papel.rotulo === 'almoxarife'
+        ? ['shell-estoque-almoxarife', 'inicio-f3-almoxarife', 'inventario-almoxarife']
+        : ['shell-estoque-atendente', 'inicio-f3-atendente', 'painel-atendente']
+    const pedidas = nomes.filter((nome) =>
+      ativa(nome, nome.startsWith('shell') ? 'shell-estoque' : nome),
+    )
+    if (pedidas.length === 0) continue
+    const email = process.env[papel.email]
+    const senha = process.env[papel.senha]
+    if (!email || !senha) {
+      console.log(`Papel ${papel.rotulo} sem credencial no .env: capturas puladas.`)
+      continue
+    }
+    await sessao(navegador, email, senha, async (page) => {
+      await shellEstoque(page, papel.rotulo)
+      await cena(page, `inicio-f3-${papel.rotulo}`, '/', undefined, { inteira: true })
+      if (papel.rotulo === 'almoxarife') {
+        await telaContagemEmRevisao(page, 'inventario-almoxarife')
+      } else {
+        await cena(page, 'painel-atendente', '/estoque/painel?aba=acervo', undefined, {
+          inteira: true,
+        })
       }
     })
   }
