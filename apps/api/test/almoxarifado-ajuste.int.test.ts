@@ -103,4 +103,56 @@ describe('almoxarifado: ajuste de inventário e caminho do erro', () => {
       }),
     ).rejects.toMatchObject({ codigo: 'CONFLITO', detalhes: [{ path: 'unidades.2' }] })
   })
+  it('unidade repetida entre os alvos é 400, inclusive entre faltas e sobras', async () => {
+    const entrada = await darEntrada(app, c, { varianteId: c.unitaria, localId: c.salaA, qtd: 1 })
+    const id = entrada.unidadesCriadas[0]?.id ?? ''
+    await expect(
+      mover(app, c.usuarioId, {
+        tipo: 'TRANSFERENCIA_LOCAL',
+        unidades: [id, id],
+        saldos: [],
+        parametros: { localParaId: c.salaB },
+        motivo: null,
+        fotoIds: [],
+      }),
+    ).rejects.toMatchObject({ codigo: 'VALIDACAO', detalhes: [{ path: 'unidades.1' }] })
+    await expect(
+      ajuste({
+        tipo: 'AJUSTE_INVENTARIO',
+        faltas: { unidades: [id], saldos: [] },
+        sobras: { unidades: [{ unidadeId: id, localParaId: c.salaB }], saldos: [] },
+      }),
+    ).rejects.toMatchObject({ codigo: 'VALIDACAO' })
+  })
+
+  it('campo faltando e local de origem inexistente do saldo são 400', async () => {
+    await darEntrada(app, c, { varianteId: c.quantidade, localId: c.salaA, qtd: 5 })
+    const alvo = {
+      varianteId: c.quantidade,
+      condicao: 'NOVA' as const,
+      statusDe: 'DISPONIVEL' as const,
+      localDeId: c.salaA,
+      qtd: 1,
+    }
+    await expect(
+      mover(app, c.usuarioId, {
+        tipo: 'SAIDA',
+        unidades: [],
+        saldos: [alvo],
+        parametros: {},
+        motivo: null,
+        fotoIds: [],
+      }),
+    ).rejects.toMatchObject({ codigo: 'VALIDACAO', detalhes: [{ path: 'destino' }] })
+    await expect(
+      mover(app, c.usuarioId, {
+        tipo: 'SAIDA',
+        unidades: [],
+        saldos: [{ ...alvo, localDeId: '019e0000-0000-7000-8000-000000000000' }],
+        parametros: { destino: 'EM_USO' },
+        motivo: null,
+        fotoIds: [],
+      }),
+    ).rejects.toMatchObject({ codigo: 'VALIDACAO', detalhes: [{ path: 'saldos.0.localDeId' }] })
+  })
 })

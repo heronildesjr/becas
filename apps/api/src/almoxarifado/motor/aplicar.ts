@@ -9,6 +9,7 @@ import {
 import type { Db } from '../mapeadores'
 import { ehUnicidade } from '../../comum/prisma-erros'
 import { conflito } from '../../comum/erro-api'
+import { uuidV7 } from '../../comum/uuid-v7'
 import { chaveDoBalde, type Balde } from './carregar'
 import type { ItemDeEntrada } from './comandos'
 import type { Passo } from './planejar'
@@ -37,7 +38,10 @@ export interface DadosDaOperacao {
   em: Date | undefined
 }
 
-/** Grava os movimentos da operação, na ordem recebida, e devolve os ids na mesma ordem. */
+/**
+ * Grava os movimentos da operação e devolve os ids na ordem recebida. Os ids nascem aqui, no código:
+ * quem liga as fotos casa cada movimento pelo índice do passo e não pela ordem do RETURNING.
+ */
 export async function gravarMovimentos(
   db: Db,
   movimentos: NovoMovimento[],
@@ -46,16 +50,17 @@ export async function gravarMovimentos(
   if (movimentos.length === 0) return []
   // `em` é lido aqui, depois das travas: o instante acompanha a ordem em que as linhas foram tomadas
   const em = operacao.em ?? new Date()
-  const gravados = await db.movimento.createManyAndReturn({
-    data: movimentos.map((m) => ({
+  const ids = movimentos.map(() => uuidV7())
+  await db.movimento.createMany({
+    data: movimentos.map((m, i) => ({
+      id: ids[i] ?? uuidV7(),
       operacaoId: operacao.operacaoId,
       usuarioId: operacao.usuarioId,
       em,
       ...m,
     })),
-    select: { id: true },
   })
-  return gravados.map((g) => g.id)
+  return ids
 }
 
 /** Movimento de uma peça a partir do passo calculado pelo shared. */

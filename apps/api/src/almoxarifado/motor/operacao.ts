@@ -183,6 +183,16 @@ export async function executarOperacao(
     falhas.invalido('motivo', 'Informe o motivo.')
   }
 
+  // a mesma unidade em dois alvos (inclusive falta e sobra) é erro de quem monta o pedido
+  const vistas = new Set<string>()
+  for (const alvo of alvos) {
+    if (alvo.tipo !== 'unidade') continue
+    if (vistas.has(alvo.unidadeId)) {
+      falhas.invalido(alvo.caminho, 'Esta unidade aparece mais de uma vez no pedido.')
+    }
+    vistas.add(alvo.unidadeId)
+  }
+
   // 1 e 2: unidades travadas em ordem de id; depois os fatos do catálogo e dos locais
   const unidades = await travarUnidades(tx, idsDasUnidades(alvos))
   const fatos = await carregarFatos(tx, idsDasVariantes(alvos, unidades))
@@ -229,6 +239,14 @@ export async function executarOperacao(
           alvo.caminho,
           `${variante.rotulo} tem etiqueta em cada peça: use a unidade, não o saldo.`,
         )
+        continue
+      }
+      if (
+        alvo.tipo === 'saldo' &&
+        alvo.alvo.localDeId !== null &&
+        !fatos.locais.has(alvo.alvo.localDeId)
+      ) {
+        falhas.invalido(`${alvo.caminho}.localDeId`, 'Local de origem não encontrado.')
         continue
       }
       passo = transicionar(
