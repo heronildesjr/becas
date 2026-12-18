@@ -43,6 +43,7 @@ import {
   type LinhaItem,
 } from './mapeadores'
 import {
+  chaveDoBaldeContado,
   lerRetrato,
   locaisComAncestrais,
   ramoDoLocal,
@@ -606,20 +607,25 @@ export class ContagensService {
         }
         if (conflitantes.length > 0) throw conflito(mensagemDeFalhas(conflitantes), conflitantes)
 
-        // a trava vem antes da marca: uma saída em voo do balde confirma primeiro (§2.3)
-        await travarBaldesParaLeitura(tx, entrada.itens)
+        // a trava vem antes da marca: uma saída em voo do balde confirma primeiro (§2.3). Balde
+        // sem linha em `saldo` não trava: fica com a marca da abertura, e qualquer movimento nele
+        // depois dela o deixa como alterado (F3-REV-01, D-091)
+        const travados = await travarBaldesParaLeitura(tx, entrada.itens)
         const seq = await seqAtual(tx)
         const agora = new Date()
         const itens = entrada.itens
+        const marcas = itens.map((i) =>
+          travados.has(chaveDoBaldeContado(i)) ? seq : contagem.seq_abertura,
+        )
         await tx.$executeRaw(
           Prisma.sql`INSERT INTO contagem_item (id, contagem_id, origem, variante_id, unidade_id,
               condicao, local_id, local_contado_id, qtd_sistema, qtd_contada, seq_contagem,
               contado_por_id, contado_em, zerado_no_encerramento)
             SELECT k.id, ${id}::uuid, 'ENCONTRADO'::origem_item_contagem, k.v, NULL, k.c::condicao,
-              k.l, k.l, 0, k.q, ${seq}, ${usuarioId}::uuid, ${agora}, false
+              k.l, k.l, 0, k.q, k.s, ${usuarioId}::uuid, ${agora}, false
             FROM unnest(${itens.map(() => uuidV7())}::uuid[], ${itens.map((i) => i.varianteId)}::uuid[],
               ${itens.map((i) => i.condicao)}::text[], ${itens.map((i) => i.localId)}::uuid[],
-              ${itens.map((i) => i.qtdContada)}::int[]) AS k(id, v, c, l, q)
+              ${itens.map((i) => i.qtdContada)}::int[], ${marcas}::int[]) AS k(id, v, c, l, q, s)
             ON CONFLICT (contagem_id, variante_id, condicao, local_id) WHERE unidade_id IS NULL
             DO UPDATE SET qtd_contada = EXCLUDED.qtd_contada, seq_contagem = EXCLUDED.seq_contagem,
               contado_por_id = EXCLUDED.contado_por_id, contado_em = EXCLUDED.contado_em,

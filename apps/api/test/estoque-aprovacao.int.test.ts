@@ -2,24 +2,23 @@ import type { NestExpressApplication } from '@nestjs/platform-express'
 import { resultadoAprovacaoSchema, type Contagem, type ResultadoAprovacao } from '@becas/shared'
 import { Client } from 'pg'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { AlmoxarifadoService } from '../src/almoxarifado/almoxarifado.service'
-import { Prisma } from '../src/generated/prisma/client'
 import { PrismaService } from '../src/prisma/prisma.service'
 import { conferirConsistencia, mover } from './almoxarifado-util'
 import { sessaoDe } from './catalogo-util'
 import { criarApp } from './helpers'
 import {
   abrirContagem,
+  acompanhar,
   codigoDe,
   criarCenarioInventario,
   detalhesDe,
+  esperar,
   itensDe,
+  movimentoEmVoo,
   rotasDeContagem,
   type CenarioInventario,
   type Rotas,
 } from './estoque-util'
-
-const esperar = (ms: number) => new Promise<void>((resolver) => setTimeout(resolver, ms))
 
 /** O estado inteiro do estoque, lido por fora do Nest: projeções e o livro. */
 async function fotografar(): Promise<string> {
@@ -400,42 +399,24 @@ describe('estoque: aprovação da contagem', () => {
         localId: c.araraA,
         tipoPecaId: c.tipoFaixa,
       })
-      let soltar: () => void = () => undefined
-      const portao = new Promise<void>((resolver) => {
-        soltar = resolver
-      })
-      let avisarDentro: () => void = () => undefined
-      const dentro = new Promise<void>((resolver) => {
-        avisarDentro = resolver
-      })
       // a transação do motor fica aberta, com a linha do saldo travada e o seq já reservado
-      const emVoo = prisma().$transaction(
-        async (tx) => {
-          await app.get(AlmoxarifadoService).movimentar(
-            {
-              tipo: 'SAIDA',
-              unidades: [],
-              saldos: [
-                {
-                  varianteId: c.faixaAzul,
-                  condicao: 'NOVA',
-                  statusDe: 'DISPONIVEL',
-                  localDeId: c.araraA,
-                  qtd: 2,
-                },
-              ],
-              parametros: { destino: 'EM_USO' },
-              motivo: null,
-              fotoIds: [],
-            },
-            { usuarioId: c.usuarioId, tx },
-          )
-          avisarDentro()
-          await portao
-        },
-        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, timeout: 20_000 },
-      )
-      await dentro
+      const voo = movimentoEmVoo(app, c.usuarioId, {
+        tipo: 'SAIDA',
+        unidades: [],
+        saldos: [
+          {
+            varianteId: c.faixaAzul,
+            condicao: 'NOVA',
+            statusDe: 'DISPONIVEL',
+            localDeId: c.araraA,
+            qtd: 2,
+          },
+        ],
+        parametros: { destino: 'EM_USO' },
+        motivo: null,
+        fotoIds: [],
+      })
+      await voo.dentro
 
       let respondeu = false
       const contando = rotas
@@ -449,8 +430,8 @@ describe('estoque: aprovação da contagem', () => {
       await esperar(400)
       expect(respondeu).toBe(false)
 
-      soltar()
-      await emVoo
+      voo.soltar()
+      await voo.fim
       const res = await contando
       expect(res.status, JSON.stringify(res.body)).toBe(200)
       const saidaSeq = await prisma().movimento.findFirstOrThrow({
@@ -467,6 +448,62 @@ describe('estoque: aprovação da contagem', () => {
       const resultado = await aprovar(contagem.id)
       expect(resultado.movimentos).toEqual({ faltas: 0, sobras: 0, transferencias: 0 })
       expect(resultado.contagem.resumo).toMatchObject({ OK: 1, SOBRA: 0, ALTERADO: 0 })
+    })
+
+    it('balde sem linha em saldo: transferência em voo para ele deixa o item ALTERADO, sem falta', async () => {
+      const contagem = await abrirContagem(rotas, admin, {
+        localId: c.araraA,
+        tipoPecaId: c.tipoFaixa,
+      })
+      // transferência de 3 faixas usadas da Arara B para a A: cria a linha (USADA, Arara A), ainda
+      // sem confirmar. Não há linha para a contagem travar
+      const voo = movimentoEmVoo(app, c.usuarioId, {
+        tipo: 'TRANSFERENCIA_LOCAL',
+        unidades: [],
+        saldos: [
+          {
+            varianteId: c.faixaAzul,
+            condicao: 'USADA',
+            statusDe: 'DISPONIVEL',
+            localDeId: c.araraB,
+            qtd: 3,
+          },
+        ],
+        parametros: { localParaId: c.araraA },
+        motivo: null,
+        fotoIds: [],
+      })
+      await voo.dentro
+      // outro movimento, sem relação com o balde, confirma depois com seq maior
+      await saida([c.capeloA])
+      // o contador não vê as usadas (ainda em trânsito) e conta zero; conta as novas: 10
+      const contando = acompanhar(
+        rotas.contar(admin, contagem.id, [
+          { varianteId: c.faixaAzul, condicao: 'USADA', localId: c.araraA, qtdContada: 0 },
+          { varianteId: c.faixaAzul, condicao: 'NOVA', localId: c.araraA, qtdContada: 10 },
+        ]),
+      )
+      await esperar(400)
+      // sem linha não há trava: a gravação não espera
+      expect(contando.estado.respondeu).toBe(true)
+      voo.soltar()
+      await voo.fim
+      expect((await contando.resultado).status).toBe(200)
+
+      // a marca do balde sem linha é a da abertura: a transferência confirmada depois o altera
+      const semLinha = await prisma().contagemItem.findFirstOrThrow({
+        where: { contagemId: contagem.id, unidadeId: null, condicao: 'USADA' },
+      })
+      const gravada = await prisma().contagem.findUniqueOrThrow({ where: { id: contagem.id } })
+      expect(semLinha.seqContagem).toBe(gravada.seqAbertura)
+      await rotas.encerrar(admin, contagem.id)
+      const resultado = await aprovar(contagem.id)
+      expect(resultado.movimentos).toEqual({ faltas: 0, sobras: 0, transferencias: 0 })
+      expect(resultado.foraDoAjuste.alterados).toBe(1)
+      const usada = await prisma().saldo.findFirstOrThrow({
+        where: { varianteId: c.faixaAzul, condicao: 'USADA', localId: c.araraA },
+      })
+      expect(usada.qtd).toBe(3)
     })
   })
 

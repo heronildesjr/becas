@@ -2,6 +2,9 @@ import type { NestExpressApplication } from '@nestjs/platform-express'
 import type { Condicao, Contagem, ItemContagem, Paginado } from '@becas/shared'
 import request from 'supertest'
 import { expect } from 'vitest'
+import { AlmoxarifadoService } from '../src/almoxarifado/almoxarifado.service'
+import type { Comando } from '../src/almoxarifado/motor/comandos'
+import { Prisma } from '../src/generated/prisma/client'
 import { PrismaService } from '../src/prisma/prisma.service'
 import { criarLocal, darEntrada } from './almoxarifado-util'
 import { criarGrade, criarModelo, criarTipo, criarVariante } from './catalogo-util'
@@ -162,3 +165,39 @@ export async function codigoDe(app: NestExpressApplication, unidadeId: string): 
 
 export const detalhesDe = (res: { body: unknown }) =>
   (res.body as { details?: { path: string; message: string }[] }).details ?? []
+
+export const esperar = (ms: number) => new Promise<void>((resolver) => setTimeout(resolver, ms))
+
+/**
+ * Segura uma transação do motor aberta, com as travas e o `seq` já tomados, até `soltar()`.
+ * `dentro` resolve quando o movimento foi gravado (ainda sem confirmar); `fim`, quando confirma.
+ */
+export function movimentoEmVoo(app: NestExpressApplication, usuarioId: string, comando: Comando) {
+  let soltar: () => void = () => undefined
+  const portao = new Promise<void>((resolver) => {
+    soltar = resolver
+  })
+  let avisar: () => void = () => undefined
+  const dentro = new Promise<void>((resolver) => {
+    avisar = resolver
+  })
+  const fim = app.get(PrismaService).$transaction(
+    async (tx) => {
+      await app.get(AlmoxarifadoService).movimentar(comando, { usuarioId, tx })
+      avisar()
+      await portao
+    },
+    { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, timeout: 20_000 },
+  )
+  return { dentro, fim, soltar: () => soltar() }
+}
+
+/** Uma promessa e se ela já respondeu (para provar que uma rota espera uma trava). */
+export function acompanhar<T>(promessa: PromiseLike<T>) {
+  const estado = { respondeu: false }
+  const resultado = Promise.resolve(promessa).then((valor) => {
+    estado.respondeu = true
+    return valor
+  })
+  return { estado, resultado }
+}

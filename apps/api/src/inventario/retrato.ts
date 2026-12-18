@@ -149,20 +149,30 @@ export interface ChaveBalde {
 
 /**
  * Trava de leitura nas linhas de saldo contadas, na ordem do motor (variante, condição pela ordem
- * do enum, local). Balde sem linha em `saldo` não tem o que travar: risco declarado na D-091.
+ * do enum, local). Devolve as chaves (`chaveDoBaldeContado`) que de fato travou. Balde sem linha
+ * em `saldo` não tem o que travar: quem grava a contagem usa para ele a marca conservadora (a da
+ * abertura), de modo que qualquer movimento no balde depois da abertura o deixe como alterado
+ * (F3-REV-01, D-091).
  */
 export async function travarBaldesParaLeitura(
   db: Db,
   baldes: readonly ChaveBalde[],
-): Promise<void> {
-  if (baldes.length === 0) return
-  await db.$queryRaw(
-    Prisma.sql`SELECT s.variante_id FROM saldo s
+): Promise<Set<string>> {
+  if (baldes.length === 0) return new Set()
+  const linhas = await db.$queryRaw<
+    { variante_id: string; condicao: Condicao; local_id: string }[]
+  >(
+    Prisma.sql`SELECT s.variante_id, s.condicao::text AS condicao, s.local_id FROM saldo s
       JOIN unnest(${baldes.map((b) => b.varianteId)}::uuid[], ${baldes.map((b) => b.condicao)}::text[],
         ${baldes.map((b) => b.localId)}::uuid[]) AS k(v, c, l)
         ON s.variante_id = k.v AND s.condicao = k.c::condicao AND s.local_id = k.l
       ORDER BY s.variante_id, s.condicao, s.local_id
       FOR SHARE OF s`,
+  )
+  return new Set(
+    linhas.map((l) =>
+      chaveDoBaldeContado({ varianteId: l.variante_id, condicao: l.condicao, localId: l.local_id }),
+    ),
   )
 }
 
