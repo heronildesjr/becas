@@ -116,6 +116,8 @@ describe('estoque: aprovação da contagem', () => {
       motivo: 'Não voltou do evento',
       fotoIds: [],
     })
+    // o estoque antes de a contagem existir: abrir, ler, contar, encerrar e reabrir não o mudam
+    const antes = await fotografar()
     const contagem = await abrirContagem(rotas, almoxarife, { localId: c.sala })
     const lerEm = async (localId: string, ids: string[]) => {
       const codigos = await Promise.all(ids.map((id) => codigoDe(app, id)))
@@ -129,13 +131,13 @@ describe('estoque: aprovação da contagem', () => {
       { varianteId: c.faixaAzul, condicao: 'USADA', localId: c.araraB, qtdContada: 3 },
     ])
     expect(res.status, JSON.stringify(res.body)).toBe(200)
-    return { contagem, faltante, extraviada, conferida }
+    return { contagem, faltante, extraviada, conferida, antes }
   }
 
   it('divergência não altera o estoque antes da aprovação; a aprovação aplica tudo', async () => {
-    const { contagem, faltante, extraviada, conferida } = await contagemComDivergencias()
-    // a contagem já teve leituras e números: a fotografia de agora é a referência
-    const antes = await fotografar()
+    const { contagem, faltante, extraviada, conferida, antes } = await contagemComDivergencias()
+    // abrir, ler e contar (com falta, sobra, local trocado e extraviada lida) não mexeram em nada
+    expect(await fotografar()).toBe(antes)
 
     expect((await rotas.encerrar(almoxarife, contagem.id)).status).toBe(200)
     expect(await fotografar()).toBe(antes)
