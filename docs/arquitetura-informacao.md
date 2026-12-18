@@ -40,15 +40,20 @@ Telas de detalhe e criação (fora do menu): `/catalogo/kits/novo` (só A) e `/c
 
 ### Almoxarifado (F2)
 
+Permissões em `PERMISSOES_ALMOXARIFADO` (shared): `lerEstoque` A M T; `lerEntradas` e `operar` A M; `baixar` A. O `ATENDENTE` não vê custo nem o lote.
+
 | Item | URL | Papéis | Observação |
 |---|---|---|---|
-| Unidades | `/almoxarifado/unidades` | A M T (leitura: T) | filtros por tipo, modelo, tamanho, cor, condição, status e local; ficha em `/almoxarifado/unidades/:id` com linha do tempo |
-| Movimentação | `/almoxarifado/movimentacao` | A M | operável só com leitor de código e Enter; lote por leitura |
-| Entradas | `/almoxarifado/entradas` | A M | lotes de entrada, acervo legado e importação por CSV |
-| Locais | `/almoxarifado/locais` | A M | árvore sala, estante, prateleira |
+| Unidades | `/almoxarifado/unidades` | A M T | filtros por tipo, modelo, tamanho, cor, condição, status e local (baixadas escondidas por padrão); ficha em `/almoxarifado/unidades/:id` com linha do tempo, movimentos com motivo e foto; baixa só A |
+| Saldos | `/almoxarifado/saldos` | A M T | totais por variante; detalhe em `/almoxarifado/saldos/:varianteId` com os baldes por condição, status e local |
+| Movimentação | `/almoxarifado/movimentacao` | A M | operável só com leitor de código e Enter; lote por leitura (leitor USB ou câmera) |
+| Entradas | `/almoxarifado/entradas` | A M | lista de lotes; nova entrada (compra ou acervo legado) em `/almoxarifado/entradas/nova`; importação por CSV em `/almoxarifado/entradas/importar`; detalhe do lote em `/almoxarifado/entradas/:id` |
+| Locais | `/almoxarifado/locais` | A M T (editar: A M) | árvore livre de até 5 níveis, com painel do local |
 | Fornecedores | `/almoxarifado/fornecedores` | A M | |
-| Reavaliação | `/almoxarifado/reavaliacao` | A M | fila de peças acima do limiar de usos |
-| Etiquetas | `/almoxarifado/etiquetas` | A M | impressão em lote de QR e código de barras |
+| Reavaliação | `/almoxarifado/reavaliacao` | A M | fila de peças que cruzaram um limiar de usos desde a última avaliação |
+| Etiquetas | `/almoxarifado/etiquetas` | A M | impressão em lote de QR e código de barras (4 modelos de folha) |
+
+`/almoxarifado` redireciona para `/almoxarifado/unidades`. Na F2 o menu tem 8 itens no grupo Almoxarifado (Saldos é novo no mapa). Com eles, todos os papéis passam a ver os grupos do menu recolhidos: a regra de recolhimento não mudou e a decisão do usuário está pendente (F2-SHELL-01, junto do F1-SHELL-01).
 
 ### Estoque (F3)
 

@@ -483,3 +483,243 @@ D-001 a D-016 vêm da semente em `CONTEXT.md` §5.
 - Alternativa descartada: Repetir a transação automaticamente (adia para quando houver fluxo com volume que justifique)
 - Fase: F1
 - Marca: -
+
+## D-060: Papéis do almoxarifado: os três leem estoque; `ADMIN` e `ALMOXARIFE` leem entradas e operam; só `ADMIN` baixa; `ATENDENTE` não vê custo
+
+- Decisão: `PERMISSOES_ALMOXARIFADO` no shared: `lerEstoque` (unidades, saldos, locais, linha do tempo) para `ADMIN`, `ALMOXARIFE` e `ATENDENTE`; `lerEntradas` (lotes, fornecedores, custo, lista geral de movimentos) e `operar` (entradas, movimentos, locais, fornecedores, fotos) para `ADMIN` e `ALMOXARIFE`; `baixar` só para `ADMIN`. O `ATENDENTE` também não vê o lote nos movimentos de unidade e saldo
+- Motivo: Baixa tira peça do acervo sem volta, então fica com quem responde pelo patrimônio; custo é dado de gestão
+- Alternativa descartada: `ALMOXARIFE` também baixa
+- Fase: F2
+- Marca: [REVISAR]
+
+## D-061: Livro de movimentos uniforme: todo movimento leva `qtd` peças de (condição, status, local) de origem para destino
+
+- Decisão: `condicaoPara` e `statusPara` sempre preenchidos; `seq` dá a ordem; `operacaoId` agrupa a chamada; fotos em tabela própria. As projeções (unidade, saldo, saldo fora) se reconstroem só com o livro
+- Motivo: Um formato único permite conferir as projeções contra o livro e auditar qualquer peça
+- Alternativa descartada: Um tipo de registro por operação, com campos opcionais
+- Fase: F2
+- Marca: [REVISAR]
+
+## D-062: Tabela de transições (constante no shared) é a fonte única, com acréscimos nomeados ao diagrama do CONTEXT §2.4
+
+- Decisão: Acréscimos: saída direta de `DISPONIVEL` para `EM_USO`; retorno direto de `EM_USO` para `DISPONIVEL`; retorno de `SEPARADA` para `DISPONIVEL` (desistir da separação, sem contar uso); envio a higienização e a manutenção a partir de `DISPONIVEL`; extravio a partir de `HIGIENIZACAO` e `MANUTENCAO`; baixa de `EXTRAVIADA` só com motivo `EXTRAVIO`. `EXTRAVIO` vale para o que está fora; sumiço na prateleira é ajuste de inventário (F3)
+- Motivo: O diagrama original não cobria os caminhos do dia a dia do almoxarifado; uma só tabela evita regra duplicada entre API e admin
+- Alternativa descartada: Manter só o diagrama do CONTEXT e passar sempre por estados intermediários
+- Fase: F2
+- Marca: [REVISAR]
+
+## D-063: Peças por quantidade fora do almoxarifado ficam em `SaldoFora` (variante x condição x status)
+
+- Decisão: Tabela que o CONTEXT §4.3 não previa. Sem `SEPARADA` em quantidade. `EXTRAVIADA` e `BAIXADA` em quantidade não têm projeção: a peça sai do acervo
+- Motivo: O `Saldo` tem local na chave primária; peça fora do almoxarifado não tem local (D-064)
+- Alternativa descartada: Status na chave do `Saldo` com local nulo (quebra a chave primária)
+- Fase: F2
+- Marca: [REVISAR]
+
+## D-064: Local só em `DISPONIVEL` e `SEPARADA`; nos demais status `localId` é nulo e o status diz onde a peça está
+
+- Decisão: Retornos pedem o local de destino (leitura de RA-04)
+- Motivo: Peça em uso, na higienização ou na manutenção não está numa prateleira; guardar o último local induziria a erro
+- Alternativa descartada: Manter o último local em todos os status
+- Fase: F2
+- Marca: [REVISAR]
+
+## D-065: Concorrência do `movimentar()`: `SERIALIZABLE`, `FOR UPDATE` em ordem fixa, nova tentativa automática e CHECK `qtd >= 0`
+
+- Decisão: Operações repetem até 4 vezes no total em conflito de serialização ou deadlock; entradas de lote repetem uma vez (2 no total, tempo limite de 30 s). Tempo esgotado e conflito final viram 409 "Tente de novo". Nas entradas, a repetição relê o lote inteiro, então cada item leva `rastreioEsperado` (D-083) e a transação confere o rastreio atual do tipo
+- Motivo: Garante que o estoque nunca fique negativo nem divergente do livro sem exigir que o usuário repita a operação; a nova tentativa não pode gravar com rastreio trocado no meio
+- Alternativa descartada: `READ COMMITTED` com travas
+- Fase: F2
+- Marca: [REVISAR]
+
+## D-066: Código da unidade: `B` + 6 dígitos da sequência + dígito de Luhn; QR e Code 128 levam o código puro
+
+- Decisão: O legado aceita o código da própria peça fora do formato reservado; as etiquetas não levam URL
+- Motivo: O dígito de verificação pega erro de digitação e de leitura; código puro funciona com qualquer leitor
+- Alternativa descartada: QR com URL do sistema
+- Fase: F2
+- Marca: [REVISAR]
+
+## D-067: Reavaliação (completa a D-049): pendente quando um limiar foi cruzado desde a última avaliação
+
+- Decisão: `MUDANCA_CONDICAO` para a mesma condição registra "condição mantida" e tira da fila; só unidades entram; `usos` conta retornos a partir de `EM_USO`
+- Motivo: Sem o registro de "mantida" a peça voltaria à fila para sempre
+- Alternativa descartada: Fila por contagem absoluta de usos
+- Fase: F2
+- Marca: [REVISAR]
+
+## D-068: Locais: árvore livre com tipo descritivo, até 5 níveis, sem exclusão
+
+- Decisão: `ativo` sem cascata e com ativo efetivo; nome único entre irmãos (raízes conferidas no service); não desativa com estoque no ramo
+- Motivo: Cada sala organiza o acervo de um jeito; histórico exige que o local nunca suma
+- Alternativa descartada: Níveis fixos (sala, estante, prateleira)
+- Fase: F2
+- Marca: [REVISAR]
+
+## D-069: Lotes `COMPRA` e `LEGADO`, imutáveis; custo e data herdados pelas unidades
+
+- Decisão: Custo pode ser nulo; legado exige condição avaliada e entra com `usos = 0`; a API aceita correção de baixa por item com `corrigeBaixaId` (regras na D-084); sem estorno de lote. A tela dessa correção foi adiada (F2-FICHA-02, no EVOLUCOES)
+- Motivo: Lote imutável mantém a trilha de custo; erro se corrige por movimento, nunca editando o passado
+- Alternativa descartada: Lote editável até o primeiro movimento
+- Fase: F2
+- Marca: [REVISAR]
+
+## D-070: CSV: colunas e apelidos do plano §4.9; não cria catálogo nem local
+
+- Decisão: Prévia e confirmação com a mesma validação; tudo ou nada; idempotência pelo hash do texto normalizado do arquivo (409 se já importado); até 2000 linhas e 1 MB; `csv-parse`; erros devolvidos por linha e coluna (`linhas.<n>.<coluna>`)
+- Motivo: Importação parcial deixaria o estoque difícil de conferir; o hash evita lote duplicado por duplo envio
+- Alternativa descartada: Criar tipo, variante e local que faltarem durante a importação
+- Fase: F2
+- Marca: [REVISAR]
+
+## D-071: Fotos: envio pela API (corpo bruto, 2 MB, tipo conferido pelos bytes), redução no navegador, até 3 por movimento
+
+- Decisão: `@aws-sdk/client-s3` contra o MinIO; leitura por URL assinada pela própria API (15 min) em vez de URL pré-assinada do S3
+- Motivo: A API controla permissão, tipo e validade; o MinIO não precisa ficar exposto ao navegador
+- Alternativa descartada: Envio direto do navegador ao S3 com URL pré-assinada
+- Fase: F2
+- Marca: [REVISAR]
+
+## D-072: Etiquetas geradas no navegador com `bwip-js` (QR e Code 128 em SVG) e impressas pelo navegador
+
+- Decisão: Quatro modelos de folha com medidas a confirmar em impressão de teste; calibração por deslocamento; margem de silêncio de 4 módulos no QR e 10 no Code 128
+- Motivo: Sem serviço de PDF no servidor; o navegador já imprime com a escala certa
+- Alternativa descartada: PDF gerado na API
+- Fase: F2
+- Marca: [REVISAR]
+
+## D-073: Leitura: leitor USB como teclado em campo com foco explícito (sem captura global); câmera com `BarcodeDetector` nativo ou ponyfill
+
+- Decisão: O ponyfill usa o wasm servido pelo próprio app; câmera só em contexto seguro; a câmera fecha ao sair da aba ou quando o detector falha
+- Motivo: Captura global de teclado briga com os campos da tela; o wasm local evita depender de CDN
+- Alternativa descartada: Captura global de teclado
+- Fase: F2
+- Marca: [REVISAR]
+
+## D-074: Contrato: operação em lote tudo ou nada com `details` por peça (`unidades.N`, `saldos.N`); nenhum código de erro novo
+
+- Decisão: 400 para referência e 409 para estado, vencendo o 400; unidade repetida e campo faltando são 400; `AJUSTE_INVENTARIO` sem rota até a F3; lista de unidades esconde baixadas por padrão
+- Motivo: Quem opera por leitura precisa saber qual peça da lista falhou; reaproveitar os códigos existentes mantém o cliente simples
+- Alternativa descartada: Aplicar parcialmente e devolver as falhas
+- Fase: F2
+- Marca: [REVISAR]
+
+## D-075: Diferenças do schema em relação ao CONTEXT §4.3 (lista do plano §4.2)
+
+- Decisão: CHECKs que dependem da ordem do enum `condicao`; `Modelo.fotos` adiado de novo (o módulo de arquivos nasce aqui, mas a foto do modelo fica para quando o portal precisar)
+- Motivo: São acréscimos ao modelo, não conflitos; os CHECKs mantêm no banco o que o código garante
+- Alternativa descartada: Seguir o §4.3 ao pé da letra
+- Fase: F2
+- Marca: [REVISAR]
+
+## D-076: Componentes novos no `packages/ui`: `Tabs`, `Switch`, `Popover`, `ComboboxField`, `DetailTabs`, `DetailSection`, `DateField`, `MoneyField`
+
+- Decisão: Cada um com consumidor na fase; campo de data nativo; sem seleção de linhas no `DataList`
+- Motivo: Só entra no pacote o que a fase usa
+- Alternativa descartada: Calendário próprio e seleção em lote no `DataList` já na F2
+- Fase: F2
+- Marca: -
+
+## D-077: Entrada por lote e importação como assistentes de 3 passos; demais cadastros da fase em diálogo
+
+- Decisão: O lote passa de 10 campos com os itens, então não cabe em modal (regra da D-053)
+- Motivo: Passos curtos reduzem erro e deixam a conferência para o fim
+- Alternativa descartada: Formulário único em página
+- Fase: F2
+- Marca: -
+
+## D-078: Menu: grupo Almoxarifado com 8 itens ("Saldos" acrescentado ao mapa de IA)
+
+- Decisão: A regra de recolher não muda; com ela, os três papéis passam a ver os grupos recolhidos (F2-SHELL-01). Fica junto do F1-SHELL-01 para o usuário decidir
+- Motivo: Mudar a regra é escolha de produto e pede decisão do usuário
+- Alternativa descartada: Alterar a regra de recolhimento na própria fase
+- Fase: F2
+- Marca: [REVISAR]
+
+## D-079: Seed de exemplo do almoxarifado ligado por variável, só em base vazia, sempre pelo `movimentar()`
+
+- Decisão: O seed resolve o catálogo antes de gravar, para não deixar estoque pela metade
+- Motivo: Dá dados para demonstrar e testar sem abrir uma segunda porta de escrita no estoque
+- Alternativa descartada: SQL direto nas tabelas de estoque
+- Fase: F2
+- Marca: [REVISAR]
+
+## D-080: Achados anteriores resolvidos por caírem no mesmo código: F0-USUARIOS-04 (`isFetching`), F1-SHELL-02 (ordem do Catálogo), F1-SHELL-03 (destino dos resultados da busca)
+
+- Decisão: Corrigidos na F2; o filtro por tamanho de Variante na busca (parte do F1-SHELL-03) foi cortado e está no EVOLUCOES
+- Motivo: Corrigir junto do código que a fase já tocava custa menos que reabrir depois
+- Alternativa descartada: Deixar todos em EVOLUCOES
+- Fase: F2
+- Marca: -
+
+## D-081: Único ponto de escrita do estoque garantido por teste estático em `tools/verificacoes`; livro só de acréscimo sem trigger (D-052)
+
+- Decisão: O teste cobre também `ONLY`, `MERGE`, escrita aninhada e SQL cru de texto. A proteção no banco (trigger ou `REVOKE`) está no EVOLUCOES (F2-REV-09)
+- Motivo: Garantir pelo código e por teste custa menos que trigger e cobre o mesmo risco por ora
+- Alternativa descartada: Trigger no Postgres já na F2
+- Fase: F2
+- Marca: -
+
+## D-082: Tipo de peça com estoque não troca de rastreio (409), cumprindo a D-057
+
+- Decisão: O tipo expõe `temEstoque` (significado na D-085)
+- Motivo: Trocar o rastreio com unidade ou saldo exigiria migrar o estoque
+- Alternativa descartada: Permitir a troca com migração automática
+- Fase: F2
+- Marca: -
+
+## D-083: `rastreioEsperado` obrigatório em cada item de lote e conferido na transação (F2-REV-04)
+
+- Decisão: Cada item da entrada informa o rastreio que o usuário viu; a transação compara com o atual do tipo e devolve 409 se mudou
+- Motivo: Entre abrir o assistente e confirmar, o tipo pode trocar de rastreio (antes de ter estoque); sem a conferência a entrada gravaria no formato errado
+- Alternativa descartada: Confiar no rastreio lido dentro da transação, sem o cliente declarar o que viu
+- Fase: F2
+- Marca: -
+
+## D-084: Correção de baixa: item `UNITARIO` com quantidade 1; item `QUANTIDADE` de 1 até a quantidade da baixa; uma correção por baixa (F2-REV-14)
+
+- Decisão: Índice único parcial no banco garante uma correção por baixa (migration 0008). A tela fica para depois (F2-FICHA-02)
+- Motivo: Sem o limite, uma baixa poderia ser "corrigida" várias vezes e criar peças além das baixadas
+- Alternativa descartada: Conferir só no service, sem índice
+- Fase: F2
+- Marca: [REVISAR]
+
+## D-085: `temEstoque` do tipo significa "já teve movimento" (rastreio travado), não estoque atual (F2-REV-05)
+
+- Decisão: Uma vez que o tipo teve unidade ou saldo, o rastreio fica travado, mesmo que tudo tenha sido baixado
+- Motivo: O histórico no livro depende do rastreio da época; destravar daria leitura incoerente
+- Alternativa descartada: `temEstoque` como estoque atual (destrava ao zerar)
+- Fase: F2
+- Marca: -
+
+## D-086: Fila de reavaliação conta só peças em `DISPONIVEL`, `HIGIENIZACAO` e `MANUTENCAO` (F2-REV-26)
+
+- Decisão: São os status que aceitam `MUDANCA_CONDICAO`; `EM_USO` e `SEPARADA` entram quando voltam; `EXTRAVIADA` e `BAIXADA` nunca
+- Motivo: Peça na fila precisa poder ser reavaliada na hora; fila com item que a ação recusa confunde
+- Alternativa descartada: Contar todas as unidades não baixadas
+- Fase: F2
+- Marca: [REVISAR]
+
+## D-087: A verificação de consistência (`estoque:verificar`) repassa cada movimento pela tabela de transições (F2-REV-08)
+
+- Decisão: Se a tabela mudar no futuro, o histórico antigo precisa de regra de versão para não acusar falso erro
+- Motivo: Confere que o livro obedece à regra, não só que as somas batem
+- Alternativa descartada: Conferir só as somas das projeções
+- Fase: F2
+- Marca: -
+
+## D-088: Build do admin sempre em `NODE_ENV=production`, por `apps/admin/scripts/build.mjs`, independente do `.env` (F2-REV-30)
+
+- Decisão: O script força o modo de produção antes de chamar o Vite
+- Motivo: Com `NODE_ENV=development` no `.env` o build saía com o React de desenvolvimento
+- Alternativa descartada: Documentar que o `.env` não deve definir `NODE_ENV`
+- Fase: F2
+- Marca: -
+
+## D-089: Na F2, como nas D-039 e D-058, P1, P2 e P3 baratos da crítica e da revisão foram corrigidos na própria fase
+
+- Decisão: F2-SHELL-01 (regra do menu, D-078) e F2-FICHA-02 (tela da correção de baixa) foram para EVOLUCOES, junto do que a revisão e a crítica deixaram aberto
+- Motivo: Corrigir perto do código recém-escrito custa menos; os dois itens são escolha de produto e corte de escopo
+- Alternativa descartada: Mandar todos os P2 e P3 para EVOLUCOES
+- Fase: F2
+- Marca: -

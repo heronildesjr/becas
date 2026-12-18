@@ -80,3 +80,18 @@ a fase em que surgiu ou o ID da crítica de UI que o gerou.
 - Shell e início: mapa de IA com Saldos e a rota `/entradas/nova` (F2-SHELL-03); resultado de Locais na busca global com texto claro (F2-SHELL-04) e "Ver todas as unidades" (F2-SHELL-05); Início com rótulos nominais e pendências quando tudo está feito (F2-SHELL-06); rótulo por papel nos passos do Início (parte de F2-SHELL-08); foco em `main#conteudo` a cada troca de rota, anterior à F2, que exige cuidado com as telas que focam ao montar (F2-SHELL-09).
 - Pacote `ui`: nome do campo de busca do `ComboboxField` com o rótulo do campo e região de estado fora do `listbox` (F2-UI-02); formatador único da peça (modelo, tamanho e cor) no shared (F2-UI-05); ordem fixa e rótulo para condição e status lado a lado (F2-UI-06).
 - Hoje a regra `grade-sem-coluna-base` do design system cobre só `className` em uma linha; grades montadas em várias linhas ou por variáveis escapam. Origem: F2-UI-01.
+- Estorno de lote de entrada lançado por engano (hoje: corrigir por movimentos). Origem: F2-plano (D-069).
+- Usos iniciais informados na entrada de acervo legado (hoje o legado entra com `usos = 0`). Origem: F2-plano (D-069).
+- Limpeza periódica de fotos enviadas e nunca ligadas a movimento (junto do F2-REV-29) e miniaturas geradas no servidor. Origem: F2-plano (D-071).
+- Etiqueta de local (QR da arara ou da caixa) e leitura do local como destino da transferência. Origem: F2-plano.
+- Seleção de linhas no `DataList` para ação em lote a partir da lista filtrada. Origem: F2-plano (D-076).
+- Leitura em fila sem conexão (celular no fundo do almoxarifado) com envio ao reconectar. Origem: F2-plano.
+- Reimpressão: registrar quando e por quem a etiqueta foi impressa. Origem: F2-plano.
+- Exportar CSV de unidades, saldos e movimentos. Origem: F2-plano.
+- Fornecedor com CNPJ, e-mail e telefone em campos próprios. Origem: F2-plano.
+- Relatório de custo do acervo por tipo e por lote. Origem: F2-plano.
+- `StatCard` e painel do almoxarifado (previstos para a F3). Origem: F2-plano.
+- Peça `EXTRAVIADA` que reaparece antes da F3 (hoje sem rota; chega com a contagem de inventário). Origem: F2-plano (D-074).
+- Calendário próprio no `DateField` quando houver intervalo de datas (F4). Origem: F2-plano (D-076).
+- Testes de interação com DOM (`jsdom` e biblioteca de teste) no `ui` e no admin; hoje a interação é conferida no navegador pela crítica. Origem: F2-plano.
+- F1-SHELL-01 continua aberto, agora com o dado novo da D-078 (F2-SHELL-01). Origem: F2-plano.
