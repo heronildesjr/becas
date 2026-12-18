@@ -39,6 +39,7 @@ import {
   decodificarCsv,
   interpretarFalhaDeImportacao,
   validarArquivoCsv,
+  validarTextoCsv,
   type FalhaDeImportacao,
 } from '../lib/ler-csv'
 import { locaisParaGuardar, opcoesDeLocais } from '../lib/opcoes-locais'
@@ -143,6 +144,12 @@ export function ImportarLote() {
       return
     }
     const lido = decodificarCsv(new Uint8Array(await escolhido.arrayBuffer()))
+    const excesso = validarTextoCsv(lido.texto)
+    if (excesso !== null) {
+      setArquivo(null)
+      setErroArquivo(excesso)
+      return
+    }
     setErroArquivo(null)
     setArquivo({
       nome: escolhido.name,

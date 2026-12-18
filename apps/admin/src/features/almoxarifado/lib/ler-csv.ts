@@ -26,6 +26,17 @@ export function validarArquivoCsv(arquivo: { name: string; size: number }): stri
   return null
 }
 
+/**
+ * O servidor mede o corpo em UTF-8. Um arquivo em windows-1252 cresce ao ser convertido (cada acento
+ * passa de 1 para 2 bytes), então o limite é conferido de novo no texto já decodificado.
+ */
+export function validarTextoCsv(texto: string): string | null {
+  if (new TextEncoder().encode(texto).length > MAX_BYTES_CSV) {
+    return 'O arquivo passa de 1 MB depois de convertido para UTF-8. Divida em dois arquivos.'
+  }
+  return null
+}
+
 export interface ErroDeLinha {
   numero: number
   coluna: string
@@ -85,8 +96,9 @@ export function interpretarFalhaDeImportacao(erro: unknown): FalhaDeImportacao {
     }
   }
   if (erro.status === 409) {
+    // só o conflito do arquivo (path 'arquivo') é "já importado"; os de linha seguem como erro de linha
     const arquivo = erro.details.find((d) => d.path === 'arquivo')
-    return { mensagem: arquivo?.message ?? erro.message, porLinha: [], jaImportado: true }
+    if (arquivo !== undefined) return { mensagem: arquivo.message, porLinha: [], jaImportado: true }
   }
   const { porLinha, gerais } = separarErrosDeLinhas(erro.details)
   const mensagem =

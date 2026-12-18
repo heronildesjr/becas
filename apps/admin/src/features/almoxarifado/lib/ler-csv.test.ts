@@ -7,6 +7,7 @@ import {
   interpretarFalhaDeImportacao,
   separarErrosDeLinhas,
   validarArquivoCsv,
+  validarTextoCsv,
 } from './ler-csv'
 
 describe('decodificarCsv', () => {
@@ -30,6 +31,16 @@ describe('validarArquivoCsv', () => {
   })
 })
 
+describe('validarTextoCsv', () => {
+  it('mede em bytes UTF-8, não em caracteres', () => {
+    // 600 mil caracteres com acento: 600 KB em windows-1252, 1,2 MB em UTF-8
+    expect(validarTextoCsv('ã'.repeat(600_000))).toMatch(/1 MB/)
+    expect(validarTextoCsv('a'.repeat(600_000))).toBeNull()
+    expect(validarTextoCsv('a'.repeat(MAX_BYTES_CSV))).toBeNull()
+    expect(validarTextoCsv('a'.repeat(MAX_BYTES_CSV + 1))).toMatch(/1 MB/)
+  })
+})
+
 describe('separarErrosDeLinhas', () => {
   it('agrupa linhas.N.coluna e deixa o resto como geral', () => {
     const r = separarErrosDeLinhas([
@@ -46,6 +57,18 @@ describe('separarErrosDeLinhas', () => {
 })
 
 describe('interpretarFalhaDeImportacao', () => {
+  it('409 que não é do arquivo segue como erro de linha', () => {
+    const f = interpretarFalhaDeImportacao(
+      new ErroApi(409, 'Conflito', 'CONFLITO', [
+        { path: 'linhas.5.codigo', message: 'Já existe uma unidade com este código.' },
+      ]),
+    )
+    expect(f.jaImportado).toBe(false)
+    expect(f.porLinha).toEqual([
+      { numero: 5, coluna: 'codigo', mensagem: 'Já existe uma unidade com este código.' },
+    ])
+  })
+
   it('409 usa details.arquivo', () => {
     const f = interpretarFalhaDeImportacao(
       new ErroApi(409, 'Conflito', 'CONFLITO', [
