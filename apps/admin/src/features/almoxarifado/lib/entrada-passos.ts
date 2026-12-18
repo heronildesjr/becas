@@ -225,6 +225,29 @@ export function aplicarTipo(
   }
 }
 
+const ROTULO_CAMPO_ITEM: Record<string, string> = {
+  varianteId: 'variante',
+  condicao: 'condição',
+  localId: 'local',
+  qtd: 'quantidade',
+  custoUnit: 'custo',
+  codigosTexto: 'códigos',
+}
+
+/** Resumo dos erros por peça: "Peça 2: condição, local". Só entram as peças com problema. */
+export function resumirErrosDosItens(erros: unknown): string[] {
+  if (!Array.isArray(erros)) return []
+  const linhas: string[] = []
+  erros.forEach((erro: unknown, i) => {
+    if (typeof erro !== 'object' || erro === null) return
+    const campos = Object.keys(erro)
+      .map((c) => ROTULO_CAMPO_ITEM[c])
+      .filter((r): r is string => r !== undefined)
+    if (campos.length > 0) linhas.push(`Peça ${i + 1}: ${campos.join(', ')}`)
+  })
+  return linhas
+}
+
 /** Valor do campo de dinheiro: nulo, número ou `NaN` (texto que não é valor). */
 function valorNumerico(valor: number | null): number {
   return valor !== null && Number.isFinite(valor) ? valor : 0

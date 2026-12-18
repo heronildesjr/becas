@@ -14,6 +14,7 @@ import {
   passoDoErro,
   primeiroPassoComErro,
   resumirEntrada,
+  resumirErrosDosItens,
   separarCodigos,
   type EntradaForm,
   type ItemEntradaForm,
@@ -320,5 +321,18 @@ describe('erroDeEntradaParaForm', () => {
   it('o que não é erro da API passa como veio', () => {
     const outro = new Error('x')
     expect(erroDeEntradaParaForm(outro)).toBe(outro)
+  })
+})
+
+describe('resumirErrosDosItens', () => {
+  it('lista só as peças com erro, com os campos em português', () => {
+    expect(
+      resumirErrosDosItens([undefined, { condicao: {}, localId: {} }, null, { qtd: {} }]),
+    ).toEqual(['Peça 2: condição, local', 'Peça 4: quantidade'])
+  })
+
+  it('sem erros devolve lista vazia', () => {
+    expect(resumirErrosDosItens(undefined)).toEqual([])
+    expect(resumirErrosDosItens([undefined])).toEqual([])
   })
 })

@@ -33,6 +33,7 @@ import {
   paraCriarLote,
   primeiroPassoComErro,
   resumirEntrada,
+  resumirErrosDosItens,
   type EntradaForm,
 } from '../lib/entrada-passos'
 import { formatarDataCivil } from '../lib/datas'
@@ -58,6 +59,7 @@ export function EntradaWizard() {
   const [recusada, setRecusada] = useState(false)
   const [fornecedorAberto, setFornecedorAberto] = useState(false)
   const [versaoFornecedor, setVersaoFornecedor] = useState(0)
+  const [tentou, setTentou] = useState(false)
   const titulo = useRef<HTMLHeadingElement>(null)
   const jaMontou = useRef(false)
 
@@ -94,8 +96,11 @@ export function EntradaWizard() {
   async function avancar() {
     const campos = CAMPOS_DO_PASSO[passo]
     if (campos === undefined) return
-    const valido = await trigger([...campos])
-    if (valido) setPasso((p) => p + 1)
+    const valido = await trigger([...campos], { shouldFocus: true })
+    if (valido) {
+      setTentou(false)
+      setPasso((p) => p + 1)
+    } else setTentou(true)
   }
 
   const enviar = handleSubmit(
@@ -135,6 +140,7 @@ export function EntradaWizard() {
   }
 
   const itens = valores.itens ?? []
+  const errosDosItens = resumirErrosDosItens(formState.errors.itens)
   const resumo = resumirEntrada(
     itens.map((i) => ({
       rastreio: i?.rastreio ?? '',
@@ -223,6 +229,19 @@ export function EntradaWizard() {
                 maxLength={500}
                 description="Opcional. Nota fiscal, origem do acervo, qualquer detalhe útil."
               />
+            </div>
+          )}
+
+          {passo === 1 && tentou && errosDosItens.length > 0 && (
+            <div role="alert" className="rounded-md bg-destructive/12 p-3 text-sm text-destructive">
+              <p className="font-medium">
+                {pluralizar(errosDosItens.length, 'peça precisa', 'peças precisam')} de correção:
+              </p>
+              <ul className="mt-1 list-disc pl-5">
+                {errosDosItens.map((linha) => (
+                  <li key={linha}>{linha}</li>
+                ))}
+              </ul>
             </div>
           )}
 
