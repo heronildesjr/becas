@@ -78,12 +78,13 @@ Os dois passos usam a mesma validação (`ImportacaoService.analisar`). Corpo `C
 
 `movimentarSchema` é uma união pelo campo `tipo` (`SAIDA`, `RETORNO`, `TRANSFERENCIA_LOCAL`, `MUDANCA_CONDICAO`, `RESTAURACAO`, `ENVIO_HIGIENIZACAO`, `RETORNO_HIGIENIZACAO`, `ENVIO_MANUTENCAO`, `RETORNO_MANUTENCAO`, `EXTRAVIO`). Todos levam `unidades: string[]` (até 200) e/ou `saldos: [{ varianteId, condicao, statusDe, localDeId|null, qtd }]` (até 50 baldes; `localDeId` só com `statusDe = DISPONIVEL`), pelo menos um alvo. Campos por tipo: `destino` (saída e retorno), `localParaId`, `condicaoPara`, `motivo`, `fotoIds` (até 3). `baixarSchema`: alvos + `motivoBaixa` (`DESGASTE`, `AVARIA`, `EXTRAVIO`, `VENDA`, `DOACAO`), `motivo`, `fotoIds`. A operação é tudo ou nada.
 
-Paths de `details` (a mensagem cita o campo quando o problema é de uma peça):
+Paths de `details`: erro de uma peça aponta a peça, e a mensagem cita o campo; erro de campo só tem o path do campo quando o parâmetro **faltou** no corpo.
 
-- `unidades.N`: a N-ésima unidade do corpo não existe, é de outro rastreio ou a transição não é permitida.
-- `saldos.N` (variante não existe ou é `UNITARIO`), `saldos.N.qtd` (saldo insuficiente), `saldos.N.localDeId`.
-- `localParaId` (não existe: 400; inativo ou igual ao atual: 409), `destino`, `condicaoPara` (não é pior, ou não é melhor em restauração: 409), `motivo` (obrigatório no caso), `motivoBaixa`, `fotoIds.N`.
-- 400 quando o parâmetro faltou; 409 quando a peça não aceita o que foi pedido.
+- Peça que não aceita o pedido (transição ou condição não permitida, saldo insuficiente): **409** em `unidades.N` (a N-ésima unidade do corpo) ou `saldos.N` (o N-ésimo balde), com a mensagem citando o campo, por exemplo "B0000018 está Em uso: só pode retornar ou ser dada como extraviada.". Dentro do balde há ainda `saldos.N.qtd` (saldo insuficiente, 409) e `saldos.N.localDeId` (local de origem inexistente, 400).
+- Peça que não existe, é de outro rastreio ou variante inexistente: **400** em `unidades.N` ou `saldos.N`.
+- Parâmetro que faltou no corpo (`destino`, `condicaoPara`, `localParaId`, `motivoBaixa`, `motivo` obrigatório): **400** no path do campo. `localParaId` que não existe é 400; inativo, 409.
+- `fotoIds` (tipo que não aceita fotos) e `fotoIds.N` (foto inexistente ou de outro usuário): 400.
+- Com falhas dos dois tipos na mesma operação, vale o 400. Nada é gravado.
 
 Regras de domínio relevantes ao admin: `NOVA` vira `SEMINOVA` só no primeiro retorno de uso; a condição não melhora sem `RESTAURACAO`; "condição mantida" (mesma condição em `MUDANCA_CONDICAO`) vale só para `UNITARIO` e tira a peça da fila de reavaliação; `BAIXADA` não sai mais; peça extraviada só é baixada por `EXTRAVIO`.
 
