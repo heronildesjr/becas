@@ -98,6 +98,10 @@ function Formulario({
 
   const enviar = handleSubmit(async (dados) => {
     setAvisos([])
+    if (fotos.comErro) {
+      setAvisos(['Uma foto não foi enviada: tente de novo ou remova antes de gravar.'])
+      return
+    }
     const ids = fotos.ids
     try {
       if (tipo === 'BAIXA') {

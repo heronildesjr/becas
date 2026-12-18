@@ -24,11 +24,27 @@ const TEXTO_DO_ESTADO = {
  */
 export function FotosCampo({ fotos, desabilitado = false }: Props) {
   const entrada = useRef<HTMLInputElement>(null)
+  const raiz = useRef<HTMLFieldSetElement>(null)
+  const botaoAdicionar = useRef<HTMLButtonElement>(null)
   const idDescricao = useId()
   const vagas = vagasParaFotos(fotos.fotos)
 
+  /** Tira a foto e leva o foco ao "Remover" da vizinha; sem vizinha, ao "Adicionar foto". */
+  const removerComFoco = (chave: string, indice: number) => {
+    const vizinha = fotos.fotos[indice + 1] ?? fotos.fotos[indice - 1]
+    fotos.remover(chave)
+    requestAnimationFrame(() => {
+      const alvo = vizinha
+        ? raiz.current?.querySelector<HTMLElement>(
+            `[data-foto="${vizinha.chave}"] button[data-acao="remover"]`,
+          )
+        : botaoAdicionar.current
+      alvo?.focus()
+    })
+  }
+
   return (
-    <fieldset className="space-y-2">
+    <fieldset ref={raiz} className="space-y-2">
       <legend className="text-sm font-medium">Fotos</legend>
       <p id={idDescricao} className="text-xs text-pretty text-muted-foreground">
         Opcional, mas ajuda a conferir a peça depois: uma foto do defeito vale mais que uma frase.
@@ -54,6 +70,7 @@ export function FotosCampo({ fotos, desabilitado = false }: Props) {
             return (
               <li
                 key={foto.chave}
+                data-foto={foto.chave}
                 className="flex items-center gap-3 rounded-md border bg-card p-2"
               >
                 <span className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted">
@@ -100,7 +117,8 @@ export function FotosCampo({ fotos, desabilitado = false }: Props) {
                   variant="ghost"
                   size="icon"
                   aria-label={`Remover a foto ${i + 1}`}
-                  onClick={() => fotos.remover(foto.chave)}
+                  data-acao="remover"
+                  onClick={() => removerComFoco(foto.chave, i)}
                   disabled={desabilitado}
                 >
                   <X aria-hidden />
@@ -112,6 +130,7 @@ export function FotosCampo({ fotos, desabilitado = false }: Props) {
       )}
       <div className="flex items-center justify-between gap-3">
         <Button
+          ref={botaoAdicionar}
           type="button"
           variant="outline"
           size="sm"
