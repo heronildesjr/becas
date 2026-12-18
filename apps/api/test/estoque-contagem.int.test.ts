@@ -271,6 +271,16 @@ describe('estoque: contagem de inventário', () => {
         situacao: 'LOCAL',
       })
 
+      // F3-INVENTARIO-01: o progresso separa o esperado do encontrado
+      const detalhe = (await rotas.buscar(admin, contagem.id)).body as Contagem
+      expect(detalhe.progresso).toMatchObject({
+        unidadesLidas: 1,
+        unidadesEsperadasLidas: 0,
+        unidadesEncontradas: 1,
+        baldesEncontrados: 0,
+        encontrados: 1,
+      })
+
       // no relatório: "Local no sistema" preenchido e 1;1;0
       await rotas.encerrar(admin, contagem.id, true)
       const csv = await request(app.getHttpServer())
@@ -599,6 +609,8 @@ describe('estoque: contagem de inventário', () => {
 
       const detalhe = (await rotas.buscar(almoxarife, contagem.id)).body as Contagem
       expect(detalhe.progresso).not.toHaveProperty('encontrados')
+      expect(detalhe.progresso).not.toHaveProperty('unidadesEsperadasLidas')
+      expect(detalhe.progresso).not.toHaveProperty('unidadesEncontradas')
 
       // encerrada, tudo volta: origem, local do retrato e o filtro pelo local do sistema
       await rotas.encerrar(almoxarife, contagem.id, true)

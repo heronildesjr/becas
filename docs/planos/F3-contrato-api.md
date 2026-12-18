@@ -76,6 +76,8 @@ Progresso = {
   unidadesLidas, baldesContados,
   encontrados?,                         // ausente na cega aberta (F3-REV-04)
   unidadesEsperadas?, baldesEsperados?, // ausentes na cega aberta
+  unidadesEsperadasLidas?, baldesEsperadosContados?, // só as esperadas; ausentes na cega aberta
+  unidadesEncontradas?, baldesEncontrados?,          // fora do previsto; ausentes na cega aberta
 }
 ItemContagem = {
   id, origem?: 'ESPERADO' | 'ENCONTRADO', rastreio, variante: VarianteDoEstoque,

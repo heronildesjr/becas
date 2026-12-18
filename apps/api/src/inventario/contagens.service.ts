@@ -112,6 +112,10 @@ async function locaisDoEscopo(db: Db, contagem: LinhaTrava): Promise<Set<string>
 interface ContagemDoProgresso {
   lidas: number
   baldes_contados: number
+  esperadas_lidas: number
+  baldes_esperados_contados: number
+  unidades_encontradas: number
+  baldes_encontrados: number
   encontrados: number
   unidades_esperadas: number
   baldes_esperados: number
@@ -127,6 +131,10 @@ async function progressoDe(
     Prisma.sql`SELECT contagem_id,
         COUNT(*) FILTER (WHERE unidade_id IS NOT NULL AND qtd_contada = 1)::int AS lidas,
         COUNT(*) FILTER (WHERE unidade_id IS NULL AND qtd_contada IS NOT NULL)::int AS baldes_contados,
+        COUNT(*) FILTER (WHERE unidade_id IS NOT NULL AND origem = 'ESPERADO' AND qtd_contada = 1)::int AS esperadas_lidas,
+        COUNT(*) FILTER (WHERE unidade_id IS NULL AND origem = 'ESPERADO' AND qtd_contada IS NOT NULL)::int AS baldes_esperados_contados,
+        COUNT(*) FILTER (WHERE unidade_id IS NOT NULL AND origem = 'ENCONTRADO')::int AS unidades_encontradas,
+        COUNT(*) FILTER (WHERE unidade_id IS NULL AND origem = 'ENCONTRADO')::int AS baldes_encontrados,
         COUNT(*) FILTER (WHERE origem = 'ENCONTRADO')::int AS encontrados,
         COUNT(*) FILTER (WHERE unidade_id IS NOT NULL AND origem = 'ESPERADO')::int AS unidades_esperadas,
         COUNT(*) FILTER (WHERE unidade_id IS NULL AND origem = 'ESPERADO')::int AS baldes_esperados,
@@ -152,6 +160,12 @@ function progressoParaApi(
     encontrados: p?.encontrados ?? 0,
     unidadesEsperadas: p?.unidades_esperadas ?? 0,
     baldesEsperados: p?.baldes_esperados ?? 0,
+    // o progresso de "terminei?" só conta o que era esperado; o encontrado fica à parte
+    // (F3-INVENTARIO-01)
+    unidadesEsperadasLidas: p?.esperadas_lidas ?? 0,
+    baldesEsperadosContados: p?.baldes_esperados_contados ?? 0,
+    unidadesEncontradas: p?.unidades_encontradas ?? 0,
+    baldesEncontrados: p?.baldes_encontrados ?? 0,
   }
 }
 

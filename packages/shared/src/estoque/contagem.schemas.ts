@@ -145,6 +145,14 @@ export const progressoContagemSchema = z.object({
   encontrados: z.number().int().optional(),
   unidadesEsperadas: z.number().int().optional(),
   baldesEsperados: z.number().int().optional(),
+  /**
+   * Fora da cega aberta: quantas das esperadas já foram lidas ou contadas, e quantas peças e
+   * grupos apareceram fora do previsto. `unidadesLidas` e `baldesContados` somam os dois.
+   */
+  unidadesEsperadasLidas: z.number().int().optional(),
+  baldesEsperadosContados: z.number().int().optional(),
+  unidadesEncontradas: z.number().int().optional(),
+  baldesEncontrados: z.number().int().optional(),
 })
 export type ProgressoContagem = z.infer<typeof progressoContagemSchema>
 
