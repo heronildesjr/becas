@@ -28,6 +28,8 @@ export interface ItemNav {
   end?: boolean
   /** Outros caminhos que também marcam o item como atual. */
   tambem?: readonly string[]
+  /** Contagem que aparece ao lado do rótulo, como texto (não só cor). */
+  contador?: 'reavaliacoes'
 }
 
 export interface SecaoNav {
@@ -100,6 +102,7 @@ export const SECOES_NAV: readonly SecaoNav[] = [
         label: 'Reavaliação',
         icon: ClipboardCheck,
         papeis: PERMISSOES_ALMOXARIFADO.operar,
+        contador: 'reavaliacoes',
       },
       {
         to: '/almoxarifado/etiquetas',

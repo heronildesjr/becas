@@ -10,6 +10,11 @@ import {
   TooltipTrigger,
   cn,
 } from '@becas/ui'
+import {
+  contagemCurta,
+  nomeDoItemComContagem,
+  useResumoAlmoxarifado,
+} from '@/features/almoxarifado'
 import { deveRecolherGrupos, grupoDaRota, itemDaRota, type ItemNav, type SecaoNav } from './nav'
 
 const CLASSE_ITEM =
@@ -28,29 +33,41 @@ function LinkItem({
   ativo,
   recolhida,
   onNavegar,
+  contagem,
 }: {
   item: ItemNav
   ativo: boolean
   recolhida: boolean
   onNavegar?: () => void
+  /** Número pendente do item (só os que têm `contador`); zero não aparece. */
+  contagem?: number
 }) {
+  const nome = contagem === undefined ? item.label : nomeDoItemComContagem(item.label, contagem)
   const link = (
     <Link
       to={item.to}
       onClick={onNavegar}
       aria-current={ativo ? 'page' : undefined}
-      aria-label={recolhida ? item.label : undefined}
+      aria-label={recolhida || (contagem ?? 0) > 0 ? nome : undefined}
       className={cn(CLASSE_ITEM, ativo && CLASSE_ATIVO, recolhida && 'justify-center px-0')}
     >
       <item.icon className="size-4 shrink-0" aria-hidden />
       {!recolhida && <span className="truncate">{item.label}</span>}
+      {!recolhida && (contagem ?? 0) > 0 && (
+        <span
+          aria-hidden
+          className="ml-auto rounded-md bg-sidebar-primary px-1.5 text-xs font-semibold text-sidebar-primary-foreground tabular-nums"
+        >
+          {contagemCurta(contagem ?? 0)}
+        </span>
+      )}
     </Link>
   )
   if (!recolhida) return link
   return (
     <Tooltip>
       <TooltipTrigger asChild>{link}</TooltipTrigger>
-      <TooltipContent side="right">{item.label}</TooltipContent>
+      <TooltipContent side="right">{nome}</TooltipContent>
     </Tooltip>
   )
 }
@@ -72,6 +89,10 @@ export function SidebarNav({ secoes, recolhida, onNavegar }: Props) {
   }
 
   const recolherGrupos = deveRecolherGrupos(secoes)
+  const temContador = secoes.some((secao) => secao.itens.some((i) => i.contador !== undefined))
+  const resumo = useResumoAlmoxarifado({ enabled: temContador })
+  const contagemDe = (item: ItemNav): number | undefined =>
+    item.contador === 'reavaliacoes' ? resumo.data?.reavaliacoesPendentes : undefined
   const aberto = (chave: string) => ajustes[chave] ?? (!recolherGrupos || chave === grupoAtual)
 
   return (
@@ -84,6 +105,7 @@ export function SidebarNav({ secoes, recolhida, onNavegar }: Props) {
               ativo={item === itemAtual}
               recolhida={recolhida}
               onNavegar={onNavegar}
+              contagem={contagemDe(item)}
             />
           </li>
         ))

@@ -9,7 +9,7 @@ import type { AlvoMovimento, TipoDeAcao } from './formulario-movimento'
  * unidade; `abrirAlvo(tipo, alvo)` serve a qualquer alvo pronto (balde de saldo). `dialogos` vai na
  * árvore da tela, fora de qualquer `<form>`.
  */
-export function useAcoesDeMovimento(): {
+export function useAcoesDeMovimento(opcoes: { aoDevolverFoco?: (evento: Event) => void } = {}): {
   abrir: (tipo: TipoDeAcao, unidade: UnidadeResumo) => void
   abrirAlvo: (tipo: TipoDeAcao, alvo: AlvoMovimento) => void
   dialogos: ReactNode
@@ -28,7 +28,12 @@ export function useAcoesDeMovimento(): {
     abrir,
     abrirAlvo,
     dialogos: acao ? (
-      <MovimentoDialog aberto={aberto} acao={acao} onOpenChange={setAberto} />
+      <MovimentoDialog
+        aberto={aberto}
+        acao={acao}
+        onOpenChange={setAberto}
+        aoDevolverFoco={opcoes.aoDevolverFoco}
+      />
     ) : null,
   }
 }

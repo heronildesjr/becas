@@ -57,6 +57,17 @@ describe('filtrarPorPapel', () => {
     expect(rotasDe('ATENDENTE')).toHaveLength(9)
   })
 
+  it('só Reavaliação leva contador, e o atendente nem enxerga o item', () => {
+    const comContador = (papel: 'ADMIN' | 'ALMOXARIFE' | 'ATENDENTE') =>
+      filtrarPorPapel(SECOES_NAV, papel)
+        .flatMap((s) => s.itens)
+        .filter((i) => i.contador !== undefined)
+        .map((i) => i.to)
+    expect(comContador('ADMIN')).toEqual(['/almoxarifado/reavaliacao'])
+    expect(comContador('ALMOXARIFE')).toEqual(['/almoxarifado/reavaliacao'])
+    expect(comContador('ATENDENTE')).toEqual([])
+  })
+
   it('Grades vem antes de Tipos de peça (o tipo depende da grade)', () => {
     const catalogo = SECOES_NAV.find((s) => s.key === 'catalogo')
     expect(catalogo?.itens.map((i) => i.label).slice(0, 2)).toEqual(['Grades', 'Tipos de peça'])

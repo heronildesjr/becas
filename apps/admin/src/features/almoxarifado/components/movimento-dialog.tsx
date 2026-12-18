@@ -290,13 +290,15 @@ interface Props {
   /** Mantido ao fechar, para a animação de saída. */
   acao: AlvoDoDialogo
   onOpenChange: (aberto: boolean) => void
+  /** Para a tela decidir onde o foco cai ao fechar (por exemplo, quando a linha de origem sumiu). */
+  aoDevolverFoco?: (evento: Event) => void
 }
 
-export function MovimentoDialog({ aberto, acao, onOpenChange }: Props) {
+export function MovimentoDialog({ aberto, acao, onOpenChange, aoDevolverFoco }: Props) {
   const { tipo, alvo } = acao
   return (
     <Dialog open={aberto} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="sm:max-w-lg" onCloseAutoFocus={aoDevolverFoco}>
         <DialogHeader>
           <DialogTitle>
             {ROTULO_ACAO[tipo]}: {alvo.rotulo}

@@ -51,3 +51,12 @@ export {
   saldosFiltrados,
 } from './lib/filtros-saldos'
 export { MovimentacaoPorQuantidade } from './components/movimentacao-por-quantidade'
+export { useResumoAlmoxarifado } from './api/resumo.api'
+export {
+  contagemCurta,
+  descreverLimiar,
+  descreverPendentes,
+  nomeDoItemComContagem,
+  vizinhoNaFila,
+} from './lib/reavaliacao'
+export { TEXTO_REAVALIAR_DEPOIS, podeReavaliar } from './lib/reavaliacao'
