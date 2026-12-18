@@ -8,6 +8,8 @@ interface Props {
   linhas: readonly LinhaArvore[]
   selecionadoId: string | null
   onSelecionar: (id: string) => void
+  /** Toque ou clique numa linha (não as setas do teclado): a tela pode levar o olhar ao painel. */
+  aoTocar?: (id: string) => void
   onAlternar: (id: string, abrir: boolean) => void
   /** Nome acessível da árvore. */
   rotulo?: string
@@ -22,6 +24,7 @@ export function ArvoreDeLocais({
   linhas,
   selecionadoId,
   onSelecionar,
+  aoTocar,
   onAlternar,
   rotulo = 'Locais',
 }: Props) {
@@ -73,7 +76,10 @@ export function ArvoreDeLocais({
             aria-expanded={linha.temFilhos ? linha.aberto : undefined}
             aria-selected={selecionado}
             tabIndex={local.id === paradaDeTab ? 0 : -1}
-            onClick={() => onSelecionar(local.id)}
+            onClick={() => {
+              onSelecionar(local.id)
+              aoTocar?.(local.id)
+            }}
             onFocus={(e) => {
               if (e.target === e.currentTarget) setFocoLivre(local.id)
             }}
@@ -88,7 +94,7 @@ export function ArvoreDeLocais({
           >
             <span
               aria-hidden
-              className="flex size-5 shrink-0 items-center justify-center rounded-md hover:bg-background"
+              className="flex size-6 shrink-0 items-center justify-center rounded-md hover:bg-background"
               onClick={(e) => {
                 if (!linha.temFilhos) return
                 e.stopPropagation()

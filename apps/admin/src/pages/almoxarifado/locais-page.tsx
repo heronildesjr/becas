@@ -1,5 +1,5 @@
 import { FolderPlus, Search, Warehouse } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import {
   ROTULO_TIPO_LOCAL,
@@ -79,7 +79,7 @@ function PainelDoLocal({
               disabled={cheio || !local.ativoEfetivo}
               title={cheio ? 'Este local já está no quinto nível.' : undefined}
             >
-              Adicionar dentro
+              Novo local dentro de {local.nome}
             </Button>
             <Button variant="outline" size="sm" onClick={onEditar}>
               Renomear
@@ -113,6 +113,7 @@ export function LocaisPage() {
   const [formAberto, setFormAberto] = useState(false)
   const [alvo, setAlvo] = useState<AlvoLocal>(ALVO_INICIAL)
   const [desativando, setDesativando] = useState<Local | null>(null)
+  const painel = useRef<HTMLDivElement>(null)
 
   const raizes = useMemo(() => montarArvore(locais ?? []), [locais])
   const filtrando = busca.trim() !== ''
@@ -149,6 +150,14 @@ export function LocaisPage() {
     })
   }
 
+  /** Abaixo de lg o painel fica depois da árvore: o toque no nó leva a tela até ele. */
+  function levarAoPainel() {
+    if (window.matchMedia('(min-width: 1024px)').matches) return
+    requestAnimationFrame(() =>
+      painel.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }),
+    )
+  }
+
   function mudarSituacao(local: Local, ativo: boolean) {
     void alterarSituacao({
       executar: (valor) => atualizar.mutateAsync({ id: local.id, dados: { ativo: valor } }),
@@ -159,9 +168,9 @@ export function LocaisPage() {
   }
 
   const botaoNovo = (
-    <Button onClick={() => abrir({ modo: 'novo', local: null, paiId: selecionado?.id ?? null })}>
+    <Button onClick={() => abrir({ modo: 'novo', local: null, paiId: null })}>
       <FolderPlus aria-hidden />
-      {selecionado ? 'Novo local aqui dentro' : 'Novo local'}
+      Novo local
     </Button>
   )
 
@@ -212,11 +221,12 @@ export function LocaisPage() {
               linhas={linhas}
               selecionadoId={selecionadoId}
               onSelecionar={setSelecionadoId}
+              aoTocar={levarAoPainel}
               onAlternar={alternar}
             />
           )}
         </div>
-        <div aria-live="polite">
+        <div ref={painel} className="scroll-mb-4">
           {selecionado ? (
             <PainelDoLocal
               local={selecionado}
