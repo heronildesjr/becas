@@ -37,6 +37,11 @@ export interface Column<T> {
   card?: 'title' | 'actions' | 'field' | 'hidden'
   /** Rótulo do campo no card (padrão: `header`). */
   cardLabel?: string
+  /**
+   * No card, o valor quebra linha em vez de truncar: para textos que não podem perder o fim
+   * (progresso, frases).
+   */
+  quebrarNoCard?: boolean
 }
 
 interface DataListProps<T> {
@@ -265,7 +270,14 @@ export function DataList<T>({
                           <dt className="shrink-0 text-muted-foreground">
                             {col.cardLabel ?? col.header}
                           </dt>
-                          <dd className="min-w-0 truncate text-right">{col.render(row)}</dd>
+                          <dd
+                            className={cn(
+                              'min-w-0 text-right',
+                              col.quebrarNoCard ? 'text-pretty break-words' : 'truncate',
+                            )}
+                          >
+                            {col.render(row)}
+                          </dd>
                         </div>
                       ))}
                     </dl>
@@ -444,7 +456,8 @@ function SearchInput({
   return (
     // `min-w-48`: sem piso, o campo encolhe até virar um talo quando a toolbar
     // tem filtros; com ele os filtros quebram para a linha de baixo.
-    <div className="relative max-w-sm min-w-48 flex-1">
+    // no celular a busca ocupa a linha inteira: o placeholder não corta (F3-UI-07)
+    <div className="relative max-w-sm min-w-48 flex-1 basis-full sm:basis-0">
       <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
       <Input
         value={value}

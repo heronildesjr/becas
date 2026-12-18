@@ -1,10 +1,39 @@
-import type * as React from 'react'
+import { useEffect, useRef, useState, type ComponentProps } from 'react'
 
 import { cn } from '../../lib/utils'
 
-function Table({ className, ...props }: React.ComponentProps<'table'>) {
+interface TableProps extends ComponentProps<'table'> {
+  /**
+   * Nome da região quando a tabela rola na horizontal (celular): o contêiner vira região focável
+   * para quem usa teclado conseguir rolar (WCAG 2.1.1). Sem rolagem, nada muda.
+   */
+  rotulo?: string
+}
+
+function Table({ className, rotulo, ...props }: TableProps) {
+  const conteinerRef = useRef<HTMLDivElement>(null)
+  const [rolavel, setRolavel] = useState(false)
+
+  useEffect(() => {
+    const el = conteinerRef.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const medir = () => setRolavel(el.scrollWidth > el.clientWidth + 1)
+    const observador = new ResizeObserver(medir)
+    observador.observe(el)
+    const tabela = el.firstElementChild
+    if (tabela) observador.observe(tabela)
+    return () => observador.disconnect()
+  }, [])
+
   return (
-    <div data-slot="table-container" className="relative w-full overflow-x-auto">
+    <div
+      ref={conteinerRef}
+      data-slot="table-container"
+      className="relative w-full overflow-x-auto rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+      {...(rolavel
+        ? { tabIndex: 0, role: 'region', 'aria-label': rotulo ?? 'Tabela com rolagem horizontal' }
+        : {})}
+    >
       <table
         data-slot="table"
         className={cn('w-full caption-bottom text-sm', className)}
@@ -14,11 +43,11 @@ function Table({ className, ...props }: React.ComponentProps<'table'>) {
   )
 }
 
-function TableHeader({ className, ...props }: React.ComponentProps<'thead'>) {
+function TableHeader({ className, ...props }: ComponentProps<'thead'>) {
   return <thead data-slot="table-header" className={cn('[&_tr]:border-b', className)} {...props} />
 }
 
-function TableBody({ className, ...props }: React.ComponentProps<'tbody'>) {
+function TableBody({ className, ...props }: ComponentProps<'tbody'>) {
   return (
     <tbody
       data-slot="table-body"
@@ -28,7 +57,7 @@ function TableBody({ className, ...props }: React.ComponentProps<'tbody'>) {
   )
 }
 
-function TableFooter({ className, ...props }: React.ComponentProps<'tfoot'>) {
+function TableFooter({ className, ...props }: ComponentProps<'tfoot'>) {
   return (
     <tfoot
       data-slot="table-footer"
@@ -38,7 +67,7 @@ function TableFooter({ className, ...props }: React.ComponentProps<'tfoot'>) {
   )
 }
 
-function TableRow({ className, ...props }: React.ComponentProps<'tr'>) {
+function TableRow({ className, ...props }: ComponentProps<'tr'>) {
   return (
     <tr
       data-slot="table-row"
@@ -51,7 +80,7 @@ function TableRow({ className, ...props }: React.ComponentProps<'tr'>) {
   )
 }
 
-function TableHead({ className, ...props }: React.ComponentProps<'th'>) {
+function TableHead({ className, ...props }: ComponentProps<'th'>) {
   return (
     <th
       data-slot="table-head"
@@ -64,7 +93,7 @@ function TableHead({ className, ...props }: React.ComponentProps<'th'>) {
   )
 }
 
-function TableCell({ className, ...props }: React.ComponentProps<'td'>) {
+function TableCell({ className, ...props }: ComponentProps<'td'>) {
   return (
     <td
       data-slot="table-cell"
@@ -74,7 +103,7 @@ function TableCell({ className, ...props }: React.ComponentProps<'td'>) {
   )
 }
 
-function TableCaption({ className, ...props }: React.ComponentProps<'caption'>) {
+function TableCaption({ className, ...props }: ComponentProps<'caption'>) {
   return (
     <caption
       data-slot="table-caption"

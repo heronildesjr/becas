@@ -17,6 +17,11 @@ interface DetailHeaderProps {
   /** Metadados ao lado do título (badges, contagens). */
   meta?: ReactNode
   actions?: ReactNode
+  /**
+   * Id do h1. Com ele o título aceita foco por script (`tabIndex=-1`): para onde a página leva o
+   * foco quando a ação que o tinha some da tela.
+   */
+  tituloId?: string
 }
 
 /**
@@ -31,6 +36,7 @@ export function DetailHeader({
   title,
   meta,
   actions,
+  tituloId,
 }: DetailHeaderProps) {
   const navigate = useNavigate()
 
@@ -53,7 +59,13 @@ export function DetailHeader({
       </Button>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 space-y-1">
-          <h1 className="text-xl leading-tight font-semibold break-words">{title}</h1>
+          <h1
+            id={tituloId}
+            tabIndex={tituloId ? -1 : undefined}
+            className="text-xl leading-tight font-semibold break-words outline-none"
+          >
+            {title}
+          </h1>
           {meta && (
             <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
               {meta}
@@ -73,6 +85,11 @@ export interface AbaDetalhe {
   /** Número ao lado do rótulo (movimentos, fotos). Omitido, nada aparece. */
   contagem?: number
   conteudo: ReactNode
+  /**
+   * Mantém o conteúdo montado (escondido) quando a aba não está ativa: para abas com trabalho em
+   * andamento (fila de leituras, números digitados) que não pode se perder na troca de aba.
+   */
+  manterMontada?: boolean
 }
 
 export const PARAMETRO_ABA = 'aba'
@@ -137,7 +154,13 @@ export function DetailTabs({
         ))}
       </TabsList>
       {abas.map((aba) => (
-        <TabsContent key={aba.id} value={aba.id}>
+        <TabsContent
+          key={aba.id}
+          value={aba.id}
+          {...(aba.manterMontada
+            ? { forceMount: true, className: 'data-[state=inactive]:hidden' }
+            : {})}
+        >
           {aba.conteudo}
         </TabsContent>
       ))}

@@ -84,6 +84,19 @@ describe('DetailTabs', () => {
     expect(html).not.toContain('Eventos')
   })
 
+  it('aba com manterMontada fica no DOM, escondida, quando outra está ativa', () => {
+    const abas = [
+      { id: 'contar', rotulo: 'Contar', conteudo: <p>Fila de leituras</p>, manterMontada: true },
+      { id: 'dados', rotulo: 'Dados', conteudo: <p>Ficha</p> },
+    ]
+    const html = renderizar(<DetailTabs abas={abas} />, '/c/1?aba=dados')
+    expect(html).toContain('Fila de leituras')
+    expect(html).toMatch(
+      /data-state="inactive"[^>]*data-\[state=inactive\]:hidden|data-\[state=inactive\]:hidden[^>]*data-state="inactive"/,
+    )
+    expect(html).toContain('Ficha')
+  })
+
   it('sem parâmetro abre na primeira', () => {
     const html = renderizar(<DetailTabs abas={ABAS} />)
     expect(html).toContain('Eventos')
