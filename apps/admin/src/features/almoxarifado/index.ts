@@ -90,3 +90,4 @@ export {
 export { useBuscaAlmoxarifado } from './api/busca.api'
 export { codigoDaBusca } from './lib/busca-codigo'
 export { buscarUnidadePorCodigo } from './api/unidade-por-codigo'
+export { locaisParaGuardar, opcoesDeLocais } from './lib/opcoes-locais'
