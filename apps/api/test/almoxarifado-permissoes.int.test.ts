@@ -30,6 +30,16 @@ const ROTAS: Rota[] = [
   { metodo: 'post', url: '/api/almoxarifado/movimentos', permissao: 'operar' },
   { metodo: 'post', url: '/api/almoxarifado/baixas', permissao: 'baixar' },
   { metodo: 'post', url: '/api/arquivos/fotos', permissao: 'operar' },
+  { metodo: 'get', url: '/api/almoxarifado/unidades', permissao: 'lerEstoque' },
+  { metodo: 'get', url: '/api/almoxarifado/unidades/por-codigo/B0000018', permissao: 'lerEstoque' },
+  { metodo: 'get', url: `/api/almoxarifado/unidades/${ID}`, permissao: 'lerEstoque' },
+  { metodo: 'get', url: `/api/almoxarifado/unidades/${ID}/movimentos`, permissao: 'lerEstoque' },
+  { metodo: 'get', url: '/api/almoxarifado/saldos', permissao: 'lerEstoque' },
+  { metodo: 'get', url: `/api/almoxarifado/saldos/${ID}`, permissao: 'lerEstoque' },
+  { metodo: 'get', url: `/api/almoxarifado/saldos/${ID}/movimentos`, permissao: 'lerEstoque' },
+  { metodo: 'get', url: '/api/almoxarifado/movimentos', permissao: 'lerEntradas' },
+  { metodo: 'get', url: '/api/almoxarifado/resumo', permissao: 'lerEstoque' },
+  { metodo: 'get', url: '/api/almoxarifado/busca?q=ab', permissao: 'lerEstoque' },
 ]
 
 const PAPEIS: PapelEquipe[] = ['ADMIN', 'ALMOXARIFE', 'ATENDENTE']

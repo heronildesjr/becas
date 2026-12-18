@@ -1,9 +1,13 @@
-import { Body, Controller, HttpCode, Post } from '@nestjs/common'
+import { Body, Controller, Get, HttpCode, Post, Query } from '@nestjs/common'
 import {
   PERMISSOES_ALMOXARIFADO,
   baixarSchema,
+  listarMovimentosQuerySchema,
   movimentarSchema,
   type BaixarInput,
+  type ListarMovimentosQuery,
+  type Movimento,
+  type Paginado,
   type MovimentarInput,
   type ParametrosMovimento,
   type ResultadoMovimento,
@@ -13,6 +17,7 @@ import { Papeis } from '../auth/decorators/papeis.decorator'
 import { UsuarioAtual } from '../auth/decorators/usuario-atual.decorator'
 import { ZodPipe } from '../comum/zod.pipe'
 import { AlmoxarifadoService } from './almoxarifado.service'
+import { MovimentosConsultaService } from './movimentos.service'
 
 /** Só os campos que cada ramo do corpo tem viram parâmetros da transição. */
 function parametrosDe(corpo: MovimentarInput): ParametrosMovimento {
@@ -27,7 +32,19 @@ function parametrosDe(corpo: MovimentarInput): ParametrosMovimento {
 
 @Controller('almoxarifado')
 export class MovimentosController {
-  constructor(private readonly almoxarifado: AlmoxarifadoService) {}
+  constructor(
+    private readonly almoxarifado: AlmoxarifadoService,
+    private readonly consultas: MovimentosConsultaService,
+  ) {}
+
+  /** O livro inteiro, com filtros. Quem lê custo e entradas lê o livro. */
+  @Papeis(...PERMISSOES_ALMOXARIFADO.lerEntradas)
+  @Get('movimentos')
+  listar(
+    @Query(new ZodPipe(listarMovimentosQuerySchema)) query: ListarMovimentosQuery,
+  ): Promise<Paginado<Movimento>> {
+    return this.consultas.listar(query)
+  }
 
   @Papeis(...PERMISSOES_ALMOXARIFADO.operar)
   @Post('movimentos')

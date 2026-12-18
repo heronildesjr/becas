@@ -1,0 +1,173 @@
+import { Injectable } from '@nestjs/common'
+import {
+  CONDICOES,
+  chaveTexto,
+  descendentes,
+  type Condicao,
+  type ListarSaldosQuery,
+  type Paginado,
+  type SaldoDaVariante,
+  type SaldoDetalhe,
+} from '@becas/shared'
+import { naoEncontrado } from '../comum/erro-api'
+import { montarPaginado, saltar } from '../comum/paginacao'
+import type { Prisma } from '../generated/prisma/client'
+import { PrismaService } from '../prisma/prisma.service'
+import {
+  SELECAO_LOCAL,
+  SELECAO_VARIANTE_DO_ESTOQUE,
+  mapaDeNos,
+  rotulosDosLocais,
+  varianteDoEstoque,
+} from './mapeadores'
+
+const FORA = ['EM_USO', 'HIGIENIZACAO', 'MANUTENCAO'] as const
+
+function zerosPorCondicao(): Record<Condicao, number> {
+  return Object.fromEntries(CONDICOES.map((c) => [c, 0])) as Record<Condicao, number>
+}
+
+/** Consultas de peças por quantidade. Só leitura: quem escreve é o motor. */
+@Injectable()
+export class SaldosService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async listar(query: ListarSaldosQuery): Promise<Paginado<SaldoDaVariante>> {
+    const e: Prisma.VarianteWhereInput[] = [
+      { ativo: true, modelo: { ativo: true, tipoPeca: { ativo: true, rastreio: 'QUANTIDADE' } } },
+    ]
+    if (query.tipoPecaId !== undefined) e.push({ modelo: { tipoPecaId: query.tipoPecaId } })
+    if (query.modeloId !== undefined) e.push({ modeloId: query.modeloId })
+    const busca = chaveTexto(query.q)
+    if (busca !== '') {
+      e.push({
+        OR: [
+          { modelo: { nomeChave: { contains: busca } } },
+          { corChave: { contains: busca } },
+          { modelo: { tipoPeca: { nomeChave: { contains: busca } } } },
+        ],
+      })
+    }
+    if (query.localId !== undefined) {
+      const locais = await this.prisma.local.findMany({ select: SELECAO_LOCAL })
+      const ramo = descendentes(query.localId, [...mapaDeNos(locais).values()])
+      e.push({ saldos: { some: { localId: { in: ramo }, qtd: { gt: 0 } } } })
+    }
+    if (query.comSaldo === true) {
+      e.push({
+        OR: [
+          { saldos: { some: { qtd: { gt: 0 } } } },
+          { saldosFora: { some: { qtd: { gt: 0 } } } },
+        ],
+      })
+    }
+    const where: Prisma.VarianteWhereInput = { AND: e }
+    const ordem = query.order
+    const orderBy: Prisma.VarianteOrderByWithRelationInput[] =
+      query.sort === 'tamanho'
+        ? [{ tamanho: { ordem } }, { modelo: { nomeChave: 'asc' } }, { corChave: 'asc' }]
+        : query.sort === 'cor'
+          ? [{ corChave: ordem }, { modelo: { nomeChave: 'asc' } }, { tamanho: { ordem: 'asc' } }]
+          : [{ modelo: { nomeChave: ordem } }, { tamanho: { ordem: 'asc' } }, { corChave: 'asc' }]
+
+    const [total, variantes] = await Promise.all([
+      this.prisma.variante.count({ where }),
+      this.prisma.variante.findMany({
+        where,
+        select: SELECAO_VARIANTE_DO_ESTOQUE,
+        orderBy,
+        skip: saltar(query),
+        take: query.pageSize,
+      }),
+    ])
+    const ids = variantes.map((v) => v.id)
+    const [emEstoque, fora, locais] = await Promise.all([
+      this.prisma.saldo.groupBy({
+        by: ['varianteId', 'condicao'],
+        where: { varianteId: { in: ids }, qtd: { gt: 0 } },
+        _sum: { qtd: true },
+        _count: { _all: true },
+      }),
+      this.prisma.saldoFora.groupBy({
+        by: ['varianteId', 'status'],
+        where: { varianteId: { in: ids }, qtd: { gt: 0 } },
+        _sum: { qtd: true },
+      }),
+      this.prisma.saldo.groupBy({
+        by: ['varianteId', 'localId'],
+        where: { varianteId: { in: ids }, qtd: { gt: 0 } },
+      }),
+    ])
+    const linhas = variantes.map((v): SaldoDaVariante => {
+      const porCondicao = zerosPorCondicao()
+      for (const s of emEstoque) {
+        if (s.varianteId === v.id) porCondicao[s.condicao] += s._sum.qtd ?? 0
+      }
+      const foraDaVariante = { EM_USO: 0, HIGIENIZACAO: 0, MANUTENCAO: 0 }
+      for (const s of fora) {
+        if (s.varianteId !== v.id) continue
+        const chave = FORA.find((f) => f === s.status)
+        if (chave !== undefined) foraDaVariante[chave] += s._sum.qtd ?? 0
+      }
+      return {
+        variante: varianteDoEstoque(v),
+        emEstoque: Object.values(porCondicao).reduce((soma, n) => soma + n, 0),
+        porCondicao,
+        fora: foraDaVariante,
+        locais: locais.filter((l) => l.varianteId === v.id).length,
+      }
+    })
+    return montarPaginado(query, total, linhas)
+  }
+
+  /** Onde estão as peças de uma variante por quantidade (404 se não existe ou é por unidade). */
+  async detalhar(varianteId: string): Promise<SaldoDetalhe> {
+    const variante = await this.varianteDeQuantidade(varianteId)
+    const [saldos, fora, locais] = await Promise.all([
+      this.prisma.saldo.findMany({
+        where: { varianteId, qtd: { gt: 0 } },
+        select: { condicao: true, localId: true, qtd: true },
+      }),
+      this.prisma.saldoFora.findMany({
+        where: { varianteId, qtd: { gt: 0 } },
+        select: { condicao: true, status: true, qtd: true },
+      }),
+      this.prisma.local.findMany({ select: SELECAO_LOCAL }),
+    ])
+    const rotulos = rotulosDosLocais(locais)
+    const indice = (c: Condicao) => CONDICOES.indexOf(c)
+    return {
+      variante: varianteDoEstoque(variante),
+      emEstoque: saldos
+        .map((s) => ({
+          condicao: s.condicao,
+          local: { id: s.localId, caminho: rotulos.get(s.localId) ?? '' },
+          qtd: s.qtd,
+        }))
+        .sort(
+          (a, b) =>
+            indice(a.condicao) - indice(b.condicao) ||
+            a.local.caminho.localeCompare(b.local.caminho),
+        ),
+      fora: fora
+        .map((s) => ({ condicao: s.condicao, status: s.status, qtd: s.qtd }))
+        .sort(
+          (a, b) =>
+            FORA.findIndex((f) => f === a.status) - FORA.findIndex((f) => f === b.status) ||
+            indice(a.condicao) - indice(b.condicao),
+        ),
+    }
+  }
+
+  /** Existência e rastreio da variante, para as rotas de saldo e de movimentos dela. */
+  async varianteDeQuantidade(varianteId: string) {
+    const variante = await this.prisma.variante.findUnique({
+      where: { id: varianteId },
+      select: SELECAO_VARIANTE_DO_ESTOQUE,
+    })
+    if (!variante || variante.modelo.tipoPeca.rastreio !== 'QUANTIDADE') {
+      throw naoEncontrado('Variante por quantidade não encontrada')
+    }
+    return variante
+  }
+}

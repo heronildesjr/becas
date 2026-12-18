@@ -16,3 +16,13 @@ export const buscaAlmoxarifadoSchema = z.object({
   locais: z.array(z.object({ id: z.uuid(), caminho: z.string() })),
 })
 export type BuscaAlmoxarifado = z.infer<typeof buscaAlmoxarifadoSchema>
+
+/** Busca global: de 2 a 40 caracteres, sem os espaços das pontas. */
+export const buscaAlmoxarifadoQuerySchema = z.object({
+  q: z
+    .string()
+    .trim()
+    .min(2, { error: 'Digite pelo menos 2 caracteres' })
+    .max(40, { error: 'Digite no máximo 40 caracteres' }),
+})
+export type BuscaAlmoxarifadoQuery = z.infer<typeof buscaAlmoxarifadoQuerySchema>
