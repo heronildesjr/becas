@@ -8,6 +8,7 @@ import { PapeisGuard } from './auth/papeis.guard'
 import { ErroFilter } from './comum/erro.filter'
 import { type Env, validarEnv } from './config/env'
 import { HealthModule } from './health/health.module'
+import { InsightsModule } from './insights/insights.module'
 import { InventarioModule } from './inventario/inventario.module'
 import { PrismaModule } from './prisma/prisma.module'
 import { AlmoxarifadoModule } from './almoxarifado/almoxarifado.module'
@@ -41,6 +42,7 @@ import { UsuariosModule } from './usuarios/usuarios.module'
     ArquivosModule,
     ComposicaoModule,
     InventarioModule,
+    InsightsModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: ErroFilter },
